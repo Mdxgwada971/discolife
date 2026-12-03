@@ -17,7 +17,7 @@ export function installVague1(House) {
         return card(0x5865f2, [txt(`## ⏳ Déjà récupéré aujourd'hui`), txt(`Reviens demain pour le jour **${(p.daily.n % 7) + 1}/7** de ta série 🔥 (série actuelle : **${p.daily.n} j**)`)]);
       }
       const keep = p.daily && p.daily.last === dayBefore(today); const n = keep ? p.daily.n + 1 : 1; const lost = p.daily && !keep && p.daily.n > 1 ? p.daily.n : 0;
-      const step = (n - 1) % 7, gain = DAILY[step]; p.daily = { last: today, n, best: Math.max(n, (p.daily && p.daily.best) || 0) }; p.coins += gain; this.addXP(p, 15 + step * 5); this.pushProf(p); this.played('daily');
+      const step = (n - 1) % 7, gain = DAILY[step]; p.daily = { last: today, n, best: Math.max(n, (p.daily && p.daily.best) || 0) }; try { this.onboardStep(p.id, 'daily'); } catch (e) {} p.coins += gain; this.addXP(p, 15 + step * 5); this.pushProf(p); this.played('daily');
       const bar = DAILY.map((g, i) => i < step ? '🟩' : i === step ? '🎁' : '⬜').join('');
       return card(step === 6 ? 0xffd84a : 0x3bd16f, [txt(`## ${step === 6 ? '🎉 Jour 7 : GROS COFFRE !' : '🎁 Récompense du jour'}`), txt(`**${p.name}** gagne **+${gain} 🪙**\n${bar}\nSérie : **${n} jour${n > 1 ? 's' : ''}** 🔥${lost ? `\n-# Ta série de ${lost} jours s'est arrêtée… elle repart !` : ''}`), sep(), txt(`-# Demain : **+${DAILY[(step + 1) % 7]} 🪙** · rate un jour et la série repart à zéro`)], { allowed_mentions: { parse: [] } });
     },

@@ -159,6 +159,7 @@ export function installPlus(House) {
       await this.discord('POST', `/channels/${ch}/messages`, { content: '@everyone 🎄 **Mise à jour de décembre !**', allowed_mentions: { parse: ['everyone'] } });
       const r = await this.discord('POST', `/channels/${ch}/messages`, card(0xff4fa8, [gal(GIF.noel), txt('# 🎁 Plein de nouveautés pour les fêtes'),
         txt(`🎄 **Quiz de Noël tous les soirs à 20 h** jusqu'au 24 décembre, dans #mini-jeux · plus de pièces à gagner\n🧠 **Méga quiz chaque mercredi à 21 h**\n❓ **+180 nouvelles questions** : actu (Valorant Champions, GTA 6…), Noël, Valorant, Antilles, voitures, sport`), sep(),
+        txt(`🎁 **\`/daily\`** : ta récompense chaque jour, la série monte jusqu'au **gros coffre du 7e jour**\n📜 **\`/quetes\`** : 3 missions par jour, **+250 🪙** si tu les finis\n💎 **\`/limite\`** : un objet rare par semaine, **10 exemplaires numérotés** seulement\n🔗 Parrainage : **+200 🪙** de plus quand ton filleul reste une semaine\n⭐ **\`/saison\`** : 30 paliers de récompenses ce mois-ci, badge **Légende de décembre** au bout\n⚔️ **\`/defi\`** : mise des pièces et défie le serveur de battre ton temps en 24 h`), sep(),
         txt(`🔞 **Quiz osé** dans <#${X.oseCh}> (18+) : devinettes à double sens… mais la réponse est toujours innocente 😇 → \`/quiz-ose\`\n🤫 **Confessions anonymes** dans <#${X.confCh}> → \`/confession\`\n🎁 **Giveaways** avec un bouton pour participer`), sep(),
         txt(`📅 **Événements programmés** (onglet Événements du serveur, avec rappel) : Loup-garou le vendredi, Grand Prix le dimanche\n🎙️ Sous chaque vocal, on voit maintenant **à quoi les gens jouent**\n✨ **5 stickers animés** et **15 emojis animés** pour tout le monde (cherche « lm_ »)\n🏅 **Badges à côté du pseudo**, automatiques : 🏎️ record du Grand Prix, ⚡ record du clic, 🔗 meilleur recruteur, et bientôt ton rang Valorant (🥇 💎 ☀️…) en couleur · tu n'en veux pas ? \`/badge-pseudo actif:non\`\n🪪 \`/profil\` tout neuf`),
         sep(), txt('-# Bonnes fêtes à tous · La Maison 🏠')], { allowed_mentions: { parse: [] } }));
@@ -242,7 +243,7 @@ export function installPlus(House) {
         txt(`🪙 **${t.coins}** pièces · 🔥 série **${t.streak || 0} j** · 🏅 **${(t.badges || []).length}** badges`),
         txt(`🎙️ Vocal : **${Math.floor(v / 3600)} h ${Math.floor(v % 3600 / 60)} min** · 🎁 prochain coffre **${nextChest} 🪙** dans **${mins} min**`),
         txt(`🏁 Courses **${t.stats.races || 0}** · ⚔️ Duels **${t.stats.duels || 0}** · 🐾 ${pet}${t.valo && t.valo.rank ? ` · 🎯 ${t.valo.rank}` : ''}`),
-        ...(t.lims && t.lims.length ? [txt(`💎 Collection : ${t.lims.map(l => `${l.e} ${l.n} n°${l.no}`).join(' · ')}`)] : []),
+        ...(t.lims && t.lims.length ? [txt(`💎 Collection : ${t.lims.map(l => `${l.e} ${l.n}${l.no ? ` n°${l.no}` : ''}`).join(' · ')}`)] : []),
         ...(t.daily ? [txt(`🎁 Série du jour : **${t.daily.n} j** (record ${t.daily.best || t.daily.n} j)`)] : []), sep(),
         txt('-# Discolife · La Maison'),
       ]);

@@ -61,6 +61,7 @@ export function installExtras(House) {
           options: GAMES.map(([k, e, n]) => ({ label: n, value: k, emoji: { name: e } })) }] }] };
     },
     async toggleGames(me, keys, follow) {
+      try { this.onboardStep(me.id, 'roles'); } catch (e) {}
       const g = this.env.GUILD_ID, X = this.X(); me.games = me.games || []; me.gno = me.gno || []; const add = [], rem = [];
       for (const k of keys) { const rid = X.groles[k]; const G = GAMES.find(x => x[0] === k); if (!rid || !G) continue;
         if (me.games.includes(k)) { me.games = me.games.filter(x => x !== k); if (!me.gno.includes(k)) me.gno.push(k); rem.push(G); await this.discord('DELETE', `/guilds/${g}/members/${me.id}/roles/${rid}`); }

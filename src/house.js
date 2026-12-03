@@ -53,6 +53,7 @@ import { installExtras } from './extras.js';
 import { installMinigames } from './minigames.js';
 import { installPlus } from './plus.js';
 import { installVague1 } from './vague1.js';
+import { installVague2 } from './vague2.js';
 export class House extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -118,7 +119,7 @@ export class House extends DurableObject {
   capped(p, src, max) { const d = parisDay(); if (!p.cap || p.cap.d !== d) p.cap = { d }; p.cap[src] = (p.cap[src] || 0) + 1; return p.cap[src] > max; }
   boosted() { const b = this.world.boost; return b && Date.now() < b.until; }
   addXP(p, n) {
-    if (this.boosted()) n *= 2;
+    if (this.boosted()) n *= 2; try { this.seasonGain(p, n); } catch (e) {}
     const wk = weekKey(); if (!p.wk || p.wk.k !== wk) p.wk = { k: wk, xp: 0 }; p.wk.xp += n;
     const lv0 = p.lvl;
     p.xp += n;
@@ -275,6 +276,7 @@ export class House extends DurableObject {
       setTimeout(() => { this.log('daily', p.name, `bonus du jour : +${bonus} 🪙 (série de ${p.streak} jour${p.streak > 1 ? 's' : ''})`); if (p.streak >= 7) this.badge(p, 'streak7'); }, 300);
       if (!this.world.dayFirst || this.world.dayFirst.day !== today) { this.world.dayFirst = { day: today, id: p.id }; p.coins += 10; setTimeout(() => this.log('daily', p.name, '☀️ premier connecté du jour · +10 🪙'), 400); }
     }
+    try { this.onboardStep(p.id, 'app'); } catch (e) {}
     this.send(pair[1], { t: 'init', me: p.id, profiles: Object.fromEntries(Object.values(this.profiles).map(x => [x.id, this.pub(x)])), online: this.online(), queue: this.world.queue, np: this.world.np, poll: this.world.poll, feed: this.world.feed.slice(-40), starboard: this.world.starboard, records: this.world.records, teams: this.world.teams, boost: this.boosted() ? this.world.boost : null, season: this.world.season || monthKey(), cv: this.carVotes(), champs: this.world.champs || [], invite: this.world.invites[p.id] || null, shop: SHOP, badges: BADGES, furn: FURN, pets: PETS, shiny: SHINY, cvMine: (this.world.cv && this.world.cv.k === weekKey()) ? (this.world.cv.v[p.id] || null) : null, achDef: Object.fromEntries(Object.entries(ACH).map(([k, a]) => [k, { e: a[0], n: a[1], th: a[3], u: a[4] }])), fete: this.fete(), games: this.gamesState(), srv: this.srvSnapshot(), now: Date.now() });
     this.pushProf(p);
     this.bcast({ t: 'pres', online: this.online() });
@@ -305,6 +307,7 @@ export class House extends DurableObject {
     try { await this.announceUpdate(); await this.announceRecruit(); } catch (e) { console.log('annonces', e); }
     try { await this.plusTick(); } catch (e) { console.log('plus', e); }
     try { await this.vague1Tick(); } catch (e) { console.log('vague1', e); }
+    try { await this.vague2Tick(); } catch (e) { console.log('vague2', e); }
     const seen = new Set();
     for (const ws of this.sockets()) {
       const a = this.att(ws); if (!a.id || seen.has(a.id)) continue; seen.add(a.id);
@@ -597,6 +600,9 @@ export class House extends DurableObject {
       { name: 'classement', description: 'Classement des équipes et des joueurs Discolife', dm_permission: false },
       { name: 'lancer', description: 'Lance un jeu sur le serveur (boss et maîtres du jeu)', dm_permission: false, options: [{ type: 3, name: 'jeu', description: 'Le jeu à lancer', required: true, choices: [{ name: '⚡ Quiz express', value: 'quiz' }, { name: '🎁 Coffre surprise', value: 'coffre' }, { name: '💬 Question du jour', value: 'question' }] }] },
       { name: 'podium', description: 'Le podium du serveur et les records à battre', dm_permission: false },
+      { name: 'saison', description: '⭐ Ta progression dans la saison du mois (30 paliers de récompenses)', dm_permission: false },
+      { name: 'defi', description: '⚔️ Défier le serveur de battre ton meilleur temps (24 h, avec une mise)', dm_permission: false, options: [{ type: 3, name: 'jeu', description: 'Le jeu', required: true, choices: [{ name: '⚡ Test de clic', value: 'clic' }, { name: '🏁 Grand Prix', value: 'course' }] }, { type: 4, name: 'mise', description: 'Ta mise en pièces (100 par défaut)', required: false, min_value: 20, max_value: 1000 }] },
+      { name: 'bienvenue', description: '🏠 Ton parcours d\'arrivée (3 étapes, +150 pièces)', dm_permission: false },
       { name: 'daily', description: '🎁 Ta récompense du jour (série jusqu\'à 7 jours, gros coffre au 7e)', dm_permission: false },
       { name: 'quetes', description: '📜 Tes 3 quêtes du jour (+250 pièces si tu les finis)', dm_permission: false },
       { name: 'limite', description: '💎 L\'objet limité de la semaine (10 exemplaires numérotés)', dm_permission: false },
@@ -650,7 +656,7 @@ export class House extends DurableObject {
     for (const t of Object.values(w.teams)) this.vipRole(t.vip, true);
     this.save();
   }
-  async setupCheck() { const V = 'v44'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
+  async setupCheck() { const V = 'v45'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
   get vcSeen() { return this._vc || (this._vc = {}); }
   async voiceMap() {
     const w = this.world; if (w.vmap && Date.now() - (w.vmapT || 0) < 600e3) return w.vmap;
@@ -853,6 +859,7 @@ export class House extends DurableObject {
         }
         { const r = await this.plusCommand(d, me, reply, opt, isAdm, ix.channel_id); if (r !== null && r !== undefined) return r; }
         { const r = await this.vague1Command(d, me, reply); if (r !== null && r !== undefined) return r; }
+        { const r = await this.vague2Command(d, me, reply, opt, ix.channel_id); if (r !== null && r !== undefined) return r; }
         { const r = await this.liveCommand(d, me, reply, opt, who, isAdm, ix.channel_id, follow); if (r !== null) return r; }
         return reply('Commande inconnue.');
       }
@@ -988,7 +995,7 @@ export class House extends DurableObject {
     const t = Date.now(); if (t - x.last < 60) return; const gap = t - x.last; x.last = t;
     x.p = Math.min(1, x.p + .02 * (1 + (x.bonus || 0) / 100));
     if (x.p >= 1) { r.order.push(x.id); this.progress(p, 'race'); x.ms = t - (r.startAt || t);
-      { const old = p.stats.raceBest; if (!old || x.ms < old) { p.stats.raceBest = x.ms; x.pb = true; } const rec = this.world.records.race; if (!rec || x.ms < rec.ms) this.newRecord('race', p, x.ms, `${(x.ms / 1000).toFixed(2)} s au Grand Prix`); this.pushProf(p); this.mgB('podium'); }
+      { this.challengeCheck(p.id, 'course', x.ms).catch(() => {}); const old = p.stats.raceBest; if (!old || x.ms < old) { p.stats.raceBest = x.ms; x.pb = true; } const rec = this.world.records.race; if (!rec || x.ms < rec.ms) this.newRecord('race', p, x.ms, `${(x.ms / 1000).toFixed(2)} s au Grand Prix`); this.pushProf(p); this.mgB('podium'); }
       if (r.solo) { this.raceEnd(r); return; }
       if (r.order.length === 1) { const k = 30 * this.mgMult('course'); p.coins += k; p.stats.races++; this.addXP(p, 40); this.badge(p, 'race_win'); this.log('race', p.name, `gagne le Grand Prix ! +${k} 🪙`, 'garage'); this.announce(`🏁 **${p.name}** gagne la course dans Discolife !`); this.pushProf(p); } }
     if (r.order.length >= Math.min(3, Object.keys(r.players).length)) this.raceEnd(r);
@@ -1029,6 +1036,7 @@ export class House extends DurableObject {
     if (c.state === 'done') return; c.state = 'done'; c.endAt = Date.now();
     const ranked = Object.values(c.players).filter(x => x.ms !== null).sort((a, b) => a.ms - b.ms);
     for (const x of Object.values(c.players)) this.progress(this.profiles[x.id], 'click');
+    for (const x of ranked) this.challengeCheck(x.id, 'clic', x.ms).catch(() => {});
     for (const x of ranked) { const q = this.profiles[x.id]; if (q) { const old = q.stats.clickBest; if (!old || x.ms < old) { q.stats.clickBest = x.ms; x.pb = true; this.pushProf(q); } } }
     if (ranked.length && c.solo) { const w = this.profiles[ranked[0].id]; const rec = this.world.records.click; this.addXP(w, 10);
       if (!rec || ranked[0].ms < rec.ms) this.newRecord('click', w, ranked[0].ms, `${ranked[0].ms} ms au test de clic`); else if (ranked[0].pb) this.log('click', w.name, `améliore son record perso au test de clic : ${ranked[0].ms} ms`, 'arcade');
@@ -1122,3 +1130,4 @@ installExtras(House);
 installMinigames(House);
 installPlus(House);
 installVague1(House);
+installVague2(House);
