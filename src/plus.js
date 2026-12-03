@@ -160,7 +160,7 @@ export function installPlus(House) {
       const r = await this.discord('POST', `/channels/${ch}/messages`, card(0xff4fa8, [gal(GIF.noel), txt('# 🎁 Plein de nouveautés pour les fêtes'),
         txt(`🎄 **Quiz de Noël tous les soirs à 20 h** jusqu'au 24 décembre, dans #mini-jeux · plus de pièces à gagner\n🧠 **Méga quiz chaque mercredi à 21 h**\n❓ **+180 nouvelles questions** : actu (Valorant Champions, GTA 6…), Noël, Valorant, Antilles, voitures, sport`), sep(),
         txt(`🔞 **Quiz osé** dans <#${X.oseCh}> (18+) : devinettes à double sens… mais la réponse est toujours innocente 😇 → \`/quiz-ose\`\n🤫 **Confessions anonymes** dans <#${X.confCh}> → \`/confession\`\n🎁 **Giveaways** avec un bouton pour participer`), sep(),
-        txt(`📅 **Événements programmés** (onglet Événements du serveur, avec rappel) : Loup-garou le vendredi, Grand Prix le dimanche\n🎙️ Sous chaque vocal, on voit maintenant **à quoi les gens jouent**\n✨ **5 stickers animés** et **15 emojis animés** pour tout le monde (cherche « lm_ »)\n🏅 **Badges à côté du pseudo** avec \`/badge-pseudo\` : 🏎️ record du Grand Prix, ⚡ record du clic, 🔗 meilleur recruteur, et bientôt ton rang Valorant (🥇 💎 ☀️…) en couleur\n🪪 \`/profil\` tout neuf`),
+        txt(`📅 **Événements programmés** (onglet Événements du serveur, avec rappel) : Loup-garou le vendredi, Grand Prix le dimanche\n🎙️ Sous chaque vocal, on voit maintenant **à quoi les gens jouent**\n✨ **5 stickers animés** et **15 emojis animés** pour tout le monde (cherche « lm_ »)\n🏅 **Badges à côté du pseudo**, automatiques : 🏎️ record du Grand Prix, ⚡ record du clic, 🔗 meilleur recruteur, et bientôt ton rang Valorant (🥇 💎 ☀️…) en couleur · tu n'en veux pas ? \`/badge-pseudo actif:non\`\n🪪 \`/profil\` tout neuf`),
         sep(), txt('-# Bonnes fêtes à tous · La Maison 🏠')], { allowed_mentions: { parse: [] } }));
       if (!r) { X.annDec = 0; this.save(); }
     },
@@ -216,15 +216,18 @@ export function installPlus(House) {
         if (has && !want) await this.discord('DELETE', `/guilds/${g}/members/${p.id}/roles/${rid}`); if (!has && want) await this.discord('PUT', `/guilds/${g}/members/${p.id}/roles/${rid}`); }
       await this.nickRefresh(p.id);
     },
+    async nickSweep() { const X = this.X(); if (Date.now() - (X.nickT || 0) < 3 * 3600e3) return; X.nickT = Date.now(); this.save();
+      for (const uid of Object.keys(this.profiles)) { if (this.nickBadges(uid)) await this.nickRefresh(uid).catch(() => {}); } },
     // ---------------------------------------------------------------- badge dans le pseudo (sur demande) : rang Valorant + records
     nickBadges(uid) { const p = this.profiles[uid] || {}; const out = []; const name = ((p.valo && p.valo.rank) || '').toLowerCase(); const R = RANKS.find(r => name.startsWith(r[0])); if (R) out.push(R[3]);
       const rec = this.world.records || {}; if (rec.race && rec.race.id === uid) out.push('🏎️'); if (rec.click && rec.click.id === uid) out.push('⚡'); const inv = (this.world.inv || {}).holder; if (inv === uid) out.push('🔗'); return out.join(''); },
-    async nickRefresh(uid) { const p = this.profiles[uid]; if (!p || !p.nickBadge) return; const b = this.nickBadges(uid); const base = (p.nickBase || p.name || '').slice(0, 32 - (b ? b.length + 1 : 0)); const nick = b ? `${base} ${b}` : base;
+    async nickRefresh(uid) { const p = this.profiles[uid]; if (!p || p.nickBadge === false) return; const b = this.nickBadges(uid); if (!b && !p.nickSet) return; // automatique pour tout le monde, sauf ceux qui l'ont retiré
+      if (!p.nickBase) { const mem = await this.discord('GET', `/guilds/${this.env.GUILD_ID}/members/${uid}`); if (!mem) return; p.nickBase = (mem.nick || (mem.user && (mem.user.global_name || mem.user.username)) || p.name || '').replace(/\s*[🔩🥉🥈🥇💠💎🟢🔴☀️🏎️⚡🔗\uFE0F]+$/u, ''); } const base = (p.nickBase || p.name || '').slice(0, 32 - (b ? b.length + 1 : 0)); const nick = b ? `${base} ${b}` : base;
       if (p.nickSet === nick) return; const r = await this.discord('PATCH', `/guilds/${this.env.GUILD_ID}/members/${uid}`, { nick }); if (r) { p.nickSet = nick; this.save(); } return r; },
 
     // ---------------------------------------------------------------- tout ce qui tourne en fond
     async plusTick() {
-      for (const f of ['gwTick', 'noelTick', 'megaTick', 'voiceStatusTick', 'eventsTick', 'ytPoll', 'announceDec']) { try { await this[f](); } catch (e) { console.log('plus', f, e); } }
+      for (const f of ['gwTick', 'noelTick', 'megaTick', 'voiceStatusTick', 'eventsTick', 'ytPoll', 'announceDec', 'nickSweep']) { try { await this[f](); } catch (e) { console.log('plus', f, e); } }
     },
 
     // ---------------------------------------------------------------- profil en carte Components V2
