@@ -1,0 +1,12 @@
+# Maintenance automatique Discolife (tickets du salon 🐛・bugs-et-idées)
+
+1. Lire les tickets et les erreurs JS des joueurs : `https://discolife.warren-molongo.workers.dev/api/bugs`
+   (`tickets[]` avec `answered:false` = à traiter ; `clientErrors[]` = erreurs JavaScript remontées par les clients).
+2. Pour chaque bug : trouver la cause dans le code (`src/*.js`, client dans `client_app.js` recopié dans `public/index.html`
+   entre le marqueur `// ===... Discolife — client multijoueur` et `frame();start();`), corriger, tester localement
+   (`npx wrangler dev --port 8799 --var DEV:1`, Playwright, ou petits tests node).
+3. Ajouter la réponse dans `src/bug-replies.json` : `{ "id": <n° ticket>, "status": "corrigé"|"ajouté"|"en cours"|"info"|"refusé", "text": "<réponse courte en français, tutoiement>" }`.
+   Le bot la poste en réponse au message du membre après le déploiement (5 max par minute).
+4. Idées : ajouter seulement si c'est simple et sans risque, sinon status "info" pour dire que c'est noté pour plus tard.
+   Jamais de monétisation. Ne jamais toucher aux secrets (BOT_TOKEN, HENRIK_KEY…). Le combo secret de la Sportive GT reste secret.
+5. Commit + push sur main (déploiement automatique Cloudflare), vérifier `gh api repos/Mdxgwada971/discolife/commits/<sha>/check-runs`.

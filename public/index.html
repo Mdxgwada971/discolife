@@ -512,6 +512,7 @@ const lastSpeak={},dropT={},bubbles=[],parts=[],confetti=[];
 const me=()=>PROF[ME]||{name:'…',coins:0,xp:0,lvl:1,owned:[],upOn:{},badges:[],stats:{}};
 const myTeam=()=>{const p=me();return p.team?W.teams[p.team]:null};
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
+let errN=0;const repErr=(m,at)=>{if(++errN>8)return;send({t:'cerr',m:String(m||'').slice(0,300),at:String(at||'').slice(0,200),ua:navigator.userAgent.slice(0,120)})};window.addEventListener('error',e=>repErr(e.message,(e.filename||'').split('/').pop()+':'+e.lineno+':'+e.colno));window.addEventListener('unhandledrejection',e=>repErr('promise: '+((e.reason&&e.reason.message)||e.reason),''));
 const myRoom=()=>(ONLINE[ME]||{}).room||'garage';
 const roomName=k=>k==='team'?(myTeam()?myTeam().name:'salon privé'):k.startsWith('home:')?(k==='home:'+ME?'ma chambre':'chambre de '+((PROF[k.slice(5)]||{}).name||'?')):(ROOMS[k]||{name:k}).name;
 const visibleIn=(id,k)=>{const o=ONLINE[id];if(!o||o.room!==k)return false;if(k==='team'){const p=PROF[id];return p&&p.team&&p.team===me().team}return true};
