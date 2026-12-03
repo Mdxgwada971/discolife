@@ -55,6 +55,7 @@ import { installPlus } from './plus.js';
 import { installVague1 } from './vague1.js';
 import { installVague2 } from './vague2.js';
 import { installVague3 } from './vague3.js';
+import { installVague4 } from './vague4.js';
 export class House extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -310,6 +311,7 @@ export class House extends DurableObject {
     try { await this.vague1Tick(); } catch (e) { console.log('vague1', e); }
     try { await this.vague2Tick(); } catch (e) { console.log('vague2', e); }
     try { await this.vague3Tick(); } catch (e) { console.log('vague3', e); }
+    try { await this.vague4Tick(); } catch (e) { console.log('vague4', e); }
     const seen = new Set();
     for (const ws of this.sockets()) {
       const a = this.att(ws); if (!a.id || seen.has(a.id)) continue; seen.add(a.id);
@@ -605,6 +607,9 @@ export class House extends DurableObject {
       { name: 'podium', description: 'Le podium du serveur et les records à battre', dm_permission: false },
       { name: 'saison', description: '⭐ Ta progression dans la saison du mois (30 paliers de récompenses)', dm_permission: false },
       { name: 'defi', description: '⚔️ Défier le serveur de battre ton meilleur temps (24 h, avec une mise)', dm_permission: false, options: [{ type: 3, name: 'jeu', description: 'Le jeu', required: true, choices: [{ name: '⚡ Test de clic', value: 'clic' }, { name: '🏁 Grand Prix', value: 'course' }] }, { type: 4, name: 'mise', description: 'Ta mise en pièces (100 par défaut)', required: false, min_value: 20, max_value: 1000 }] },
+      { name: 'peche', description: '🎣 Lance ta ligne aux Antilles (toutes les 20 min, 20 espèces à collectionner)', dm_permission: false },
+      { name: 'aquarium', description: '🐠 Ta collection de poissons (et vendre tes doubles)', dm_permission: false },
+      { name: 'enchere', description: '🔨 La grande enchère du week-end (objet unique, ven. 18 h → sam. 21 h)', dm_permission: false },
       { name: 'bilan', description: '🎆 Ton bilan de l\'année à La Maison (vocal, jeux, records, titre)', dm_permission: false },
       { name: 'tournoi', description: '🏆 Le tournoi du week-end (réflexe + Grand Prix, sam. 14 h → dim. 20 h)', dm_permission: false },
       { name: 'bienvenue', description: '🏠 Ton parcours d\'arrivée (3 étapes, +150 pièces)', dm_permission: false },
@@ -661,7 +666,7 @@ export class House extends DurableObject {
     for (const t of Object.values(w.teams)) this.vipRole(t.vip, true);
     this.save();
   }
-  async setupCheck() { const V = 'v48'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
+  async setupCheck() { const V = 'v49'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
   get vcSeen() { return this._vc || (this._vc = {}); }
   async voiceMap() {
     const w = this.world; if (w.vmap && Date.now() - (w.vmapT || 0) < 600e3) return w.vmap;
@@ -866,6 +871,7 @@ export class House extends DurableObject {
         { const r = await this.vague1Command(d, me, reply); if (r !== null && r !== undefined) return r; }
         { const r = await this.vague2Command(d, me, reply, opt, ix.channel_id); if (r !== null && r !== undefined) return r; }
         { const r = await this.vague3Command(d, me, reply); if (r !== null && r !== undefined) return r; }
+        { const r = await this.vague4Command(d, me, reply); if (r !== null && r !== undefined) return r; }
         { const r = await this.liveCommand(d, me, reply, opt, who, isAdm, ix.channel_id, follow); if (r !== null) return r; }
         return reply('Commande inconnue.');
       }
@@ -877,6 +883,7 @@ export class House extends DurableObject {
         if (k === 'launch') { await this.launchCleanup(ix.message && ix.message.id); return; }
         if (await this.plusButton(k, to, me, follow)) return;
         if (await this.vague1Button(k, to, me, follow)) return;
+        if (await this.vague4Button(k, to, me, follow)) return;
         if (k === 'ev') {
           const e = (this.world.events || {})[to]; if (!e) return follow({ content: '⌛ Cette soirée est terminée.', flags: 64 });
           e.yes = e.yes.filter(x => x !== me.id); e.maybe = e.maybe.filter(x => x !== me.id);
@@ -1138,3 +1145,4 @@ installPlus(House);
 installVague1(House);
 installVague2(House);
 installVague3(House);
+installVague4(House);

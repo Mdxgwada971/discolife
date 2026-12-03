@@ -5,7 +5,7 @@ const dayBefore = d => parisDay(new Date(d + 'T12:00:00Z').getTime() - 864e5);
 const DAILY = [50, 75, 100, 125, 150, 200, 400]; // jour 1 → jour 7 (le 7e = gros coffre), puis ça recommence
 // quêtes possibles : clé, texte, objectif
 const QUESTS = [['race', 'Jouer 1 Grand Prix', 1], ['click', 'Faire 2 tests de clic', 2], ['quiz', 'Trouver 1 bonne réponse à un quiz', 1], ['voc', 'Passer 30 min en vocal', 30],
-  ['casino', 'Jouer 3 fois au casino', 3], ['pet', 'Faire 1 combat de pets', 1], ['duel', 'Lancer 1 duel', 1], ['msg', 'Envoyer 10 messages sur le serveur', 10]];
+  ['casino', 'Jouer 3 fois au casino', 3], ['pet', 'Faire 1 combat de pets', 1], ['duel', 'Lancer 1 duel', 1], ['msg', 'Envoyer 10 messages sur le serveur', 10], ['peche', 'Lancer 2 fois ta ligne avec /peche', 2]];
 const LIMITED = [['❄️', 'Flocon de décembre'], ['🎅', 'Bonnet du Père Noël'], ['🦌', 'Renne doré'], ['🌟', 'Étoile filante'], ['🍾', 'Bouteille du Nouvel An'], ['💎', 'Diamant de La Maison'], ['🔥', 'Flamme éternelle'], ['👑', 'Couronne royale']];
 const weekKeyP = () => { const d = new Date(parisDay() + 'T12:00:00Z'); const j = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - j); return d.toISOString().slice(0, 10); };
 
