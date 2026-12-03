@@ -39,6 +39,26 @@ export function installPlus(House) {
       if (vid) await this.discord('POST', `/channels/${vid}/messages`, card(0xff0033, [txt('# 📺 Nouvelles vidéos'), txt('Chaque nouvelle vidéo YouTube et TikTok du boss arrive ici automatiquement. Active les notifs du salon pour ne rien rater 🔔')]));
     },
 
+    // ---------------------------------------------------------------- expressions animées (gratuit, sans boost) : stickers + emojis animés du serveur
+    async ensureExpressions() {
+      const X = this.X(), g = this.env.GUILD_ID; const get = async path => { const r = await this.env.ASSETS.fetch(new Request(BASE + path)); return r.ok ? new Uint8Array(await r.arrayBuffer()) : null; };
+      // stickers animés (5 places sur un serveur non boosté)
+      const st = await this.discord('GET', `/guilds/${g}/stickers`);
+      if (Array.isArray(st)) for (const [file, name, desc, tag] of [['gg', 'GG', 'Bien joué ! GG', 'trophy'], ['noel', 'Joyeux Noël', 'Joyeux Noël à La Maison', 'christmas_tree'], ['maison', 'La Maison', 'La Maison, notre serveur', 'house'], ['letsgo', "Let's go", "C'est parti !", 'fire'], ['bienvenue', 'Bienvenue', 'Bienvenue à la maison !', 'wave']]) {
+        if (st.some(x => x.name === name) || st.length >= 5) continue; const b = await get(`/stickers/st_${file}.gif`); if (!b) continue;
+        const fd = new FormData(); fd.append('name', name); fd.append('description', desc); fd.append('tags', tag); fd.append('file', new Blob([b], { type: 'image/gif' }), `${file}.gif`);
+        const r = await fetch(`https://discord.com/api/v10/guilds/${g}/stickers`, { method: 'POST', headers: { authorization: `Bot ${this.env.BOT_TOKEN}` }, body: fd });
+        if (r.ok) st.push(await r.json()); else console.log('sticker', name, r.status, await r.text());
+      }
+      // emojis animés du serveur : tout le monde peut les utiliser (pas seulement le bot)
+      const em = await this.discord('GET', `/guilds/${g}/emojis`);
+      if (Array.isArray(em)) for (const n of ['dl_coin', 'dl_maison', 'dl_disco', 'dl_cadeau', 'dl_cloche', 'dl_fete', 'dl_feu', 'dl_coeur', 'dl_etoile', 'dl_manette', 'dl_trophee', 'dl_micro', 'dl_coffre', 'dl_couronne', 'dl_fusee']) {
+        const name = n.replace(/^dl_/, 'lm_'); if (em.some(x => x.name === name)) continue; const b = await get(`/emojis/${n}.gif`); if (!b) continue;
+        let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192));
+        const r = await this.discord('POST', `/guilds/${g}/emojis`, { name, image: 'data:image/gif;base64,' + btoa(s) }); if (r) em.push(r);
+      }
+      X.exprDone = 1; this.save();
+    },
     // ---------------------------------------------------------------- commandes
     async plusCommand(d, me, reply, opt, isAdm, chId) {
       const X = this.X();
@@ -127,7 +147,7 @@ export function installPlus(House) {
     },
     // ---------------------------------------------------------------- annonce de la mise à jour de décembre (une seule fois)
     async announceDec() {
-      const X = this.X(); if (X.annDec === 1 || !X.oseCh || !X.confCh || Date.now() < Date.UTC(2026, 11, 4, 11, 0)) return; // demain 12 h (Paris) const ch = await this.chanId(/annonce/i, 0) || this.env.ANNOUNCE_CHANNEL_ID; if (!ch) return; X.annDec = 1; this.save();
+      const X = this.X(); if (X.annDec === 1 || !X.oseCh || !X.confCh || Date.now() < Date.UTC(2026, 11, 3, 11, 0)) return; // aujourd'hui 12 h (Paris) const ch = await this.chanId(/annonce/i, 0) || this.env.ANNOUNCE_CHANNEL_ID; if (!ch) return; X.annDec = 1; this.save();
       await this.discord('POST', `/channels/${ch}/messages`, { content: '@everyone 🎄 **Mise à jour de décembre !**', allowed_mentions: { parse: ['everyone'] } });
       const r = await this.discord('POST', `/channels/${ch}/messages`, card(0xff4fa8, [gal(GIF.noel), txt('# 🎁 Plein de nouveautés pour les fêtes'),
         txt(`🎄 **Quiz de Noël tous les soirs à 20 h** jusqu'au 24 décembre, dans #mini-jeux · plus de pièces à gagner\n🧠 **Méga quiz chaque mercredi à 21 h**\n❓ **+180 nouvelles questions** : actu (Valorant Champions, GTA 6…), Noël, Valorant, Antilles, voitures, sport`), sep(),
