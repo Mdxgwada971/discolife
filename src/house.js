@@ -52,6 +52,7 @@ import { installLive } from './live.js';
 import { installExtras } from './extras.js';
 import { installMinigames } from './minigames.js';
 import { installPlus } from './plus.js';
+import { installVague1 } from './vague1.js';
 export class House extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -303,6 +304,7 @@ export class House extends DurableObject {
     try { await this.vocTick(); } catch (e) { console.log('voc', e); }
     try { await this.announceUpdate(); await this.announceRecruit(); } catch (e) { console.log('annonces', e); }
     try { await this.plusTick(); } catch (e) { console.log('plus', e); }
+    try { await this.vague1Tick(); } catch (e) { console.log('vague1', e); }
     const seen = new Set();
     for (const ws of this.sockets()) {
       const a = this.att(ws); if (!a.id || seen.has(a.id)) continue; seen.add(a.id);
@@ -595,6 +597,9 @@ export class House extends DurableObject {
       { name: 'classement', description: 'Classement des équipes et des joueurs Discolife', dm_permission: false },
       { name: 'lancer', description: 'Lance un jeu sur le serveur (boss et maîtres du jeu)', dm_permission: false, options: [{ type: 3, name: 'jeu', description: 'Le jeu à lancer', required: true, choices: [{ name: '⚡ Quiz express', value: 'quiz' }, { name: '🎁 Coffre surprise', value: 'coffre' }, { name: '💬 Question du jour', value: 'question' }] }] },
       { name: 'podium', description: 'Le podium du serveur et les records à battre', dm_permission: false },
+      { name: 'daily', description: '🎁 Ta récompense du jour (série jusqu\'à 7 jours, gros coffre au 7e)', dm_permission: false },
+      { name: 'quetes', description: '📜 Tes 3 quêtes du jour (+250 pièces si tu les finis)', dm_permission: false },
+      { name: 'limite', description: '💎 L\'objet limité de la semaine (10 exemplaires numérotés)', dm_permission: false },
       { name: 'quiz-ose', description: '🔞 Quiz osé à double sens (salon 18+ uniquement)', dm_permission: false },
       { name: 'confession', description: '🤫 Poster une confession anonyme', dm_permission: false, options: [{ type: 3, name: 'texte', description: 'Ta confession (sans nom, sans @, sans lien)', required: true, max_length: 1500 }] },
       { name: 'giveaway', description: '🎁 Lancer un giveaway (admins et maîtres du jeu)', dm_permission: false, options: [{ type: 3, name: 'lot', description: 'Le lot à gagner (texte)', required: false, max_length: 120 }, { type: 4, name: 'pieces', description: 'Pièces Discolife à gagner', required: false, min_value: 0, max_value: 5000 }, { type: 4, name: 'duree', description: 'Durée en minutes (60 par défaut)', required: false, min_value: 2, max_value: 10080 }, { type: 4, name: 'gagnants', description: 'Nombre de gagnants (1 par défaut)', required: false, min_value: 1, max_value: 5 }] },
@@ -645,7 +650,7 @@ export class House extends DurableObject {
     for (const t of Object.values(w.teams)) this.vipRole(t.vip, true);
     this.save();
   }
-  async setupCheck() { const V = 'v43'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
+  async setupCheck() { const V = 'v44'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
   get vcSeen() { return this._vc || (this._vc = {}); }
   async voiceMap() {
     const w = this.world; if (w.vmap && Date.now() - (w.vmapT || 0) < 600e3) return w.vmap;
@@ -847,6 +852,7 @@ export class House extends DurableObject {
           }
         }
         { const r = await this.plusCommand(d, me, reply, opt, isAdm, ix.channel_id); if (r !== null && r !== undefined) return r; }
+        { const r = await this.vague1Command(d, me, reply); if (r !== null && r !== undefined) return r; }
         { const r = await this.liveCommand(d, me, reply, opt, who, isAdm, ix.channel_id, follow); if (r !== null) return r; }
         return reply('Commande inconnue.');
       }
@@ -857,6 +863,7 @@ export class House extends DurableObject {
         if (k === 'shop') { await this.shopBuy(me, (ix.data.values || [])[0] || '', follow); return; }
         if (k === 'launch') { await this.launchCleanup(ix.message && ix.message.id); return; }
         if (await this.plusButton(k, to, me, follow)) return;
+        if (await this.vague1Button(k, to, me, follow)) return;
         if (k === 'ev') {
           const e = (this.world.events || {})[to]; if (!e) return follow({ content: '⌛ Cette soirée est terminée.', flags: 64 });
           e.yes = e.yes.filter(x => x !== me.id); e.maybe = e.maybe.filter(x => x !== me.id);
@@ -920,6 +927,7 @@ export class House extends DurableObject {
 
   // ------------------------------------------------------------ duel 1v1 (entre deux vrais joueurs)
   duelChallenge(p, to) {
+    this.questProg(p.id, 'duel').catch(() => {});
     const q = this.profiles[to]; if (!q || to === p.id || !this.online()[to]) return this.toast(p.id, 'Ce joueur n\'est pas en ligne');
     if (Object.values(this.games.duels).some(d => d.state !== 'done' && [d.a, d.b].some(x => x === p.id || x === to))) return this.toast(p.id, 'Un de vous deux est déjà en duel');
     if (this.limited([p.id, to].sort().join(':'), 'duelpair', 120e3)) return this.toast(p.id, 'Laissez passer 2 minutes avant un nouveau duel entre vous');
@@ -953,6 +961,7 @@ export class House extends DurableObject {
   // ------------------------------------------------------------ course (2 joueurs minimum)
   raceView() { const r = this.games.race; if (!r) return null; return { id: r.id, state: r.state, t: r.t, players: Object.values(r.players).map(x => ({ id: x.id, n: x.n, p: x.p, car: x.car, bonus: x.bonus, ms: x.ms, pb: x.pb})), order: r.order, solo: !!r.solo, bets: Object.values(r.bets || {}).reduce((o, b) => { o[b.on] = (o[b.on] || 0) + b.n; return o; }, {}) }; }
   raceJoin(p) {
+    this.questProg(p.id, 'race').catch(() => {});
     let r = this.games.race;
     if (!r || r.state === 'done') {
       r = this.games.race = { id: Date.now(), state: 'lobby', t: Date.now() + 25000, players: {}, order: [], bets: {} };
@@ -989,6 +998,7 @@ export class House extends DurableObject {
   // ------------------------------------------------------------ test de clic (2 joueurs minimum)
   clickView() { const c = this.games.click; if (!c) return null; return { id: c.id, state: c.state, t: c.t, players: Object.values(c.players).map(x => ({ id: x.id, n: x.n, ms: x.ms, early: x.early, pb: x.pb })), solo: !!c.solo, endAt: c.endAt || 0 }; }
   clickJoin(p) {
+    this.questProg(p.id, 'click').catch(() => {});
     let c = this.games.click;
     if (c && c.state === 'done' && Date.now() - (c.endAt || 0) < 3000) return; // tapes en trop juste après la fin : ne relance pas une partie
     if (!c || c.state === 'done') {
@@ -1051,7 +1061,7 @@ export class House extends DurableObject {
     const afk = w.afkCh || null; const won = [];
     for (const [uid, v] of Object.entries(S.voice)) {
       if (!v || !v.ch || v.deaf || v.ch === afk) continue; const m = (S.mem || {})[uid]; if (m && m.bot) continue;
-      const p = this.liveProfile(uid); const before = p.vocSec || 0; p.vocSec = before + dt;
+      const p = this.liveProfile(uid); const before = p.vocSec || 0; p.vocSec = before + dt; this.questProg(uid, 'voc', dt / 60).catch(() => {});
       const k = Math.floor(p.vocSec / 7200); if (k > Math.floor(before / 7200)) { const g = this.vocChest(k); p.coins += g; p.vocChests = k; this.addXP(p, 20 + k * 5); this.played('voc'); this.pushProf(p); won.push([p, k, g]); this.toUser(uid, { t: 'toast', text: `🎁 Coffre vocal n°${k} : +${g} 🪙 ! Le prochain sera encore plus gros.` }); }
     }
     if (won.length) { const ch = await this.chanId(/mini-jeux/i, 0) || await this.chanId(/g[ée]n[ée]ral/i, 0);
@@ -1078,7 +1088,7 @@ export class House extends DurableObject {
     let who = null; for (const v of list) { const c = I.codes[v.code]; if (!c) continue; if ((v.uses || 0) > c.uses) { if (!who) who = c.uid; c.uses = v.uses || 0; } }
     const fresh = !I.seen[newId]; I.seen[newId] = 1; this.save();
     if (!who || !fresh || who === newId) return;
-    I.count[who] = (I.count[who] || 0) + 1; const p = this.liveProfile(who); p.coins += 100; this.addXP(p, 30); this.pushProf(p); this.played('invite'); this.save();
+    I.count[who] = (I.count[who] || 0) + 1; this.referralNote(who, newId); const p = this.liveProfile(who); p.coins += 100; this.addXP(p, 30); this.pushProf(p); this.played('invite'); this.save();
     const nm = ((this.srv().mem || {})[newId] || {}).name || 'un nouveau membre';
     const ch = await this.chanId(/mini-jeux/i, 0) || this.gameChannel();
     if (ch) await this.discord('POST', `/channels/${ch}/messages`, { content: `🔗 **${p.name}** a fait venir **${nm}** dans La Maison : **+100 🪙** ! (${I.count[who]} au total) — Toi aussi : \`/inviter\``, allowed_mentions: { parse: [] } });
@@ -1111,3 +1121,4 @@ installLive(House);
 installExtras(House);
 installMinigames(House);
 installPlus(House);
+installVague1(House);

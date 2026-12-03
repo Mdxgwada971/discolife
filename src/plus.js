@@ -241,7 +241,9 @@ export function installPlus(House) {
         sec([`# ${T[t.id] ? '⭐ ' : ''}${t.name}`, `**Niveau ${t.lvl}** · ${roleOf(t.lvl)}\n${bar}`, tm ? `🛡️ Équipe **${tm.name}**` : '🛡️ Pas d\'équipe'], av), sep(),
         txt(`🪙 **${t.coins}** pièces · 🔥 série **${t.streak || 0} j** · 🏅 **${(t.badges || []).length}** badges`),
         txt(`🎙️ Vocal : **${Math.floor(v / 3600)} h ${Math.floor(v % 3600 / 60)} min** · 🎁 prochain coffre **${nextChest} 🪙** dans **${mins} min**`),
-        txt(`🏁 Courses **${t.stats.races || 0}** · ⚔️ Duels **${t.stats.duels || 0}** · 🐾 ${pet}${t.valo && t.valo.rank ? ` · 🎯 ${t.valo.rank}` : ''}`), sep(),
+        txt(`🏁 Courses **${t.stats.races || 0}** · ⚔️ Duels **${t.stats.duels || 0}** · 🐾 ${pet}${t.valo && t.valo.rank ? ` · 🎯 ${t.valo.rank}` : ''}`),
+        ...(t.lims && t.lims.length ? [txt(`💎 Collection : ${t.lims.map(l => `${l.e} ${l.n} n°${l.no}`).join(' · ')}`)] : []),
+        ...(t.daily ? [txt(`🎁 Série du jour : **${t.daily.n} j** (record ${t.daily.best || t.daily.n} j)`)] : []), sep(),
         txt('-# Discolife · La Maison'),
       ]);
     },

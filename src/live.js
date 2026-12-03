@@ -307,6 +307,7 @@ export function installLive(House) {
       }
       // quiz express
       if (L.quiz && !L.quiz.done && d.channel_id === L.quiz.ch && Date.now() < L.quiz.until && L.quiz.ans.includes(norm(text))) {
+        this.questProg(uid, 'quiz').catch(() => {});
         if (L.quiz.special) { L.quiz.done = true; await this.react(d.channel_id, d.id, '✅'); return this.qsGood(uid, d.channel_id); }
         L.quiz.done = true; const gain = Math.max(10, 25 - 7 * (L.quiz.hints || 0)); const p = this.liveProfile(uid); p.coins += gain; this.pushProf(p); await this.react(d.channel_id, d.id, '🏆');
         await this.discord('POST', `/channels/${d.channel_id}/messages`, { content: `🎉 Bravo <@${uid}> ! La réponse était **${L.quiz.show}** · **+${gain} 🪙** sur Discolife${L.quiz.hints ? ` (${L.quiz.hints} indice${L.quiz.hints > 1 ? 's' : ''})` : ''}`, allowed_mentions: { users: [uid] } });

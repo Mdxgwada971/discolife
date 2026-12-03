@@ -68,7 +68,7 @@ export function installGateway(House) {
           break;
         }
         case 'PRESENCE_UPDATE': if (d.guild_id === this.env.GUILD_ID) { const ch = this.gwPres(d), id = d.user.id; if (ch && (this.voiceView(S.voice[id]) || this.online()[id])) this.bcast({ t: 'sv', pres: { [id]: S.pres[id] || null } }); } break;
-        case 'MESSAGE_CREATE': this.gwMsg(d); this.liveOnMessage(d).catch(e => console.log('live msg', e)); break;
+        case 'MESSAGE_CREATE': this.gwMsg(d); if (d.guild_id === this.env.GUILD_ID && d.author && !d.author.bot) this.questProg(d.author.id, 'msg').catch(() => {}); this.liveOnMessage(d).catch(e => console.log('live msg', e)); break;
         case 'MESSAGE_REACTION_ADD': this.liveOnReaction(d).catch(e => console.log('live rx', e)); break;
       }
     },
