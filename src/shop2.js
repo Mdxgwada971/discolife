@@ -12,6 +12,17 @@ export function installShop2(House) {
   House.prototype.nickBadges = function (uid) { const b = nb0.call(this, uid) || ''; const p = this.profiles[uid] || {}; return (p.sBadge && SHOP_BADGES.includes(p.sBadge) ? p.sBadge : '') + b; };
 
   Object.assign(House.prototype, {
+    // 🌌 Cosmique : au-dessus des shiny, numéroté, jamais en vente
+    cosmicize(p, pet, how) {
+      if (!pet || pet.sh === 'c') return false; const X = this.X(); X.cosmicN = (X.cosmicN || 0) + 1; pet.sh = 'c'; pet.cn = X.cosmicN; this.save(); this.pushProf(p);
+      const label = `${pet.name} 🌌 Cosmique n°${pet.cn}`;
+      this.toUser(p.id, { t: 'toast', text: `🌌 INCROYABLE ! ${pet.name} devient COSMIQUE (n°${pet.cn}) ${how} !` });
+      try { this.log('info', p.name, `🌌 ${label} ${how} !`); } catch (er) {}
+      this.chanId(/mini-jeux/i, 0).then(ch => ch && this.discord('POST', `/channels/${ch}/messages`, { flags: 1 << 15, components: [{ type: 17, accent_color: 0x7c5cff, components: [
+        { type: 10, content: `# 🌌 Un pet COSMIQUE est apparu !` }, { type: 10, content: `**${p.name}** a obtenu **${label}** ${how} ✨\nPlus rare que n'importe quel shiny : introuvable en boutique, 1 chance sur 100 à l'adoption.` },
+        { type: 10, content: '-# Les cosmiques sont numérotés : chaque exemplaire est unique.' }] }], allowed_mentions: { parse: [] } })).catch(() => {});
+      return true;
+    },
     shop2Rows(me) {
       const ob = me.sBadges || [], ot = me.sTitles || [], boost = me.xpBoost > Date.now() ? Math.ceil((me.xpBoost - Date.now()) / 60e3) : 0;
       return [
@@ -38,6 +49,7 @@ export function installShop2(House) {
         if (r < 0.45) { const c = 100 + Math.floor(Math.random() * 151); me.coins += c; msg = `🪙 **${c} pièces**`; }
         else if (r < 0.7) { const c = 300 + Math.floor(Math.random() * 301); me.coins += c; msg = `💰 **${c} pièces** !`; }
         else if (r < 0.8) { me.coins += 1000; msg = '💎 **JACKPOT : 1000 pièces** !!'; }
+        else if (r < 0.81 && me.pet && me.pet.sh !== 'c') { this.cosmicize(me, me.pet, 'dans un coffre mystère'); msg = `🌌 **la transformation COSMIQUE de ${me.pet.name}** !!!`; }
         else if (r < 0.95) { me.xpBoost = Math.max(Date.now(), me.xpBoost || 0) + 3600e3; msg = '🚀 un **booster XP x2 d\'1 h**'; }
         else { me.lims = me.lims || []; me.lims.push({ e: '🎁', n: 'Trésor du coffre mystère', no: 0, wk: 'chest' + Date.now() }); msg = '✨ l\'objet rare **🎁 Trésor du coffre mystère** (dans ton /profil) !'; }
         this.pushProf(me); this.save(); this.played('coffre');

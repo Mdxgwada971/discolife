@@ -58,7 +58,8 @@ export const PETS = {
   alien: { n: 'Alien', e: '👾', p: 950, r: 'Mythique' },
 };
 // shiny : multiplicateur de prix (le Dragon arc-en-ciel coûte 1250)
-export const SHINY = { '': { n: 'Normal', m: 1 }, s: { n: '✨ Shiny argent', m: 1.4 }, g: { n: '✨ Shiny or', m: 1.7 }, r: { n: '🌈 Shiny arc-en-ciel', m: 2.085 } };
+export const SHINY = { '': { n: 'Normal', m: 1 }, s: { n: '✨ Shiny argent', m: 1.4 }, g: { n: '✨ Shiny or', m: 1.7 }, r: { n: '🌈 Shiny arc-en-ciel', m: 2.085 },
+  c: { n: '🌌 Cosmique', m: 3, hidden: true } }; // introuvable en boutique : seulement par chance (adoption 1 %, combats, coffre mystère)
 export const petPrice = (k, sh) => { const b = PETS[k]; const x = SHINY[sh || ''] || SHINY['']; return b ? Math.round(b.p * x.m / 10) * 10 : 0; };
 // succès en 4 niveaux : bronze, argent, or, diamant
 export const ACH = {
@@ -148,13 +149,13 @@ export function installSocial(House) {
           this.send(ws, { t: 'giftOpened', g: { fromName: g.fromName, coins: g.coins, k: g.k, note: g.note } }); this.pushProf(p); return true;
         }
         case 'petBuy': {
-          const it = PETS[m.k], sh = SHINY[m.sh || ''] ? (m.sh || '') : ''; if (!it) return true; const price = petPrice(m.k, sh);
+          const it = PETS[m.k], sh = SHINY[m.sh || ''] && !SHINY[m.sh || ''].hidden ? (m.sh || '') : ''; if (!it) return true; const price = petPrice(m.k, sh);
           p.petBox = p.petBox || []; if ((p.pet && p.pet.k === m.k && (p.pet.sh || '') === sh) || p.petBox.some(x => x.k === m.k && (x.sh || '') === sh)) { this.toast(a.id, 'Tu as déjà cet animal dans ta collection'); return true; }
           if (p.petBox.length >= 15) { this.toast(a.id, 'Ta collection est pleine (16 animaux max)'); return true; }
           if (p.coins < price) { this.toast(a.id, `Pas assez de 🪙 (il en faut ${price})`); return true; }
           p.coins -= price; if (p.pet) p.petBox.push(p.pet); p.pet = { k: m.k, sh, name: clean(m.name, 16) || it.n, fed: Date.now(), xp: 0 };
           this.log('info', p.name, `adopte ${it.e} ${p.pet.name}${sh ? ` (${SHINY[sh].n})` : ''} !`); if (sh === 'r') this.announce(`🌈 **${p.name}** a adopté un ${it.n} **shiny arc-en-ciel** dans Discolife !`);
-          this.toast(a.id, `${it.e} ${p.pet.name} est à toi !`); this.pushProf(p); return true;
+          this.toast(a.id, `${it.e} ${p.pet.name} est à toi !`); if (Math.random() < 0.01) this.cosmicize(p, p.pet, 'en l\'adoptant'); this.pushProf(p); return true;
         }
         case 'petSwap': { // change d'animal actif (collection)
           p.petBox = p.petBox || []; const i = Math.floor(+m.i); if (!(i >= 0 && i < p.petBox.length)) return true;
