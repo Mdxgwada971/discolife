@@ -51,6 +51,7 @@ import { installSocial, FURN, PETS, SHINY, ACH } from './social.js';
 import { installLive } from './live.js';
 import { installExtras } from './extras.js';
 import { installMinigames } from './minigames.js';
+import { installPlus } from './plus.js';
 export class House extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -301,6 +302,7 @@ export class House extends DurableObject {
   async alarmBody() {
     try { await this.vocTick(); } catch (e) { console.log('voc', e); }
     try { await this.announceUpdate(); await this.announceRecruit(); } catch (e) { console.log('annonces', e); }
+    try { await this.plusTick(); } catch (e) { console.log('plus', e); }
     const seen = new Set();
     for (const ws of this.sockets()) {
       const a = this.att(ws); if (!a.id || seen.has(a.id)) continue; seen.add(a.id);
@@ -593,12 +595,17 @@ export class House extends DurableObject {
       { name: 'classement', description: 'Classement des équipes et des joueurs Discolife', dm_permission: false },
       { name: 'lancer', description: 'Lance un jeu sur le serveur (boss et maîtres du jeu)', dm_permission: false, options: [{ type: 3, name: 'jeu', description: 'Le jeu à lancer', required: true, choices: [{ name: '⚡ Quiz express', value: 'quiz' }, { name: '🎁 Coffre surprise', value: 'coffre' }, { name: '💬 Question du jour', value: 'question' }] }] },
       { name: 'podium', description: 'Le podium du serveur et les records à battre', dm_permission: false },
+      { name: 'quiz-ose', description: '🔞 Quiz osé à double sens (salon 18+ uniquement)', dm_permission: false },
+      { name: 'confession', description: '🤫 Poster une confession anonyme', dm_permission: false, options: [{ type: 3, name: 'texte', description: 'Ta confession (sans nom, sans @, sans lien)', required: true, max_length: 1500 }] },
+      { name: 'giveaway', description: '🎁 Lancer un giveaway (admins et maîtres du jeu)', dm_permission: false, options: [{ type: 3, name: 'lot', description: 'Le lot à gagner (texte)', required: false, max_length: 120 }, { type: 4, name: 'pieces', description: 'Pièces Discolife à gagner', required: false, min_value: 0, max_value: 5000 }, { type: 4, name: 'duree', description: 'Durée en minutes (60 par défaut)', required: false, min_value: 2, max_value: 10080 }, { type: 4, name: 'gagnants', description: 'Nombre de gagnants (1 par défaut)', required: false, min_value: 1, max_value: 5 }] },
+      { name: 'alerte-youtube', description: '📺 Activer les alertes de nouvelles vidéos YouTube', default_member_permissions: '8', dm_permission: false, options: [{ type: 3, name: 'chaine', description: 'Lien de la chaîne (youtube.com/@pseudo)', required: true }] },
+      { name: 'tiktok', description: '🎵 Partager un nouveau TikTok dans le salon vidéos', default_member_permissions: '8', dm_permission: false, options: [{ type: 3, name: 'lien', description: 'Lien du TikTok', required: true }] },
       { name: 'inviter', description: '🔗 Ton lien d\'invitation perso : +100 pièces par nouveau membre (seuls ces liens comptent)', dm_permission: false },
       { name: 'stats-jeux', description: '📊 Combien de parties par jeu (cette semaine et au total)', default_member_permissions: '8', dm_permission: false },
       { name: 'liste-jeux', description: 'Tous les jeux du serveur et de Discolife, avec leur commande', dm_permission: false },
       { name: 'boutique', description: 'Dépense tes pièces : couleur de pseudo, rôle Mécène…', dm_permission: false },
-      { name: 'mega-quiz', description: 'Lance un méga quiz de 10 questions avec podium (boss et maîtres du jeu)', dm_permission: false, options: [{ type: 3, name: 'theme', description: 'Thème (par défaut : facile)', required: false, choices: [{ name: '🗞️ Actu de 2026', value: '2026' }, { name: '⚽ Sport', value: 'sport' }, { name: '🎵 Musique', value: 'musique' }, { name: '🎬 Films, séries, mangas', value: 'cine' }, { name: '🎮 Jeux vidéo', value: 'jv' }, { name: '🌍 Géographie', value: 'geo' }, { name: '🌴 Guadeloupe & Antilles', value: 'antilles' },  { name: '🏎️ Voitures', value: 'voiture' }, { name: '🎯 Valorant', value: 'valo' }, { name: '📚 Culture générale', value: 'culture' }, { name: '😄 Facile', value: 'easy' }, { name: '🎲 Un peu de tout', value: 'mix' }] }] },
-      { name: 'quiz-special', description: 'Lance un quiz spécial de 5 questions avec podium (boss et maîtres du jeu)', dm_permission: false, options: [{ type: 3, name: 'theme', description: 'Thème (par défaut : actu 2026)', required: false, choices: [{ name: '🗞️ Actu de 2026', value: '2026' }, { name: '⚽ Sport', value: 'sport' }, { name: '🎵 Musique', value: 'musique' }, { name: '🎬 Films, séries, mangas', value: 'cine' }, { name: '🎮 Jeux vidéo', value: 'jv' }, { name: '🌍 Géographie', value: 'geo' }, { name: '🌴 Guadeloupe & Antilles', value: 'antilles' },  { name: '🏎️ Voitures', value: 'voiture' }, { name: '🎯 Valorant', value: 'valo' }, { name: '📚 Culture générale', value: 'culture' }, { name: '😄 Facile', value: 'easy' }, { name: '🎲 Un peu de tout', value: 'mix' }] }] },
+      { name: 'mega-quiz', description: 'Lance un méga quiz de 10 questions avec podium (boss et maîtres du jeu)', dm_permission: false, options: [{ type: 3, name: 'theme', description: 'Thème (par défaut : facile)', required: false, choices: [{ name: '🗞️ Actu de 2026', value: '2026' }, { name: '🎄 Spécial Noël', value: 'noel' }, { name: '⚽ Sport', value: 'sport' }, { name: '🎵 Musique', value: 'musique' }, { name: '🎬 Films, séries, mangas', value: 'cine' }, { name: '🎮 Jeux vidéo', value: 'jv' }, { name: '🌍 Géographie', value: 'geo' }, { name: '🌴 Guadeloupe & Antilles', value: 'antilles' },  { name: '🏎️ Voitures', value: 'voiture' }, { name: '🎯 Valorant', value: 'valo' }, { name: '📚 Culture générale', value: 'culture' }, { name: '😄 Facile', value: 'easy' }, { name: '🎲 Un peu de tout', value: 'mix' }] }] },
+      { name: 'quiz-special', description: 'Lance un quiz spécial de 5 questions avec podium (boss et maîtres du jeu)', dm_permission: false, options: [{ type: 3, name: 'theme', description: 'Thème (par défaut : actu 2026)', required: false, choices: [{ name: '🗞️ Actu de 2026', value: '2026' }, { name: '🎄 Spécial Noël', value: 'noel' }, { name: '⚽ Sport', value: 'sport' }, { name: '🎵 Musique', value: 'musique' }, { name: '🎬 Films, séries, mangas', value: 'cine' }, { name: '🎮 Jeux vidéo', value: 'jv' }, { name: '🌍 Géographie', value: 'geo' }, { name: '🌴 Guadeloupe & Antilles', value: 'antilles' },  { name: '🏎️ Voitures', value: 'voiture' }, { name: '🎯 Valorant', value: 'valo' }, { name: '📚 Culture générale', value: 'culture' }, { name: '😄 Facile', value: 'easy' }, { name: '🎲 Un peu de tout', value: 'mix' }] }] },
       { name: 'quiz-acces', description: 'Nomme ou retire un 🎲 Maître du jeu (réservé au boss)', default_member_permissions: '8', dm_permission: false, options: [{ type: 6, name: 'membre', description: 'Le membre', required: false }, { type: 3, name: 'action', description: 'Ajouter ou retirer', required: false, choices: [{ name: 'Ajouter', value: 'ajouter' }, { name: 'Retirer', value: 'retirer' }] }] },
       { name: 'jeux-roles', description: 'Choisis tes jeux pour être prévenu des parties', dm_permission: false },
       { name: 'sauvegarde', description: 'Envoie une sauvegarde complète dans le salon staff (réservé au boss)', default_member_permissions: '8', dm_permission: false },
@@ -637,7 +644,7 @@ export class House extends DurableObject {
     for (const t of Object.values(w.teams)) this.vipRole(t.vip, true);
     this.save();
   }
-  async setupCheck() { const V = 'v40'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
+  async setupCheck() { const V = 'v41'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
   get vcSeen() { return this._vc || (this._vc = {}); }
   async voiceMap() {
     const w = this.world; if (w.vmap && Date.now() - (w.vmapT || 0) < 600e3) return w.vmap;
@@ -835,13 +842,10 @@ export class House extends DurableObject {
           case 'profil': {
             const t = opt(d, 'membre') ? who(d) : me; if (!t || t === 'bot') return reply('Membre introuvable.');
             const tm = t.team && T[t.team];
-            return reply({ embeds: [{ title: `${T[t.id] ? '⭐ ' : ''}${t.name}`, color: tm ? parseInt(tm.col.slice(1), 16) : 0x5865f2,
-              thumbnail: t.avatar ? { url: `https://cdn.discordapp.com/avatars/${t.id}/${t.avatar}.png?size=128` } : undefined,
-              description: `Niveau **${t.lvl}** · ${roleOf(t.lvl)}\n${tm ? `Équipe **${tm.name}**` : 'Pas d\'équipe'}`,
-              fields: [{ name: '🪙 Pièces', value: String(t.coins), inline: true }, { name: '🎙️ Vocal Discord', value: `${Math.floor((t.vocSec || 0) / 3600)} h ${Math.floor((t.vocSec || 0) % 3600 / 60)} min · 🎁 prochain coffre (${this.vocChest(Math.floor((t.vocSec || 0) / 7200) + 1)} 🪙) dans ${Math.ceil((7200 - (t.vocSec || 0) % 7200) / 60)} min`, inline: false }, { name: '🔥 Série', value: `${t.streak || 0} j`, inline: true },
-                       { name: '🏁 Courses', value: String(t.stats.races || 0), inline: true }, { name: '⚔️ Duels', value: String(t.stats.duels || 0), inline: true }, { name: '🏅 Badges', value: String(t.badges.length), inline: true }] }] });
+            return reply(this.profileCard(t, T, roleOf));
           }
         }
+        { const r = await this.plusCommand(d, me, reply, opt, isAdm, ix.channel_id); if (r !== null && r !== undefined) return r; }
         { const r = await this.liveCommand(d, me, reply, opt, who, isAdm, ix.channel_id, follow); if (r !== null) return r; }
         return reply('Commande inconnue.');
       }
@@ -851,6 +855,7 @@ export class House extends DurableObject {
         if (k === 'groles') { await this.toggleGames(me, ix.data.values || [], follow); return; }
         if (k === 'shop') { await this.shopBuy(me, (ix.data.values || [])[0] || '', follow); return; }
         if (k === 'launch') { await this.launchCleanup(ix.message && ix.message.id); return; }
+        if (await this.plusButton(k, to, me, follow)) return;
         if (k === 'ev') {
           const e = (this.world.events || {})[to]; if (!e) return follow({ content: '⌛ Cette soirée est terminée.', flags: 64 });
           e.yes = e.yes.filter(x => x !== me.id); e.maybe = e.maybe.filter(x => x !== me.id);
@@ -1103,3 +1108,4 @@ installSocial(House);
 installLive(House);
 installExtras(House);
 installMinigames(House);
+installPlus(House);

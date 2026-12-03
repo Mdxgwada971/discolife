@@ -244,6 +244,9 @@ export function installExtras(House) {
       // titres, noms de rubriques, pieds : Discord n'y affiche pas les emojis du bot → la pièce devient le mot « pièces »
       const plain = t => typeof t !== 'string' || !t.includes('🪙') ? t : t.replace(/^🪙\s*/, '').replace(/\s*🪙/g, ' pièces').replace(/pièces\s+pièces/gi, 'pièces').trim();
       const out = { ...body }; if (out.content) out.content = swap(out.content);
+      if (out.flags && (out.flags & 32768) && Array.isArray(out.components)) { // messages Components V2 : emojis animés dans les blocs de texte
+        const walk = n => !n || typeof n !== 'object' ? n : ({ ...n, ...(n.type === 10 ? { content: swap(n.content, 3900) } : {}), ...(n.label ? { label: plain(n.label) } : {}), ...(Array.isArray(n.components) ? { components: n.components.map(walk) } : {}) });
+        out.components = out.components.map(walk); return out; }
       if (Array.isArray(out.embeds)) out.embeds = out.embeds.map(e => e && ({ ...e, title: plain(e.title), author: e.author ? { ...e.author, name: plain(e.author.name) } : e.author, description: swap(e.description, 4000),
         fields: Array.isArray(e.fields) ? e.fields.map(f => ({ ...f, name: plain(f.name), value: swap(f.value, 1000) })) : e.fields, footer: e.footer ? { ...e.footer, text: plain(e.footer.text) } : e.footer }));
       if (Array.isArray(out.components)) out.components = out.components.map(r => r && Array.isArray(r.components) ? { ...r, components: r.components.map(c => ({ ...c, label: plain(c.label), placeholder: plain(c.placeholder), options: Array.isArray(c.options) ? c.options.map(o => ({ ...o, label: plain(o.label), description: plain(o.description) })) : c.options })) } : r);
