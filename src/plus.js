@@ -152,7 +152,7 @@ export function installPlus(House) {
       const r = await this.discord('POST', `/channels/${ch}/messages`, card(0xff4fa8, [gal(GIF.noel), txt('# 🎁 Plein de nouveautés pour les fêtes'),
         txt(`🎄 **Quiz de Noël tous les soirs à 20 h** jusqu'au 24 décembre, dans #mini-jeux · plus de pièces à gagner\n🧠 **Méga quiz chaque mercredi à 21 h**\n❓ **+180 nouvelles questions** : actu (Valorant Champions, GTA 6…), Noël, Valorant, Antilles, voitures, sport`), sep(),
         txt(`🔞 **Quiz osé** dans <#${X.oseCh}> (18+) : devinettes à double sens… mais la réponse est toujours innocente 😇 → \`/quiz-ose\`\n🤫 **Confessions anonymes** dans <#${X.confCh}> → \`/confession\`\n🎁 **Giveaways** avec un bouton pour participer`), sep(),
-        txt(`📅 **Événements programmés** (onglet Événements du serveur, avec rappel) : Loup-garou le vendredi, Grand Prix le dimanche\n🎙️ Sous chaque vocal, on voit maintenant **à quoi les gens jouent**\n🪪 \`/profil\` tout neuf · 🎯 bientôt : rôle de **rang Valorant** automatique`),
+        txt(`📅 **Événements programmés** (onglet Événements du serveur, avec rappel) : Loup-garou le vendredi, Grand Prix le dimanche\n🎙️ Sous chaque vocal, on voit maintenant **à quoi les gens jouent**\n✨ **5 stickers animés** et **15 emojis animés** pour tout le monde (cherche « lm_ »)\n🪪 \`/profil\` tout neuf · 🎯 bientôt : rôle de **rang Valorant** automatique`),
         sep(), txt('-# Bonnes fêtes à tous · La Maison 🏠')], { allowed_mentions: { parse: [] } }));
       if (!r) { X.annDec = 0; this.save(); }
     },
