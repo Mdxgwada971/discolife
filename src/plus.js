@@ -127,7 +127,7 @@ export function installPlus(House) {
     },
     // ---------------------------------------------------------------- annonce de la mise à jour de décembre (une seule fois)
     async announceDec() {
-      const X = this.X(); if (X.annDec === 1 || !X.oseCh || !X.confCh) return; const ch = await this.chanId(/annonce/i, 0) || this.env.ANNOUNCE_CHANNEL_ID; if (!ch) return; X.annDec = 1; this.save();
+      const X = this.X(); if (X.annDec === 1 || !X.oseCh || !X.confCh || Date.now() < Date.UTC(2026, 11, 4, 11, 0)) return; // demain 12 h (Paris) const ch = await this.chanId(/annonce/i, 0) || this.env.ANNOUNCE_CHANNEL_ID; if (!ch) return; X.annDec = 1; this.save();
       await this.discord('POST', `/channels/${ch}/messages`, { content: '@everyone 🎄 **Mise à jour de décembre !**', allowed_mentions: { parse: ['everyone'] } });
       const r = await this.discord('POST', `/channels/${ch}/messages`, card(0xff4fa8, [gal(GIF.noel), txt('# 🎁 Plein de nouveautés pour les fêtes'),
         txt(`🎄 **Quiz de Noël tous les soirs à 20 h** jusqu'au 24 décembre, dans #mini-jeux · plus de pièces à gagner\n🧠 **Méga quiz chaque mercredi à 21 h**\n❓ **+180 nouvelles questions** : actu (Valorant Champions, GTA 6…), Noël, Valorant, Antilles, voitures, sport`), sep(),
