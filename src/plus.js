@@ -14,7 +14,7 @@ export const btn = (label, id, style = 2, emoji, disabled) => ({ type: 2, style,
 export const card = (accent, parts, extra = {}) => ({ flags: V2F | (extra.flags || 0), components: [{ type: 17, accent_color: accent, components: parts }], allowed_mentions: extra.allowed_mentions || { parse: [] } });
 
 const BAD = /(n[i1]gg|nègre|negre|pd\b|p[ée]d[ée]|enculé|encule|salope|pute\b|connasse|tafiole|youpin|bougnoul|sale noir|sale arabe|suicide-toi|va mourir|kys\b)/i;
-const RANKS = [['iron', 'Fer', 0x7c7c7c], ['bronze', 'Bronze', 0xa86b3c], ['silver', 'Argent', 0xc0c6d0], ['gold', 'Or', 0xf5c542], ['platinum', 'Platine', 0x3fb6c9], ['diamond', 'Diamant', 0xb07cff], ['ascendant', 'Ascendant', 0x3bd16f], ['immortal', 'Immortel', 0xe23b3b], ['radiant', 'Radiant', 0xfff1a6]];
+const RANKS = [['iron', 'Fer', 0x7c7c7c, '🔩'], ['bronze', 'Bronze', 0xa86b3c, '🥉'], ['silver', 'Argent', 0xc0c6d0, '🥈'], ['gold', 'Or', 0xf5c542, '🥇'], ['platinum', 'Platine', 0x3fb6c9, '💠'], ['diamond', 'Diamant', 0xb07cff, '💎'], ['ascendant', 'Ascendant', 0x3bd16f, '🟢'], ['immortal', 'Immortel', 0xe23b3b, '🔴'], ['radiant', 'Radiant', 0xfff1a6, '☀️']];
 const parisParts = (t = Date.now()) => { const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false }).formatToParts(new Date(t)); const o = {}; for (const p of f) o[p.type] = p.value; return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour % 24, min: +o.minute, wd: o.weekday }; };
 // heure de Paris → timestamp UTC
 const parisToUTC = (y, m, d, h, mi = 0) => { const guess = Date.UTC(y, m - 1, d, h, mi); const p = parisParts(guess); const diff = (p.h - h + 24) % 24; return guess - diff * 3600e3; };
@@ -96,6 +96,14 @@ export function installPlus(House) {
         X.yt = { id: cid, last: null }; this.save(); await this.ytPoll(true);
         return reply(`✅ Alertes YouTube activées pour la chaîne \`${cid}\`. Les nouvelles vidéos arriveront dans <#${X.vidCh}>.`);
       }
+      if (d.name === 'badge-pseudo') {
+        const on = opt(d, 'actif') !== false; const p = me; const g = this.env.GUILD_ID; const mem = await this.discord('GET', `/guilds/${g}/members/${me.id}`);
+        if (on) { p.nickBadge = true; p.nickBase = (mem && (mem.nick || (mem.user && (mem.user.global_name || mem.user.username)))) || me.name; p.nickBase = p.nickBase.replace(/\s*[🔩🥉🥈🥇💠💎🟢🔴☀️🏎️⚡🔗\uFE0F]+$/u, ''); p.nickSet = null; this.save();
+          const r = await this.nickRefresh(me.id); const b = this.nickBadges(me.id);
+          if (r === null) return reply('⚠️ Je ne peux pas modifier ton pseudo (le propriétaire du serveur et les rôles au-dessus du bot sont protégés par Discord).');
+          return reply(b ? `✅ Badge activé : ton pseudo devient **${p.nickBase} ${b}**. Il se met à jour tout seul (rang Valorant, records…).` : '✅ Badge activé ! Il apparaîtra dès que tu auras un rang Valorant lié ou un record du serveur.'); }
+        p.nickBadge = false; this.save(); if (p.nickBase) await this.discord('PATCH', `/guilds/${g}/members/${me.id}`, { nick: p.nickBase }); return reply('↩️ Badge retiré, ton pseudo est redevenu normal.');
+      }
       if (d.name === 'tiktok') {
         if (!isAdm) return reply('🔒 Réservé aux admins.');
         const url = String(opt(d, 'lien') || '').trim(); if (!/^https?:\/\/(www\.|vm\.|vt\.)?tiktok\.com\//i.test(url)) return reply('❌ Colle un lien TikTok valide.');
@@ -152,7 +160,7 @@ export function installPlus(House) {
       const r = await this.discord('POST', `/channels/${ch}/messages`, card(0xff4fa8, [gal(GIF.noel), txt('# 🎁 Plein de nouveautés pour les fêtes'),
         txt(`🎄 **Quiz de Noël tous les soirs à 20 h** jusqu'au 24 décembre, dans #mini-jeux · plus de pièces à gagner\n🧠 **Méga quiz chaque mercredi à 21 h**\n❓ **+180 nouvelles questions** : actu (Valorant Champions, GTA 6…), Noël, Valorant, Antilles, voitures, sport`), sep(),
         txt(`🔞 **Quiz osé** dans <#${X.oseCh}> (18+) : devinettes à double sens… mais la réponse est toujours innocente 😇 → \`/quiz-ose\`\n🤫 **Confessions anonymes** dans <#${X.confCh}> → \`/confession\`\n🎁 **Giveaways** avec un bouton pour participer`), sep(),
-        txt(`📅 **Événements programmés** (onglet Événements du serveur, avec rappel) : Loup-garou le vendredi, Grand Prix le dimanche\n🎙️ Sous chaque vocal, on voit maintenant **à quoi les gens jouent**\n✨ **5 stickers animés** et **15 emojis animés** pour tout le monde (cherche « lm_ »)\n🪪 \`/profil\` tout neuf · 🎯 bientôt : rôle de **rang Valorant** automatique`),
+        txt(`📅 **Événements programmés** (onglet Événements du serveur, avec rappel) : Loup-garou le vendredi, Grand Prix le dimanche\n🎙️ Sous chaque vocal, on voit maintenant **à quoi les gens jouent**\n✨ **5 stickers animés** et **15 emojis animés** pour tout le monde (cherche « lm_ »)\n🏅 **Badges à côté du pseudo** avec \`/badge-pseudo\` : 🏎️ record du Grand Prix, ⚡ record du clic, 🔗 meilleur recruteur, et bientôt ton rang Valorant (🥇 💎 ☀️…) en couleur\n🪪 \`/profil\` tout neuf`),
         sep(), txt('-# Bonnes fêtes à tous · La Maison 🏠')], { allowed_mentions: { parse: [] } }));
       if (!r) { X.annDec = 0; this.save(); }
     },
@@ -202,11 +210,17 @@ export function installPlus(House) {
     async valoRankRole(p) {
       const name = ((p.valo && p.valo.rank) || '').toLowerCase(); const R = RANKS.find(r => name.startsWith(r[0])); const g = this.env.GUILD_ID; const X = this.X(); X.rankRoles = X.rankRoles || {};
       const roles = await this.discord('GET', `/guilds/${g}/roles`); if (!roles) return;
-      for (const [k, fr, col] of RANKS) { let r = roles.find(x => x.id === X.rankRoles[k]) || roles.find(x => x.name === `🎯 ${fr}`); if (!r && R && R[0] === k) r = await this.discord('POST', `/guilds/${g}/roles`, { name: `🎯 ${fr}`, color: col, hoist: false, mentionable: false }); if (r) X.rankRoles[k] = r.id; }
+      for (const [k, fr, col] of RANKS) { let r = roles.find(x => x.id === X.rankRoles[k]) || roles.find(x => x.name === `🎯 ${fr}`); if (!r && R && R[0] === k) r = await this.discord('POST', `/guilds/${g}/roles`, { name: `🎯 ${fr}`, color: col, hoist: true, mentionable: false }); if (r) X.rankRoles[k] = r.id; }
       this.save(); const mem = await this.discord('GET', `/guilds/${g}/members/${p.id}`); if (!mem) return;
       for (const [k] of RANKS) { const rid = X.rankRoles[k]; if (!rid) continue; const has = mem.roles.includes(rid), want = R && R[0] === k;
         if (has && !want) await this.discord('DELETE', `/guilds/${g}/members/${p.id}/roles/${rid}`); if (!has && want) await this.discord('PUT', `/guilds/${g}/members/${p.id}/roles/${rid}`); }
+      await this.nickRefresh(p.id);
     },
+    // ---------------------------------------------------------------- badge dans le pseudo (sur demande) : rang Valorant + records
+    nickBadges(uid) { const p = this.profiles[uid] || {}; const out = []; const name = ((p.valo && p.valo.rank) || '').toLowerCase(); const R = RANKS.find(r => name.startsWith(r[0])); if (R) out.push(R[3]);
+      const rec = this.world.records || {}; if (rec.race && rec.race.id === uid) out.push('🏎️'); if (rec.click && rec.click.id === uid) out.push('⚡'); const inv = (this.world.inv || {}).holder; if (inv === uid) out.push('🔗'); return out.join(''); },
+    async nickRefresh(uid) { const p = this.profiles[uid]; if (!p || !p.nickBadge) return; const b = this.nickBadges(uid); const base = (p.nickBase || p.name || '').slice(0, 32 - (b ? b.length + 1 : 0)); const nick = b ? `${base} ${b}` : base;
+      if (p.nickSet === nick) return; const r = await this.discord('PATCH', `/guilds/${this.env.GUILD_ID}/members/${uid}`, { nick }); if (r) { p.nickSet = nick; this.save(); } return r; },
 
     // ---------------------------------------------------------------- tout ce qui tourne en fond
     async plusTick() {

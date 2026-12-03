@@ -599,6 +599,7 @@ export class House extends DurableObject {
       { name: 'confession', description: '🤫 Poster une confession anonyme', dm_permission: false, options: [{ type: 3, name: 'texte', description: 'Ta confession (sans nom, sans @, sans lien)', required: true, max_length: 1500 }] },
       { name: 'giveaway', description: '🎁 Lancer un giveaway (admins et maîtres du jeu)', dm_permission: false, options: [{ type: 3, name: 'lot', description: 'Le lot à gagner (texte)', required: false, max_length: 120 }, { type: 4, name: 'pieces', description: 'Pièces Discolife à gagner', required: false, min_value: 0, max_value: 5000 }, { type: 4, name: 'duree', description: 'Durée en minutes (60 par défaut)', required: false, min_value: 2, max_value: 10080 }, { type: 4, name: 'gagnants', description: 'Nombre de gagnants (1 par défaut)', required: false, min_value: 1, max_value: 5 }] },
       { name: 'alerte-youtube', description: '📺 Activer les alertes de nouvelles vidéos YouTube', default_member_permissions: '8', dm_permission: false, options: [{ type: 3, name: 'chaine', description: 'Lien de la chaîne (youtube.com/@pseudo)', required: true }] },
+      { name: 'badge-pseudo', description: '🏅 Afficher tes badges (rang, records) à côté de ton pseudo', dm_permission: false, options: [{ type: 5, name: 'actif', description: 'Activer (oui) ou retirer (non)', required: false }] },
       { name: 'tiktok', description: '🎵 Partager un nouveau TikTok dans le salon vidéos', default_member_permissions: '8', dm_permission: false, options: [{ type: 3, name: 'lien', description: 'Lien du TikTok', required: true }] },
       { name: 'inviter', description: '🔗 Ton lien d\'invitation perso : +100 pièces par nouveau membre (seuls ces liens comptent)', dm_permission: false },
       { name: 'stats-jeux', description: '📊 Combien de parties par jeu (cette semaine et au total)', default_member_permissions: '8', dm_permission: false },
@@ -644,7 +645,7 @@ export class House extends DurableObject {
     for (const t of Object.values(w.teams)) this.vipRole(t.vip, true);
     this.save();
   }
-  async setupCheck() { const V = 'v42'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
+  async setupCheck() { const V = 'v43'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
   get vcSeen() { return this._vc || (this._vc = {}); }
   async voiceMap() {
     const w = this.world; if (w.vmap && Date.now() - (w.vmapT || 0) < 600e3) return w.vmap;
@@ -1041,6 +1042,7 @@ export class House extends DurableObject {
     const prev = (R[kind] || {}).holder; R[kind] = { id: r.id, holder: rec.id }; this.save();
     if (prev && prev !== rec.id) await this.discord('DELETE', `/guilds/${g}/members/${prev}/roles/${r.id}`);
     await this.discord('PUT', `/guilds/${g}/members/${rec.id}/roles/${r.id}`);
+    for (const u of new Set([prev, rec.id])) if (u) await this.nickRefresh(u).catch(() => {});
   }
   // 🎙️ coffre vocal : toutes les 2 h passées en vocal sur Discord (pas en sourdine totale), un coffre qui grossit à chaque fois
   vocChest(k) { return Math.min(600, 60 + (k - 1) * 30); }
@@ -1087,7 +1089,7 @@ export class House extends DurableObject {
     const roles = await this.discord('GET', `/guilds/${g}/roles`); if (!roles) return; let r = roles.find(x => x.id === I.role) || roles.find(x => x.name === '🔗 Recruteur');
     if (!r) r = await this.discord('POST', `/guilds/${g}/roles`, { name: '🔗 Recruteur', color: 0x4fe3ff, hoist: false, mentionable: false }); if (!r) return;
     I.role = r.id; if (I.holder && I.holder !== top[0]) await this.discord('DELETE', `/guilds/${g}/members/${I.holder}/roles/${r.id}`);
-    I.holder = top[0]; this.save(); await this.discord('PUT', `/guilds/${g}/members/${top[0]}/roles/${r.id}`);
+    const prevH = I.holder; I.holder = top[0]; this.save(); await this.discord('PUT', `/guilds/${g}/members/${top[0]}/roles/${r.id}`); for (const u of new Set([prevH, top[0]])) if (u) await this.nickRefresh(u).catch(() => {});
   }
   // 📊 compteur de parties par jeu (total + semaine en cours + joueurs)
   played(g, n = 1) { const w = this.world; const P = w.plays = w.plays || {}; const wk = weekKey(); if (w.playsWk !== wk) { w.playsWk = wk; for (const k in P) P[k].w = 0; }
