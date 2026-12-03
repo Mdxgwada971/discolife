@@ -363,7 +363,7 @@ export function installLive(House) {
       if (!r.ok) { console.log('valo http', r.status); return { err: r.status }; } const j = await r.json(); return { list: (j.data && j.data.history) || [] };
     },
     async valoPoll() {
-      const S = this.srv(), now = Date.now(); const linked = Object.values(this.profiles).filter(p => p.valo); let calls = 0;
+      const S = this.srv(), now = Date.now(); const linked = Object.values(this.profiles).filter(p => p.valo && p.valo.name); let calls = 0;
       for (const p of linked) {
         const playing = Object.entries(S.pres).some(([u, pr]) => u === p.id && pr && /valorant/i.test(pr.g)); if (playing) p.valo.hot = now;
         const due = playing || (p.valo.hot && now - p.valo.hot < 90 * 60e3) ? 3 * 60e3 : 30 * 60e3; if (p.valo.t && now - p.valo.t < due) continue; if (++calls > 12) break;
@@ -508,17 +508,21 @@ export function installLive(House) {
       if (d.name === 'valo') {
         const sub = (d.options || [])[0]; if (!sub) return reply('?'); const o = n => ((sub.options || []).find(x => x.name === n) || {}).value;
         if (sub.name === 'lier') {
-          if (!this.env.HENRIK_KEY) return reply('⚙️ Le suivi Valorant n\'est pas encore activé : le boss doit ajouter la clé API HenrikDev (secret HENRIK_KEY).');
+          if (!this.env.HENRIK_KEY) return reply('⏳ Le suivi automatique des RR arrive bientôt. En attendant, choisis ton rang avec **/valo rang** : tu as le badge à côté du pseudo et le rôle de couleur tout de suite.');
           const m = String(o('riot') || '').trim().match(/^(.{2,16})#([A-Za-z0-9]{2,5})$/); if (!m) return reply('Écris ton Riot ID comme **Pseudo#TAG**.');
           const v = { name: m[1].trim(), tag: m[2], region: o('region') || 'eu' }; const h = await this.valoHistory(v);
           if (!h.list) return reply(h.err === 404 ? '❌ Compte introuvable (ou aucune ranked récente). Vérifie le Riot ID et la région.' : `❌ L'API Valorant ne répond pas (${h.err}). Réessaie plus tard.`);
           const top = h.list[0]; me.valo = { ...v, last: top ? top.match_id : null, rank: top && top.tier && top.tier.name, rr: top && top.rr, elo: top && top.elo, init: true }; this.pushProf(me); this.valoRankRole(me).catch(() => {});
           return reply(`🎯 Compte **${v.name}#${v.tag}** lié ! ${top ? `Rang actuel : **${top.tier.name}** · ${top.rr} RR.` : ''}\nChaque ranked gagnée ou perdue sera annoncée dans <#${this.L().valoCh}> avec les RR.`);
         }
+        if (sub.name === 'rang') { const k = o('rang'); const N = { iron: 'Fer', bronze: 'Bronze', silver: 'Argent', gold: 'Or', platinum: 'Platine', diamond: 'Diamant', ascendant: 'Ascendant', immortal: 'Immortel', radiant: 'Radiant' }; if (!N[k]) return reply('Rang inconnu.');
+          me.valo = { ...(me.valo || {}), rank: k, manual: true }; this.pushProf(me); this.valoRankRole(me).catch(() => {});
+          return reply(`🎯 Rang **${N[k]}** enregistré ! Ton rôle de couleur et ton badge arrivent dans quelques secondes. (Rang déclaré par toi : il sera vérifié automatiquement quand le suivi des RR sera activé.)`); }
         if (sub.name === 'delier') { delete me.valo; this.pushProf(me); return reply('Compte Valorant délié.'); }
         if (sub.name === 'voir') { const t = o('membre') ? this.profiles[o('membre')] : me; if (!t || !t.valo) return reply('Aucun compte Valorant lié.');
-          return reply({ embeds: [{ color: 0xff4655, title: `🎯 ${t.name} · ${t.valo.name}#${t.valo.tag}`, description: `Rang : **${t.valo.rank || '?'}** · ${t.valo.rr ?? '?'} RR\nBilan suivi : ${t.stats.valoW || 0} victoires / ${t.stats.valoL || 0} défaites` }] }); }
-        if (sub.name === 'classement') { const l = Object.values(this.profiles).filter(p => p.valo && p.valo.rank); return reply({ embeds: [{ color: 0xff4655, title: '🎯 Classement Valorant du serveur', description: l.sort((a, b) => (b.valo.elo || 0) - (a.valo.elo || 0)).map(p => `**${p.name}** · ${p.valo.rank} · ${p.valo.rr} RR · ${p.stats.valoW || 0}V/${p.stats.valoL || 0}D`).join('\n') || 'Personne n\'a encore lié son compte (/valo lier).' }] }); }
+          return reply({ embeds: [{ color: 0xff4655, title: `🎯 ${t.name}${t.valo.name ? ` · ${t.valo.name}#${t.valo.tag}` : ''}`, description: `Rang : **${({ iron: 'Fer', bronze: 'Bronze', silver: 'Argent', gold: 'Or', platinum: 'Platine', diamond: 'Diamant', ascendant: 'Ascendant', immortal: 'Immortel', radiant: 'Radiant' })[t.valo.rank] || t.valo.rank || '?'}**${t.valo.manual && !t.valo.name ? ' (déclaré)' : ` · ${t.valo.rr ?? '?'} RR`}\nBilan suivi : ${t.stats.valoW || 0} victoires / ${t.stats.valoL || 0} défaites` }] }); }
+        const VR = ['iron', 'bronze', 'silver', 'gold', 'platinum', 'diamond', 'ascendant', 'immortal', 'radiant'], VN = { iron: 'Fer', bronze: 'Bronze', silver: 'Argent', gold: 'Or', platinum: 'Platine', diamond: 'Diamant', ascendant: 'Ascendant', immortal: 'Immortel', radiant: 'Radiant' };
+        if (sub.name === 'classement') { const l = Object.values(this.profiles).filter(p => p.valo && p.valo.rank); return reply({ embeds: [{ color: 0xff4655, title: '🎯 Classement Valorant du serveur', description: l.sort((a, b) => (b.valo.elo || 0) - (a.valo.elo || 0) || VR.indexOf(b.valo.rank) - VR.indexOf(a.valo.rank)).map(p => `**${p.name}** · ${VN[p.valo.rank] || p.valo.rank}${p.valo.rr != null ? ` · ${p.valo.rr} RR` : ''} · ${p.stats.valoW || 0}V/${p.stats.valoL || 0}D`).join('\n') || 'Personne n\'a encore lié son compte (/valo lier).' }] }); }
       }
       if (d.name === 'test') { if (!isAdm) return reply('🔒 Réservé au boss.'); this._demoQ = null; const rep = await this.selfTest(opt(d, 'demo')); await reply(rep); const q = this._demoQ; this._demoQ = null; if (q && q.length) await this.runDemos(q, follow); return; }
       if (d.name === 'anniv') {
