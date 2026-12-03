@@ -7,6 +7,17 @@ import { card, txt } from './plus.js';
 const BUG = /bug|beug|marche pas|fonctionne pas|bloqu|crash|plant|erreur|probl|souci|impossible|freeze|lag|disparu|bizarre|ne s'affiche|n'apparait|perdu/i;
 const IDEA = /id[ée]e|propos|ajout|ce serait|ça serait|faudrait|pourrait|suggest|j'aimerais|rajout/i;
 
+// réponses immédiates du bot aux soucis fréquents (en plus du ticket)
+const FAQ = [
+  [/pet|animal|compagnon/i, '🐾 Astuce : les pets s\'achètent dans l\'onglet **chambre** de Discolife ; si la fenêtre du nom ne s\'ouvre pas, ferme et relance l\'Activité.'],
+  [/jante|couleur|peinture|phare|garage|voiture/i, '🚗 Astuce : dans le garage, choisis d\'abord ta voiture puis l\'onglet **Couleurs** ; la voiture est garée automatiquement après chaque changement.'],
+  [/musique|son|studio|musico/i, '🎵 Astuce : pour la musique en vocal, utilise le bot **Musico** ; dans Discolife, vérifie que le son de l\'Activité n\'est pas coupé.'],
+  [/charg|lance pas|écran noir|ecran noir|s'ouvre pas|ouvre pas|activit/i, '🔄 Astuce : ferme l\'Activité, quitte le vocal, reviens et relance. Sur téléphone, mets l\'appli Discord à jour.'],
+  [/pi[eè]ce|coins|argent|perdu mes/i, '🪙 Astuce : tes pièces sont sauvegardées sur le serveur ; tape **/profil** pour voir ton solde réel.'],
+  [/valo|rang|rank/i, '🎯 Astuce : en attendant le suivi automatique, choisis ton rang avec **/valo rang**.'],
+  [/notif|chiffre/i, '🔔 Astuce : si une notif affiche des chiffres bizarres, dis-moi sur quel téléphone, ça aide à corriger.'],
+];
+
 export function installBugs(House) {
   Object.assign(House.prototype, {
     async ensureBugCh() {
@@ -33,7 +44,8 @@ export function installBugs(House) {
       const msg = kind === 'bug' ? `🐛 **Ticket #${id}** créé, merci ! Je vérifie et je te réponds ici dès que c'est corrigé.`
         : kind === 'idee' ? `💡 **Idée #${id}** notée, merci ! Elle sera étudiée et tu auras la réponse ici.`
         : `📝 **Ticket #${id}** noté. Si c'est un bug, dis-moi ce que tu faisais et sur quel appareil, ça aide beaucoup !`;
-      await this.discord('POST', `/channels/${d.channel_id}/messages`, { content: msg, message_reference: { message_id: d.id, fail_if_not_exists: false }, allowed_mentions: { parse: [] } });
+      const tip = kind !== 'idee' ? (FAQ.find(f => f[0].test(text)) || [])[1] : null;
+      await this.discord('POST', `/channels/${d.channel_id}/messages`, { content: msg + (tip ? '\n' + tip : ''), message_reference: { message_id: d.id, fail_if_not_exists: false }, allowed_mentions: { parse: [] } });
     },
     // erreurs JavaScript remontées par les clients Discolife
     clientErr(p, m) {
