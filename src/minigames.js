@@ -220,7 +220,7 @@ export function installMinigames(House) {
       const wolf = me && me.role === 'loup';
       return { id: s.id, st: s.st, t: s.t, day: s.day, log: s.log.slice(-8), winner: s.winner || null, host: s.host,
         players: s.order.map(id => { const x = s.pl[id]; return { id, n: x.n, alive: x.alive, role: (!x.alive || reveal || (wolf && x.role === 'loup') || id === forId) ? x.role : null }; }),
-        votes: s.st === 'vote' ? s.votes : (s.st === 'night' && wolf ? s.wv : {}), me: me ? { role: me.role, alive: me.alive, seen: me.seen || {} } : null };
+        votes: s.st === 'vote' ? s.votes : (s.st === 'night' && wolf ? s.wv : {}), me: me ? { role: me.role, alive: me.alive, seen: me.seen || {}, healUsed: !!me.healUsed, poisonUsed: !!me.poisonUsed, witchDone: !!s.witchDone, prey: me.role === 'sorciere' && s.st === 'night' ? this.lgPrey(s) : null } : null, hunter: s.st === 'hunt' ? s.hunter : null };
     },
     lgSendTo(id) { const s = this.MG().lg; if (s) this.toUser(id, { t: 'mg', g: 'lg', s: this.lgView(id) }); },
     lgB() { const s = this.MG().lg; for (const ws of this.sockets()) { const a = this.att(ws); if (a && a.id) this.send(ws, { t: 'mg', g: 'lg', s: s ? this.lgView(a.id) : null }); } },
@@ -233,36 +233,58 @@ export function installMinigames(House) {
       if (!s) return;
       if (m.a === 'leave' && s.st === 'lobby') { delete s.pl[p.id]; s.order = s.order.filter(x => x !== p.id); if (!s.order.length) M.lg = null; else if (s.host === p.id) s.host = s.order[0]; return this.lgB(); }
       if (m.a === 'start') { if (s.st !== 'lobby' || s.host !== p.id) return; if (s.order.length < 4) return this.toast(p.id, 'Il faut au moins 4 joueurs'); return this.lgStart(s); }
-      const me = s.pl[p.id]; if (!me || !me.alive) return; const to = s.pl[m.to]; if (!to || !to.alive) return;
+      const me = s.pl[p.id]; if (!me) return;
+      if (m.a === 'shoot' && s.st === 'hunt' && s.hunter === p.id && m.to !== p.id && s.pl[m.to] && s.pl[m.to].alive) { const t = s.pl[m.to]; t.alive = false; s.log.push(`🏹 Le chasseur emporte ${t.n} avec lui… C'était ${this.lgRole(t.role)}.`); return this.lgAfterHunt(s); }
+      if (!me.alive) return;
+      if (m.a === 'wpass' && s.st === 'night' && me.role === 'sorciere') { s.witchDone = true; this.lgSendTo(p.id); return this.lgCheckNight(s); }
+      const to = s.pl[m.to]; if (!to || !to.alive) return;
       if (m.a === 'kill' && s.st === 'night' && me.role === 'loup' && to.role !== 'loup') { s.wv[p.id] = m.to; this.lgB(); return this.lgCheckNight(s); }
       if (m.a === 'see' && s.st === 'night' && me.role === 'voyante' && !s.seerDone && m.to !== p.id) { s.seerDone = true; me.seen = me.seen || {}; me.seen[m.to] = to.role; this.lgSendTo(p.id); return this.lgCheckNight(s); }
+      if (m.a === 'heal' && s.st === 'night' && me.role === 'sorciere' && !me.healUsed) { me.healUsed = true; s.heal = m.to; this.lgSendTo(p.id); return this.lgCheckNight(s); }
+      if (m.a === 'poison' && s.st === 'night' && me.role === 'sorciere' && !me.poisonUsed && m.to !== p.id) { me.poisonUsed = true; s.poison = m.to; this.lgSendTo(p.id); return this.lgCheckNight(s); }
       if (m.a === 'vote' && s.st === 'vote') { s.votes[p.id] = m.to; this.lgB(); if (s.order.filter(id => s.pl[id].alive).every(id => s.votes[id])) this.lgEndVote(s); }
     },
     lgStart(s) { this.played('lg', s.order.length);
-      const n = s.order.length, roles = []; const wolves = n >= 15 ? 3 : n >= 8 ? 2 : 1; for (let i = 0; i < wolves; i++) roles.push('loup'); roles.push('voyante'); while (roles.length < n) roles.push('villageois');
+      const n = s.order.length, roles = []; const wolves = n >= 15 ? 3 : n >= 8 ? 2 : 1; for (let i = 0; i < wolves; i++) roles.push('loup'); roles.push('voyante'); if (n >= 6) roles.push('chasseur'); if (n >= 7) roles.push('sorciere'); while (roles.length < n) roles.push('villageois');
       shuffle(roles).forEach((r, i) => { s.pl[s.order[i]].role = r; });
-      s.log.push(`🎭 Les rôles sont distribués : ${wolves} loup${wolves > 1 ? 's' : ''}, 1 voyante, ${n - wolves - 1} villageois.`); this.lgNight(s);
+      const extra = (n >= 6 ? 1 : 0) + (n >= 7 ? 1 : 0); s.log.push(`🎭 Les rôles sont distribués : ${wolves} loup${wolves > 1 ? 's' : ''}, 1 voyante${n >= 6 ? ', 1 chasseur' : ''}${n >= 7 ? ', 1 sorcière' : ''}, ${n - wolves - 1 - extra} villageois.`); this.lgNight(s);
     },
-    lgNight(s) { s.st = 'night'; s.day++; s.wv = {}; s.seerDone = false; s.t = Date.now() + 35000; s.log.push(`🌙 Nuit ${s.day} : le village s'endort… Les loups choisissent une victime.`); this.lgB(); const d = s.day; setTimeout(() => { if (s.st === 'night' && s.day === d) this.lgDawn(s); }, 35000); },
+    lgNight(s) { s.st = 'night'; s.day++; s.wv = {}; s.seerDone = false; s.heal = null; s.poison = null; s.witchDone = false; s.t = Date.now() + 35000; s.log.push(`🌙 Nuit ${s.day} : le village s'endort… Les loups choisissent une victime.`); this.lgB(); const d = s.day; setTimeout(() => { if (s.st === 'night' && s.day === d) this.lgDawn(s); }, 35000); },
     lgCheckNight(s) { const wolves = s.order.filter(id => s.pl[id].alive && s.pl[id].role === 'loup'); const seer = s.order.find(id => s.pl[id].alive && s.pl[id].role === 'voyante');
-      if (wolves.every(id => s.wv[id]) && (!seer || s.seerDone)) setTimeout(() => { if (s.st === 'night') this.lgDawn(s); }, 1500); },
+      const witch = s.order.find(id => s.pl[id].alive && s.pl[id].role === 'sorciere'); const wDone = !witch || s.witchDone || (s.pl[witch].healUsed && s.pl[witch].poisonUsed);
+      if (wolves.every(id => s.wv[id]) && (!seer || s.seerDone) && wDone) setTimeout(() => { if (s.st === 'night') this.lgDawn(s); }, 1500); },
     lgDawn(s) {
       const tally = {}; for (const v of Object.values(s.wv)) tally[v] = (tally[v] || 0) + 1; let victim = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
       victim = victim ? victim[0] : shuffle(s.order.filter(id => s.pl[id].alive && s.pl[id].role !== 'loup'))[0];
-      if (victim) { s.pl[victim].alive = false; s.log.push(`☀️ Au réveil, ${s.pl[victim].n} a été dévoré(e)… C'était ${this.lgRole(s.pl[victim].role)}.`); }
+      const dead = [];
+      if (victim && victim === s.heal) s.log.push('💚 La sorcière a sauvé quelqu\'un cette nuit : personne n\'a été dévoré !');
+      else if (victim) { s.pl[victim].alive = false; dead.push(victim); s.log.push(`☀️ Au réveil, ${s.pl[victim].n} a été dévoré(e)… C'était ${this.lgRole(s.pl[victim].role)}.`); }
+      if (s.poison && s.pl[s.poison].alive) { s.pl[s.poison].alive = false; dead.push(s.poison); s.log.push(`☠️ ${s.pl[s.poison].n} a été empoisonné(e) par la sorcière… C'était ${this.lgRole(s.pl[s.poison].role)}.`); }
+      if (this.lgHunt(s, dead, 'day')) return;
+      this.lgToDay(s);
+    },
+    lgPrey(s) { if (!s.order.filter(id => s.pl[id].alive && s.pl[id].role === 'loup').every(id => s.wv[id])) return null; const tally = {}; for (const v of Object.values(s.wv)) tally[v] = (tally[v] || 0) + 1; const t = Object.entries(tally).sort((a, b) => b[1] - a[1])[0]; return t ? t[0] : null; },
+    // chasseur : s'il meurt, il emporte quelqu'un avec lui (20 s pour choisir)
+    lgHunt(s, dead, after) {
+      const h = dead.find(id => s.pl[id].role === 'chasseur' && !s.pl[id].shot); if (!h) return false; if (this.lgWin(s, true)) return false;
+      s.pl[h].shot = true; s.st = 'hunt'; s.hunter = h; s.after = after; s.t = Date.now() + 20000; s.log.push(`🏹 ${s.pl[h].n} était le chasseur ! Il a 20 s pour emporter quelqu'un avec lui…`); this.lgB();
+      const day = s.day; setTimeout(() => { if (s.st === 'hunt' && s.day === day && s.hunter === h) { s.log.push('🏹 Le chasseur n\'a pas tiré.'); this.lgAfterHunt(s); } }, 20000); return true;
+    },
+    lgAfterHunt(s) { s.hunter = null; if (this.lgWin(s)) return; if (s.after === 'day') this.lgToDay(s); else this.lgNight(s); },
+    lgToDay(s) {
       if (this.lgWin(s)) return; s.st = 'day'; s.t = Date.now() + 60000; s.log.push('💬 Débat : discutez dans le tchat, qui est le loup ?'); this.lgB();
       const d = s.day; setTimeout(() => { if (s.st === 'day' && s.day === d) { s.st = 'vote'; s.votes = {}; s.t = Date.now() + 40000; s.log.push('🗳️ Vote : cliquez sur la personne à éliminer.'); this.lgB(); setTimeout(() => { if (s.st === 'vote' && s.day === d) this.lgEndVote(s); }, 40000); } }, 60000);
     },
     lgEndVote(s) {
       const tally = {}; for (const v of Object.values(s.votes)) tally[v] = (tally[v] || 0) + 1; const top = Object.entries(tally).sort((a, b) => b[1] - a[1]);
       if (!top.length || (top[1] && top[1][1] === top[0][1])) s.log.push('🤷 Égalité : personne n\'est éliminé.');
-      else { const x = s.pl[top[0][0]]; x.alive = false; s.log.push(`⚖️ Le village élimine ${x.n}… C'était ${this.lgRole(x.role)} !`); }
+      else { const x = s.pl[top[0][0]]; x.alive = false; s.log.push(`⚖️ Le village élimine ${x.n}… C'était ${this.lgRole(x.role)} !`); if (this.lgHunt(s, [top[0][0]], 'night')) return; }
       if (this.lgWin(s)) return; this.lgNight(s);
     },
-    lgRole(r) { return r === 'loup' ? 'un 🐺 loup-garou' : r === 'voyante' ? 'la 🔮 voyante' : 'un 🧑‍🌾 villageois'; },
-    lgWin(s) {
+    lgRole(r) { return r === 'loup' ? 'un 🐺 loup-garou' : r === 'voyante' ? 'la 🔮 voyante' : r === 'chasseur' ? 'le 🏹 chasseur' : r === 'sorciere' ? 'la 🧪 sorcière' : 'un 🧑‍🌾 villageois'; },
+    lgWin(s, peek) {
       const alive = s.order.filter(id => s.pl[id].alive), w = alive.filter(id => s.pl[id].role === 'loup').length; let winner = null;
-      if (!w) winner = 'village'; else if (w >= alive.length - w) winner = 'loups'; if (!winner) return false;
+      if (!w) winner = 'village'; else if (w >= alive.length - w) winner = 'loups'; if (!winner) return false; if (peek) return true;
       s.st = 'end'; s.winner = winner; s.log.push(winner === 'village' ? '🎉 Le village a gagné : tous les loups sont éliminés !' : '🐺 Les loups-garous ont gagné !');
       const names = []; for (const id of s.order) { const x = s.pl[id]; if ((winner === 'loups') === (x.role === 'loup')) { const q = this.profiles[id]; if (q) { this.mgPay(q, 50, 'lg'); names.push(q.name); } } }
       this.log('info', names.join(', ') || '?', `gagne${names.length > 1 ? 'nt' : ''} au 🐺 Loup-garou (${winner === 'village' ? 'village' : 'loups'})`, 'chill');
