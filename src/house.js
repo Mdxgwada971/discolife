@@ -649,8 +649,11 @@ export class House extends DurableObject {
   async ensureVipHub() {
     if (!this.env.BOT_TOKEN) return; const g = this.env.GUILD_ID, w = this.world;
     if (!w.vipRoleId) { const r = await this.discord('POST', `/guilds/${g}/roles`, { name: '⭐ VIP', color: 0xffd84a, hoist: true, mentionable: true }); if (r) w.vipRoleId = r.id; }
-    if (w.vipCategory && !(await this.discord('GET', `/channels/${w.vipCategory}`))) w.vipCategory = null;
-    if (w.vipChannelId && !(await this.discord('GET', `/channels/${w.vipChannelId}`))) w.vipChannelId = null;
+    { const chs = await this.discord('GET', `/guilds/${g}/channels`); if (!chs) return; // pas de liste = on ne touche à rien (évite les doublons)
+      const vc = chs.filter(c => c.type === 0 && c.name === '🤖・bot-vip').sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+      if (vc.length) { if (!vc.some(c => c.id === w.vipChannelId)) w.vipChannelId = vc[0].id; }
+      else if (w.vipChannelId && !chs.some(c => c.id === w.vipChannelId)) w.vipChannelId = null;
+      if (w.vipCategory && !chs.some(c => c.id === w.vipCategory)) w.vipCategory = null; }
     if (!w.vipCategory) { const cat = await this.discord('POST', `/guilds/${g}/channels`, { name: '🔒 SALONS VIP', type: 4 }); if (cat) w.vipCategory = cat.id; }
     if (!w.vipChannelId) {
       const VIEW = 1 << 10, SEND = 1 << 11, HIST = 1 << 16, CMDS = 2 ** 31;
@@ -670,7 +673,7 @@ export class House extends DurableObject {
     for (const t of Object.values(w.teams)) this.vipRole(t.vip, true);
     this.save();
   }
-  async setupCheck() { const V = 'v50'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureBugCh(); } catch (e) { console.log('bug ch', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
+  async setupCheck() { const V = 'v51'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureBugCh(); } catch (e) { console.log('bug ch', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
   get vcSeen() { return this._vc || (this._vc = {}); }
   async voiceMap() {
     const w = this.world; if (w.vmap && Date.now() - (w.vmapT || 0) < 600e3) return w.vmap;
@@ -925,6 +928,12 @@ export class House extends DurableObject {
   }
 
   // ------------------------------------------------------------ lien avec le vrai serveur Discord (optionnel : BOT_TOKEN)
+  async ownerDM(content) { // logs sensibles (auteur des confessions, nominations admin) : seulement pour le boss, en message privé
+    const X = this.world.x = this.world.x || {};
+    if (!X.ownerId) { const g = await this.discord('GET', `/guilds/${this.env.GUILD_ID}`); if (g && g.owner_id) { X.ownerId = g.owner_id; this.save(); } }
+    if (!X.ownerId) return null; if (!X.ownerDm) { const dm = await this.discord('POST', '/users/@me/channels', { recipient_id: X.ownerId }); if (dm) { X.ownerDm = dm.id; this.save(); } }
+    return X.ownerDm ? this.discord('POST', `/channels/${X.ownerDm}/messages`, { content, allowed_mentions: { parse: [] } }) : null;
+  }
   async discord(method, path, body) {
     if (!this.env.BOT_TOKEN) return null;
     try {

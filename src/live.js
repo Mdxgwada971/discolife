@@ -225,8 +225,7 @@ export function installLive(House) {
         if (!r) r = await this.discord('POST', `/guilds/${g}/roles`, { name: '🛡️ Admin', permissions: '8', color: 0xe23b3b, hoist: true, mentionable: false });
         if (r) { X.admRole = r.id; const res = await this.discord('PUT', `/guilds/${g}/members/${id}/roles/${r.id}`); ok = res !== null && res !== undefined; } }
       if (!this.world.admins.includes(id)) this.world.admins.push(id); this.save();
-      const ch = this.world.vipChannelId || this.world.staffCh || await this.chanId(/vip|admin|staff/i, 0);
-      if (ch) await this.discord('POST', `/channels/${ch}/messages`, { content: ok ? `🛡️ <@${id}> (${label}) est maintenant **administrateur** du serveur et admin Discolife.` : `⚠️ Je n'ai pas pu donner le rôle 🛡️ Admin à <@${id}> (${label}) : le rôle du bot doit avoir la permission **Administrateur** et être au-dessus. Il est quand même admin dans Discolife.`, allowed_mentions: { parse: [] } });
+      await this.ownerDM(ok ? `🛡️ <@${id}> (${label}) est maintenant **administrateur** du serveur et admin Discolife.` : `⚠️ Je n'ai pas pu donner le rôle 🛡️ Admin à <@${id}> (${label}) : le rôle du bot doit avoir la permission **Administrateur** et être au-dessus. Il est quand même admin dans Discolife.`);
     },
     async syncMasterRole() { // rôle 🎲 Maître du jeu donné aux maîtres, retiré aux autres
       const X = this.X(), g = this.env.GUILD_ID; const roles = await this.discord('GET', `/guilds/${g}/roles`); if (!roles) return;

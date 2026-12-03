@@ -76,7 +76,7 @@ export function installPlus(House) {
         if (!isAdm && this.limited(me.id, 'conf', 10 * 60e3)) return reply('⏳ Une confession toutes les 10 minutes maximum.');
         X.confN = (X.confN || 0) + 1; X.confLog = X.confLog || []; X.confLog.push({ n: X.confN, uid: me.id, at: Date.now() }); if (X.confLog.length > 300) X.confLog.shift(); this.save();
         await this.discord('POST', `/channels/${X.confCh}/messages`, card(0x8b5cf6, [txt(`## 🤫 Confession n°${X.confN}`), txt(t.slice(0, 1500).replace(/\n{3,}/g, '\n\n')), sep(), txt('-# Anonyme · toi aussi : `/confession`')]));
-        const log = this.world.vipChannelId || this.world.staffCh; if (log) await this.discord('POST', `/channels/${log}/messages`, { content: `🗒️ Confession n°${X.confN} postée par <@${me.id}> (visible seulement ici, pour la modération).`, allowed_mentions: { parse: [] } });
+        await this.ownerDM(`🗒️ Confession n°${X.confN} postée par <@${me.id}> (${me.name}). Toi seul vois ce message.`);
         return reply(`✅ Confession n°${X.confN} publiée anonymement dans <#${X.confCh}> 🤫`);
       }
       if (d.name === 'giveaway') {
