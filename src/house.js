@@ -14,7 +14,8 @@ export const SHOP = {
   tint: { p: 50, n: 'Vitres teintées', e: '🕶️', kind: 'up' }, hlneon: { p: 60, n: 'Phares néon', e: '💡', kind: 'up' }, rims: { p: 80, n: 'Jantes custom', e: '⚙️', kind: 'up' },
 };
 const CARS = { citadine: ['citadine', 0], berline: ['berline', 0], van: ['van utilitaire', 120], suv: ['SUV', 150], pickup: ['pick-up', 250], offroad: ['4x4 tout-terrain', 300],
-  classique: ['classique des années 60', 350], muscle: ['muscle car', 450], sportive: ['sportive GT', 500], jdm: ['drift JDM', 550], supercar: ['supercar', 1000] };
+  classique: ['classique des années 60', 350], muscle: ['muscle car', 450], sportive: ['sportive GT', 500], jdm: ['drift JDM', 550], supercar: ['supercar', 1000],
+  electrique: ['coupé électrique', 400], cabriolet: ['cabriolet', 420], rallye: ['voiture de rallye', 650], limousine: ['limousine', 800], hypercar: ['hypercar', 1500] };
 for (const [k, [n, p]] of Object.entries(CARS)) if (p) SHOP['car_' + k] = { p, n: n.charAt(0).toUpperCase() + n.slice(1), e: '🚗', kind: 'car' };
 const MODELS = Object.keys(CARS);
 // accélération en course : prix de la voiture + améliorations (max 45 %) ; bonus spécial
@@ -57,6 +58,7 @@ import { installVague2 } from './vague2.js';
 import { installVague3 } from './vague3.js';
 import { installVague4 } from './vague4.js';
 import { installBugs } from './bugs.js';
+import { installShop2 } from './shop2.js';
 export class House extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -673,7 +675,7 @@ export class House extends DurableObject {
     for (const t of Object.values(w.teams)) this.vipRole(t.vip, true);
     this.save();
   }
-  async setupCheck() { const V = 'v51'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureBugCh(); } catch (e) { console.log('bug ch', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
+  async setupCheck() { const V = 'v52'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureBugCh(); } catch (e) { console.log('bug ch', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
   get vcSeen() { return this._vc || (this._vc = {}); }
   async voiceMap() {
     const w = this.world; if (w.vmap && Date.now() - (w.vmapT || 0) < 600e3) return w.vmap;
@@ -887,6 +889,7 @@ export class House extends DurableObject {
         if (k === 'drop' || k === 'dd' || k === 'hint') { await this.liveButton(k, to, ok, me, reply, follow); return; }
         if (k === 'groles') { await this.toggleGames(me, ix.data.values || [], follow); return; }
         if (k === 'shop') { await this.shopBuy(me, (ix.data.values || [])[0] || '', follow); return; }
+        if (k === 'shopx' || k === 'shopb' || k === 'shopt') { await this.shop2Buy(me, k, (ix.data.values || [])[0] || '', follow); return; }
         if (k === 'launch') { await this.launchCleanup(ix.message && ix.message.id); return; }
         if (await this.plusButton(k, to, me, follow)) return;
         if (await this.vague1Button(k, to, me, follow)) return;
@@ -1160,3 +1163,4 @@ installVague2(House);
 installVague3(House);
 installVague4(House);
 installBugs(House);
+installShop2(House);

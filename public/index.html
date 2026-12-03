@@ -404,6 +404,16 @@ const CARS={
   body:[[0,.22],[0,.6],[.03,.66],[.24,.68],[.74,.66],[.95,.55],[1,.45],[1,.22]],cab:[[.22,.68],[.33,1.06],[.57,1.06],[.73,.66]],bp:.46,fx:['wing','flares','mirror','canard','skirt']},
  supercar:{n:'Supercar',cat:'Exotique',p:1000,L:3.55,W:1.72,r:.34,wr:.19,wf:.81,
   body:[[0,.24],[0,.62],[.08,.68],[.34,.71],[.6,.62],[.95,.41],[1,.35],[1,.24]],cab:[[.3,.705],[.41,.99],[.55,.99],[.75,.53]],bp:2,fx:['intake','slats','wing','skirt','splitter']},
+ electrique:{n:'Coupé électrique',cat:'Électrique',p:400,L:3.2,W:1.58,r:.33,wr:.18,wf:.8,
+  body:[[0,.26],[0,.6],[.03,.67],[.25,.7],[.72,.68],[.95,.55],[1,.45],[1,.26]],cab:[[.2,.7],[.36,1.08],[.6,1.07],[.8,.62]],bp:.47,fx:['mirror','splitter','chromeline']},
+ cabriolet:{n:'Cabriolet',cat:'Collection',p:420,L:3.2,W:1.55,r:.32,wr:.19,wf:.8,
+  body:[[0,.26],[0,.6],[.03,.68],[.3,.71],[.7,.71],[.95,.6],[1,.5],[1,.26]],cab:[[.5,.71],[.56,.97],[.61,.97],[.67,.71]],bp:.5,fx:['mirror','chromeline','whitewall']},
+ rallye:{n:'Voiture de rallye',cat:'Sport',p:650,L:3.0,W:1.6,r:.36,wr:.19,wf:.8,
+  body:[[0,.3],[0,.68],[.04,.74],[.6,.76],[.86,.68],[1,.6],[1,.3]],cab:[[.04,.74],[.1,1.18],[.18,1.22],[.55,1.21],[.76,.74]],bp:.42,fx:['wing','flares','rack','stripes','mirror']},
+ limousine:{n:'Limousine',cat:'Prestige',p:800,L:4.1,W:1.6,r:.33,wr:.14,wf:.85,
+  body:[[0,.28],[0,.64],[.02,.72],[.14,.75],[.82,.75],[.95,.67],[1,.58],[1,.28]],cab:[[.12,.75],[.2,1.18],[.25,1.21],[.72,1.21],[.8,.75]],bp:.5,fx:['chromeline','chromeb','mirror']},
+ hypercar:{n:'Hypercar',cat:'Exotique',p:1500,L:3.7,W:1.78,r:.35,wr:.19,wf:.82,
+  body:[[0,.22],[0,.56],[.1,.63],[.36,.67],[.58,.6],[.94,.38],[1,.32],[1,.22]],cab:[[.36,.64],[.46,.86],[.54,.86],[.7,.48]],bp:2,fx:['intake','stripes','wing','skirt','splitter','canard','flares']},
 };
 const CAR_MODELS=CARS; // compat
 const CARLABELS=[];
@@ -1231,7 +1241,7 @@ function drawAmbience(V,t){const A=ambState(t);if(V==='afk')return;
 function drawWeather(V,t){const A=ambState(t);if(V==='afk')return;
   if(A.rain){ctx.save();ctx.strokeStyle='rgba(170,200,255,.35)';ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<90;i++){const x=(i*97+t*260)%1100-50,y=(i*173+t*900)%1000;ctx.moveTo(x,y);ctx.lineTo(x-7,y+22)}ctx.stroke();ctx.restore()}
   if(A.snow){ctx.save();ctx.fillStyle='rgba(255,255,255,.85)';FLAKES.forEach(f=>{const y=(f.y+t*30*f.s)%1000,x=(f.x+Math.sin(t+f.o)*20)%1000;ctx.globalAlpha=.4+.5*f.s;ctx.beginPath();ctx.arc(x,y,1.5+f.s*2,0,7);ctx.fill()});ctx.restore()}}
-if(/^(localhost|127\.)/.test(location.hostname))window.__dl={send:o=>send(o),me:()=>ME,PROF:()=>PROF,openLG:()=>openLG(),lg:()=>MG.lg,lola:()=>lolaCall({d:'mojito',by:'Test'}),cat:ph=>{cat={...cat,ph,t0:now(),dur:30,from:CATBED,to:CATBED}},amb:o=>{ambState(now());Object.assign(AMB,o,{t:1e9})},srv:o=>{SRV=o;ensureVRooms();renderTabs();renderSrvCard()},dmsg:x=>onMsg({t:'dmsg',m:x}),st:()=>({cur,placeK,tidy,ME,cvid:cv.id,same:document.getElementById('cv')===cv,w:cv.width,h:cv.height})};
+if(/^(localhost|127\.)/.test(location.hostname))window.__dl={send:o=>send(o),me:()=>ME,carPreview:(...a)=>carPreview(...a),PROF:()=>PROF,openLG:()=>openLG(),lg:()=>MG.lg,lola:()=>lolaCall({d:'mojito',by:'Test'}),cat:ph=>{cat={...cat,ph,t0:now(),dur:30,from:CATBED,to:CATBED}},amb:o=>{ambState(now());Object.assign(AMB,o,{t:1e9})},srv:o=>{SRV=o;ensureVRooms();renderTabs();renderSrvCard()},dmsg:x=>onMsg({t:'dmsg',m:x}),st:()=>({cur,placeK,tidy,ME,cvid:cv.id,same:document.getElementById('cv')===cv,w:cv.width,h:cv.height})};
 // ================================================================ jeux de la maison (mélodie, dessin, casino, loup-garou, pets, ville, jeu du soir)
 const MG={melodie:null,dessin:null,lg:null,city:null,soir:null};let melLast=null,drawWord=null,drawGuesses=[],casinoLast=null,petFight=null;
 {const st=document.createElement('style');st.textContent=`.mgc .games{grid-template-columns:repeat(3,1fr)}.mgsoir{background:linear-gradient(90deg,#ff4fa833,#a66bff33);border:1px solid #ff4fa8;border-radius:12px;padding:8px 10px;margin-bottom:10px;font-size:13px}

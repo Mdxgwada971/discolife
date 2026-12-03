@@ -82,12 +82,12 @@ export function installExtras(House) {
     shopMsg(me) {
       const X = this.X(), own = me.colors || [];
       return { flags: 64, embeds: [{ color: 0xffd84a, title: '🛍️ Boutique du serveur',
-        description: `Tu as **${me.coins} 🪙** (les mêmes pièces que dans Discolife : quiz, coffres, mot mystère, jeu…)\n\n🎨 **Couleur de pseudo** · ${COLOR_PRICE} 🪙 la première fois, gratuit ensuite pour changer entre tes couleurs achetées\n💎 **Mécène** · ${MECENE_PRICE} 🪙 · rôle affiché à part dans la liste des membres, pour la vie\n\nChoisis dans le menu 👇`,
+        description: `Tu as **${me.coins} 🪙** (les mêmes pièces que dans Discolife : quiz, coffres, mot mystère, jeu…)\n\n🎨 **Couleur de pseudo** · ${COLOR_PRICE} 🪙 la première fois, gratuit ensuite pour changer entre tes couleurs achetées\n💎 **Mécène** · ${MECENE_PRICE} 🪙 · rôle affiché à part dans la liste des membres, pour la vie${this.shop2Info()}\n\nChoisis dans les menus 👇`,
         fields: own.length ? [{ name: 'Tes couleurs', value: own.map(k => { const c = COLORS.find(x => x[0] === k); return c ? c[1] + ' ' + c[2] : ''; }).join(' · ') + (me.color ? `\nActive : ${(COLORS.find(x => x[0] === me.color) || [])[1] || ''}` : '') }] : [] }],
         components: [{ type: 1, components: [{ type: 3, custom_id: 'shop', placeholder: '🛍️ Acheter / équiper…', options: [
           ...COLORS.map(([k, e, n]) => ({ label: `Couleur ${n}`, value: 'c_' + k, emoji: { name: e }, description: own.includes(k) ? (me.color === k ? 'Équipée' : 'Achetée · équiper gratuitement') : `${COLOR_PRICE} pièces` })),
           { label: 'Retirer ma couleur', value: 'c_none', emoji: { name: '⚪' } },
-          { label: 'Mécène', value: 'mecene', emoji: { name: '💎' }, description: me.mecene ? 'Déjà à toi ✨' : `${MECENE_PRICE} pièces` }] }] }] };
+          { label: 'Mécène', value: 'mecene', emoji: { name: '💎' }, description: me.mecene ? 'Déjà à toi ✨' : `${MECENE_PRICE} pièces` }] }] }, ...this.shop2Rows(me)] };
     },
     async ensureShopRoles() {
       const g = this.env.GUILD_ID, X = this.X(); const roles = await this.discord('GET', `/guilds/${g}/roles`); if (!roles) return false;

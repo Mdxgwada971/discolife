@@ -1,3 +1,4 @@
+import { SHOP_TITLES } from './shop2.js';
 // Discolife — fonctionnalités « plus » : quiz osé 18+, confessions anonymes, giveaways, quiz de Noël quotidien,
 // statut automatique des vocaux, événements Discord programmés, alertes YouTube/TikTok, rôles de rang Valorant,
 // et messages « Components V2 » (cartes animées).
@@ -98,7 +99,7 @@ export function installPlus(House) {
       }
       if (d.name === 'badge-pseudo') {
         const on = opt(d, 'actif') !== false; const p = me; const g = this.env.GUILD_ID; const mem = await this.discord('GET', `/guilds/${g}/members/${me.id}`);
-        if (on) { p.nickBadge = true; p.nickBase = (mem && (mem.nick || (mem.user && (mem.user.global_name || mem.user.username)))) || me.name; p.nickBase = p.nickBase.replace(/\s*[🔩🥉🥈🥇💠💎🟢🔴☀️🏎️⚡🔗\uFE0F]+$/u, ''); p.nickSet = null; this.save();
+        if (on) { p.nickBadge = true; p.nickBase = (mem && (mem.nick || (mem.user && (mem.user.global_name || mem.user.username)))) || me.name; p.nickBase = p.nickBase.replace(/\s*[🔩🥉🥈🥇💠💎🟢🔴☀️🏎️⚡🔗🔥👑💀🌴🦁🐺👻🎮🍀🌙🐉💫\uFE0F]+$/u, ''); p.nickSet = null; this.save();
           const r = await this.nickRefresh(me.id); const b = this.nickBadges(me.id);
           if (r === null) return reply('⚠️ Je ne peux pas modifier ton pseudo (le propriétaire du serveur et les rôles au-dessus du bot sont protégés par Discord).');
           return reply(b ? `✅ Badge activé : ton pseudo devient **${p.nickBase} ${b}**. Il se met à jour tout seul (rang Valorant, records…).` : '✅ Badge activé ! Il apparaîtra dès que tu auras un rang Valorant lié ou un record du serveur.'); }
@@ -224,7 +225,7 @@ export function installPlus(House) {
     nickBadges(uid) { const p = this.profiles[uid] || {}; const out = []; const name = ((p.valo && p.valo.rank) || '').toLowerCase(); const R = RANKS.find(r => name.startsWith(r[0])); if (R) out.push(R[3]);
       const rec = this.world.records || {}; if (rec.race && rec.race.id === uid) out.push('🏎️'); if (rec.click && rec.click.id === uid) out.push('⚡'); const inv = (this.world.inv || {}).holder; if (inv === uid) out.push('🔗'); return out.join(''); },
     async nickRefresh(uid) { const p = this.profiles[uid]; if (!p || p.nickBadge === false) return; const b = this.nickBadges(uid); if (!b && !p.nickSet) return; // automatique pour tout le monde, sauf ceux qui l'ont retiré
-      if (!p.nickBase) { const mem = await this.discord('GET', `/guilds/${this.env.GUILD_ID}/members/${uid}`); if (!mem) return; p.nickBase = (mem.nick || (mem.user && (mem.user.global_name || mem.user.username)) || p.name || '').replace(/\s*[🔩🥉🥈🥇💠💎🟢🔴☀️🏎️⚡🔗\uFE0F]+$/u, ''); } const base = (p.nickBase || p.name || '').slice(0, 32 - (b ? b.length + 1 : 0)); const nick = b ? `${base} ${b}` : base;
+      if (!p.nickBase) { const mem = await this.discord('GET', `/guilds/${this.env.GUILD_ID}/members/${uid}`); if (!mem) return; p.nickBase = (mem.nick || (mem.user && (mem.user.global_name || mem.user.username)) || p.name || '').replace(/\s*[🔩🥉🥈🥇💠💎🟢🔴☀️🏎️⚡🔗🔥👑💀🌴🦁🐺👻🎮🍀🌙🐉💫\uFE0F]+$/u, ''); } const base = (p.nickBase || p.name || '').slice(0, 32 - (b ? b.length + 1 : 0)); const nick = b ? `${base} ${b}` : base;
       if (p.nickSet === nick) return; const r = await this.discord('PATCH', `/guilds/${this.env.GUILD_ID}/members/${uid}`, { nick }); if (r) { p.nickSet = nick; this.save(); } return r; },
 
     // ---------------------------------------------------------------- tout ce qui tourne en fond
@@ -240,7 +241,7 @@ export function installPlus(House) {
       const v = t.vocSec || 0, nextChest = this.vocChest(Math.floor(v / 7200) + 1), mins = Math.ceil((7200 - v % 7200) / 60);
       const pet = t.pet ? `${t.pet.sh ? '✨ ' : ''}${t.pet.name || 'compagnon'}` : 'aucun';
       return card(accent, [
-        sec([`# ${T[t.id] ? '⭐ ' : ''}${t.name}`, `**Niveau ${t.lvl}** · ${roleOf(t.lvl)}\n${bar}`, tm ? `🛡️ Équipe **${tm.name}**` : '🛡️ Pas d\'équipe'], av), sep(),
+        sec([`# ${T[t.id] ? '⭐ ' : ''}${t.name}${t.sBadge ? ' ' + t.sBadge : ''}`, `${t.sTitle != null && SHOP_TITLES[t.sTitle] ? `📜 *« ${SHOP_TITLES[t.sTitle]} »*\n` : ''}**Niveau ${t.lvl}** · ${roleOf(t.lvl)}\n${bar}`, tm ? `🛡️ Équipe **${tm.name}**` : '🛡️ Pas d\'équipe'], av), sep(),
         txt(`🪙 **${t.coins}** pièces · 🔥 série **${t.streak || 0} j** · 🏅 **${(t.badges || []).length}** badges`),
         txt(`🎙️ Vocal : **${Math.floor(v / 3600)} h ${Math.floor(v % 3600 / 60)} min** · 🎁 prochain coffre **${nextChest} 🪙** dans **${mins} min**`),
         txt(`🏁 Courses **${t.stats.races || 0}** · ⚔️ Duels **${t.stats.duels || 0}** · 🐾 ${pet}${t.valo && t.valo.rank ? ` · 🎯 ${t.valo.rank}` : ''}`),
