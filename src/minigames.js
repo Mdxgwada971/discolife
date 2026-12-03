@@ -39,7 +39,8 @@ export const DRAW_WORDS = ['voiture', 'maison', 'chat', 'chien', 'soleil', 'pizz
   'oeuf', 'dinosaure', 'licorne', 'sirene', 'pirate', 'ninja', 'zombie', 'vampire', 'alien', 'ovni', 'arc en ciel', 'bonhomme de neige', 'sapin', 'citrouille', 'micro', 'piano', 'tambour'];
 
 // ------------------------------------------------------------------ combats de pets
-const PET_STATS = { hamster: [28, 6, 3], cat: [32, 7, 3], dog: [36, 6, 4], turtle: [40, 5, 6], bunny: [30, 6, 5], fox: [33, 8, 4], penguin: [35, 7, 4], owl: [31, 8, 4], koala: [38, 6, 5], panda: [42, 6, 5], wolf: [38, 9, 4], tiger: [40, 9, 4], unicorn: [40, 8, 6], trex: [44, 9, 5], dragon: [42, 10, 5] };
+const PET_STATS = { hamster: [28, 6, 3], cat: [32, 7, 3], dog: [36, 6, 4], turtle: [40, 5, 6], bunny: [30, 6, 5], fox: [33, 8, 4], penguin: [35, 7, 4], owl: [31, 8, 4], koala: [38, 6, 5], panda: [42, 6, 5], wolf: [38, 9, 4], tiger: [40, 9, 4], unicorn: [40, 8, 6], trex: [44, 9, 5], dragon: [42, 10, 5],
+  souris: [27, 6, 3], escargot: [34, 4, 7], poussin: [28, 6, 3], cochon: [36, 5, 4], grenouille: [29, 7, 3], clown: [30, 6, 4], herisson: [32, 6, 6], perroquet: [31, 8, 3], paresseux: [40, 5, 6], singe: [33, 8, 3], loutre: [34, 7, 4], raton: [33, 8, 4], flamant: [32, 7, 5], pieuvre: [38, 8, 5], aigle: [36, 10, 3], crocodile: [42, 8, 6], lion: [41, 9, 4], requin: [40, 10, 4], gorille: [45, 8, 5], brachio: [48, 8, 6], mammouth: [47, 9, 6], baleine: [50, 8, 6], fantome: [42, 10, 6], robot: [46, 9, 7], celeste: [45, 11, 5], alien: [44, 11, 6] };
 const SHINY_BONUS = { '': 1, s: 1.05, g: 1.1, r: 1.15 };
 const petLvl = xp => Math.floor(Math.sqrt((xp || 0) / 25)) + 1;
 
@@ -333,4 +334,4 @@ export function installMinigames(House) {
     },
   });
 }
-const PETS_E = pet => (({ hamster: '🐹', cat: '🐱', dog: '🐶', turtle: '🐢', bunny: '🐰', fox: '🦊', penguin: '🐧', owl: '🦉', koala: '🐨', panda: '🐼', wolf: '🐺', tiger: '🐯', unicorn: '🦄', trex: '🦖', dragon: '🐉' })[pet.k] || '🐾') + (pet.sh ? '✨' : '');
+const PETS_E = pet => (({ hamster: '🐹', cat: '🐱', dog: '🐶', turtle: '🐢', bunny: '🐰', fox: '🦊', penguin: '🐧', owl: '🦉', koala: '🐨', panda: '🐼', wolf: '🐺', tiger: '🐯', unicorn: '🦄', trex: '🦖', dragon: '🐉', souris: '🐭', escargot: '🐌', poussin: '🐥', cochon: '🐷', grenouille: '🐸', clown: '🐠', herisson: '🦔', perroquet: '🦜', paresseux: '🦥', singe: '🐒', loutre: '🦦', raton: '🦝', flamant: '🦩', pieuvre: '🐙', aigle: '🦅', crocodile: '🐊', lion: '🦁', requin: '🦈', gorille: '🦍', brachio: '🦕', mammouth: '🦣', baleine: '🐋', fantome: '👻', robot: '🤖', celeste: '🐲', alien: '👾' })[pet.k] || '🐾') + (pet.sh ? '✨' : '');
