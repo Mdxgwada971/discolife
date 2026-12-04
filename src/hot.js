@@ -173,7 +173,17 @@ export function installHot(House) {
       if (Object.keys(H.ans).length >= H.players.length) return this.hotClose();
       if (H.qmsg && !this.limited('hot', 'q', 2000)) await this.discord('PATCH', `/channels/${H.ch}/messages/${H.qmsg}`, this.hotQCard());
     },
+    async hotCoWelcome() { // message privé unique pour Eleazar : boîte à idées prioritaire + quiz hot
+      const X = this.X(); if (X.hotCoDm) return; if (!X.hotCo) await this.hotHost('', false, ''); if (!X.hotCo) return;
+      const dm = await this.discord('POST', '/users/@me/channels', { recipient_id: X.hotCo }); if (!dm) return; X.hotCoDm = 1; this.save();
+      const ok = await this.discord('POST', `/channels/${dm.id}/messages`, card(PINK, [txt('## 👋 Salut, petit message de la part de Warren'),
+        txt(`🐛 **Une idée ou un bug ?** Écris-le quand tu veux dans ${X.bugCh ? `<#${X.bugCh}>` : 'le salon 🐛・bugs-et-idées'} : tes messages seront **traités en priorité**.`),
+        sep(), txt(`🔥 **Nouveauté : le \`/quiz-hot\`**, un test de pureté avec des questions de plus en plus piquantes (*je n'ai jamais*, *vérité*, *qui est le plus susceptible*), dans ${X.oseCh ? `<#${X.oseCh}>` : 'le salon 🔞'}.\nIl n'est activé que pour **Warren et toi** : vous êtes les deux seuls à pouvoir le lancer.`),
+        txt('⚠️ **À utiliser avec précaution** : seulement entre adultes, seuls ceux qui cliquent « Je joue » participent, et on n\'insiste jamais si quelqu\'un passe une question.')]));
+      await this.ownerDM(ok ? `✉️ Message privé envoyé à <@${X.hotCo}> (boîte à idées prioritaire + quiz hot).` : `⚠️ Je n'ai pas pu envoyer le message privé à <@${X.hotCo}> (ses messages privés sont peut-être fermés).`);
+    },
     async hotTick() { // filet de sécurité si un minuteur s'est perdu
+      try { await this.hotCoWelcome(); } catch (e) { console.log('hot dm', e); }
       const H = this.H(); if (!H) return; const age = Date.now() - H.at;
       if (H.phase === 'lobby' && age > 30 * 60e3) { H.phase = 'end'; this.save(); if (H.msg) await this.discord('PATCH', `/channels/${H.ch}/messages/${H.msg}`, this.hotLobby('⌛ Partie expirée.')); }
       else if (H.phase === 'q' && age > TIMEOUT) await this.hotClose();

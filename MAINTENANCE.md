@@ -2,6 +2,7 @@
 
 1. Lire les tickets et les erreurs JS des joueurs : `https://discolife.warren-molongo.workers.dev/api/bugs`
    (`tickets[]` avec `answered:false` = à traiter ; `clientErrors[]` = erreurs JavaScript remontées par les clients).
+1 bis. **Priorité** : traiter d'abord les tickets d'Eleazar / Tiwizi (co-admin de Warren), avant tous les autres.
 2. Pour chaque bug : trouver la cause dans le code (`src/*.js` côté serveur ; côté client tout est dans `public/index.html`,
    à modifier directement : `client_app.js` n'est pas dans le dépôt), corriger, tester localement
    (`npm install` puis `npx wrangler dev --port 8799 --var DEV:1`, Playwright avec `#t=dev:<id>:<nom>` et `window.__dl`, ou petits tests node).
