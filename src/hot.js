@@ -56,9 +56,20 @@ export function installHot(House) {
       const X = this.X(); if (!X.ownerId) { const g = await this.discord('GET', `/guilds/${this.env.GUILD_ID}`); if (g && g.owner_id) { X.ownerId = g.owner_id; this.save(); } }
       return !!X.ownerId && X.ownerId === uid;
     },
-    async hotCommand(d, me, reply, chId) {
+    // le boss + son co-admin Eleazar / Tiwizi (retrouvé tout seul par son pseudo sur le serveur)
+    async hotHost(uid, isAdm, name) {
+      if (await this.isBoss(uid)) return true; const X = this.X(); const RE = /[eé]l[eé]azar|tiwizi/i;
+      if (!X.hotCo && isAdm && RE.test(name || '')) { X.hotCo = uid; this.save(); }
+      if (!X.hotCo && !this.limited('hot', 'cosearch', 10 * 60e3)) {
+        const found = new Map(); for (const q of ['eleazar', 'tiwizi', 'éléazar']) { const r = await this.discord('GET', `/guilds/${this.env.GUILD_ID}/members/search?query=${encodeURIComponent(q)}&limit=10`);
+          for (const m of Array.isArray(r) ? r : []) if (m.user && !m.user.bot && RE.test([m.nick, m.user.global_name, m.user.username].join(' '))) found.set(m.user.id, 1); }
+        if (found.size === 1) { X.hotCo = [...found.keys()][0]; this.save(); }
+      }
+      return !!X.hotCo && X.hotCo === uid;
+    },
+    async hotCommand(d, me, reply, chId, isAdm) {
       if (d.name !== 'quiz-hot') return null; const X = this.X();
-      if (!(await this.isBoss(me.id))) return reply('🔒 Le quiz hot ne peut être lancé que par le boss.');
+      if (!(await this.hotHost(me.id, isAdm, me.name))) return reply('🔒 Le quiz hot ne peut être lancé que par le boss et Eleazar.');
       if (!X.oseCh) return reply('⚠️ Le salon 🔞 n\'est pas encore prêt.');
       if (chId !== X.oseCh) return reply(`🔞 Le quiz hot se lance uniquement dans <#${X.oseCh}>.`);
       const H = this.H(); if (H && H.phase !== 'end') return reply('⏳ Un quiz hot est déjà en cours (bouton ⛔ pour l\'arrêter).');
@@ -137,7 +148,7 @@ export function installHot(House) {
         await this.discord('POST', `/channels/${H.ch}/messages`, { content: `📢 **${me.name}** assume : **${s} %** de pureté (${label})`, allowed_mentions: { parse: [] } }); return eph('📢 Partagé !');
       }
       if (H.phase === 'end') return eph('⌛ Ce quiz hot est terminé.');
-      const boss = await this.isBoss(me.id);
+      const boss = await this.hotHost(me.id, false, me.name);
       if (to === 'join') {
         if (H.phase !== 'lobby') return eph('⌛ La partie a déjà commencé, rendez-vous au prochain !');
         const i = H.players.indexOf(me.id); if (i >= 0) H.players.splice(i, 1); else { if (H.players.length >= MAXP) return eph('Complet (25 joueurs max).'); H.players.push(me.id); H.names[me.id] = me.name; }
@@ -145,7 +156,7 @@ export function installHot(House) {
         if (H.msg && !this.limited('hot', 'lobby', 1500)) await this.discord('PATCH', `/channels/${H.ch}/messages/${H.msg}`, this.hotLobby()); return;
       }
       if (to === 'go' || to === 'stop') {
-        if (!boss) return eph('🔒 Seul le boss peut faire ça.');
+        if (!boss) return eph('🔒 Seuls le boss et Eleazar peuvent faire ça.');
         if (to === 'stop') { H.phase = 'end'; this.save(); if (H.msg) await this.discord('PATCH', `/channels/${H.ch}/messages/${H.msg}`, this.hotLobby('⛔ Partie annulée.')); if (H.qmsg) await this.discord('PATCH', `/channels/${H.ch}/messages/${H.qmsg}`, { components: [] }).catch(() => {}); return eph('⛔ Quiz hot arrêté.'); }
         if (H.phase !== 'lobby') return eph('La partie est déjà lancée.'); if (H.players.length < 2) return eph('Il faut au moins 2 joueurs.');
         H.phase = 'gap'; this.save(); if (H.msg) await this.discord('PATCH', `/channels/${H.ch}/messages/${H.msg}`, this.hotLobby('▶️ C\'est parti !'));
@@ -153,7 +164,7 @@ export function installHot(House) {
       }
       if (H.phase !== 'q') return eph('⏳ Attends la prochaine question.');
       const Q = H.qs[H.i];
-      if (to === 'next') { if (!boss) return eph('🔒 Seul le boss peut passer à la suivante.'); await eph('⏭️'); return this.hotClose(); }
+      if (to === 'next') { if (!boss) return eph('🔒 Seuls le boss et Eleazar peuvent passer à la suivante.'); await eph('⏭️'); return this.hotClose(); }
       if (!isP) return eph('🙋 Tu ne joues pas à cette partie (il fallait cliquer « Je joue » au début).');
       if (to === 'a' && Q.type === 'j') { H.ans[me.id] = ok === '1' ? 1 : 0; this.save(); await eph(ok === '1' ? '🍷 Noté, en secret.' : '😇 Noté, en secret.'); }
       else if (to === 'v' && Q.type === 'v') { const v = values[0]; if (!H.players.includes(v)) return eph('Ce joueur ne participe pas.'); if (v === me.id) return eph('😏 Pas le droit de voter pour toi-même.'); H.ans[me.id] = v; this.save(); await eph(`🗳️ Vote enregistré pour **${H.names[v]}** (anonyme).`); }
