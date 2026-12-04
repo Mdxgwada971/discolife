@@ -63,6 +63,7 @@ export function installHot(House) {
       if (!X.hotCo && !this.limited('hot', 'cosearch', 10 * 60e3)) {
         const found = new Map(); for (const q of ['tywizzy', 'eleazar', 'tiwizi', 'éléazar']) { const r = await this.discord('GET', `/guilds/${this.env.GUILD_ID}/members/search?query=${encodeURIComponent(q)}&limit=10`);
           for (const m of Array.isArray(r) ? r : []) if (m.user && !m.user.bot && RE.test([m.nick, m.user.global_name, m.user.username].join(' '))) found.set(m.user.id, 1); }
+        if (!found.size) for (const p of Object.values(this.profiles || {})) if (p && p.id && RE.test(p.name || '')) found.set(p.id, 1); // repli : profils connus du bot
         if (found.size === 1) { X.hotCo = [...found.keys()][0]; this.save(); }
       }
       return !!X.hotCo && X.hotCo === uid;
@@ -173,14 +174,19 @@ export function installHot(House) {
       if (Object.keys(H.ans).length >= H.players.length) return this.hotClose();
       if (H.qmsg && !this.limited('hot', 'q', 2000)) await this.discord('PATCH', `/channels/${H.ch}/messages/${H.qmsg}`, this.hotQCard());
     },
-    async hotCoWelcome() { // message privé unique pour Eleazar : boîte à idées prioritaire + quiz hot
-      const X = this.X(); if (X.hotCoDm) return; if (!X.hotCo) await this.hotHost('', false, ''); if (!X.hotCo) return;
-      const dm = await this.discord('POST', '/users/@me/channels', { recipient_id: X.hotCo }); if (!dm) return; X.hotCoDm = 1; this.save();
-      const ok = await this.discord('POST', `/channels/${dm.id}/messages`, card(PINK, [txt('## 👋 Salut, petit message de la part de Warren'),
+    async hotCoWelcome() { // salon privé « 👑・vip-plus » (Warren + Eleazar) : message de bienvenue + 3 mentions, une seule fois
+      const X = this.X(); if (X.hotCoCh) return; if (!X.hotCo) await this.hotHost('', false, ''); if (!X.hotCo) return; await this.isBoss('');
+      const g = this.env.GUILD_ID, ALLOW = String((1 << 10) | (1 << 11) | (1 << 16)); const chs = await this.discord('GET', `/guilds/${g}/channels`); if (!chs) return;
+      let ch = chs.find(c => c.type === 0 && c.name === '👑・vip-plus');
+      if (!ch) ch = await this.discord('POST', `/guilds/${g}/channels`, { name: '👑・vip-plus', type: 0, topic: '👑 Salon privé VIP++ : Warren et Eleazar uniquement', parent_id: this.world.vipCategory || undefined,
+        permission_overwrites: [{ id: g, type: 0, deny: String(1 << 10) }, ...[X.ownerId, X.hotCo].filter(Boolean).map(id => ({ id, type: 1, allow: ALLOW }))] });
+      if (!ch) return; X.hotCoCh = ch.id; this.save(); const dm = ch;
+      const ok = await this.discord('POST', `/channels/${dm.id}/messages`, { ...card(PINK, [txt(`## 👋 Salut <@${X.hotCo}>, petit message de la part de Warren`), txt(`👑 Bienvenue dans le salon **VIP++** : il n'y a que ${X.ownerId ? `<@${X.ownerId}>` : 'Warren'} et toi ici.`),
         txt(`🐛 **Une idée ou un bug ?** Écris-le quand tu veux dans ${X.bugCh ? `<#${X.bugCh}>` : 'le salon 🐛・bugs-et-idées'} : tes messages seront **traités en priorité**.`),
         sep(), txt(`🔥 **Nouveauté : le \`/quiz-hot\`**, un test de pureté avec des questions de plus en plus piquantes (*je n'ai jamais*, *vérité*, *qui est le plus susceptible*), dans ${X.oseCh ? `<#${X.oseCh}>` : 'le salon 🔞'}.\nIl n'est activé que pour **Warren et toi** : vous êtes les deux seuls à pouvoir le lancer.`),
-        txt('⚠️ **À utiliser avec précaution** : seulement entre adultes, seuls ceux qui cliquent « Je joue » participent, et on n\'insiste jamais si quelqu\'un passe une question.')]));
-      await this.ownerDM(ok ? `✉️ Message privé envoyé à <@${X.hotCo}> (boîte à idées prioritaire + quiz hot).` : `⚠️ Je n'ai pas pu envoyer le message privé à <@${X.hotCo}> (ses messages privés sont peut-être fermés).`);
+        txt('⚠️ **À utiliser avec précaution** : seulement entre adultes, seuls ceux qui cliquent « Je joue » participent, et on n\'insiste jamais si quelqu\'un passe une question.')]), allowed_mentions: { users: [X.hotCo] } });
+      for (let i = 0; i < 2; i++) await this.discord('POST', `/channels/${ch.id}/messages`, { content: `<@${X.hotCo}> 👋`, allowed_mentions: { users: [X.hotCo] } });
+      await this.ownerDM(ok ? `👑 Salon <#${ch.id}> créé pour toi et <@${X.hotCo}>, message posté avec 3 mentions.` : `⚠️ Salon <#${ch.id}> créé mais je n'ai pas pu y poster le message.`);
     },
     async hotTick() { // filet de sécurité si un minuteur s'est perdu
       try { await this.hotCoWelcome(); } catch (e) { console.log('hot dm', e); }
