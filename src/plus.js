@@ -155,6 +155,17 @@ export function installPlus(House) {
       const L = this.L(); if (L.qs && L.qs.on) return; X.megaWk = key; this.save(); await this.quizSpecialStart('🧠 le bot (méga quiz du mercredi)', 'mix', true);
     },
     // ---------------------------------------------------------------- annonce de la mise à jour de décembre (une seule fois)
+    async announceShop() { // annonce du 4 déc. : boutique, voitures, pets, cosmiques
+      const X = this.X(); if (X.annShop === 1 || Date.now() < Date.UTC(2026, 11, 4, 3, 50)) return;
+      const ch = await this.chanId(/annonce/i, 0) || this.env.ANNOUNCE_CHANNEL_ID; if (!ch) return; X.annShop = 1; this.save();
+      const B = 'https://discolife.warren-molongo.workers.dev';
+      await this.discord('POST', `/channels/${ch}/messages`, { ...card(0x7c5cff, [gal(B + '/gifs/nouveau.gif'), txt('# 🛍️ Nouvelle boutique, nouvelles voitures, nouveaux pets !'),
+        txt('### 🛒 `/boutique` s\'agrandit\n🎁 **Coffre mystère** (300 🪙) : pièces, jackpot de 1000 🪙, booster… ou bien pire 👀\n🚀 **Booster XP x2** pendant 1 h\n🏷️ **Badge à côté de ton pseudo** : 🔥 👑 💀 🌴 🦁 🐺 👻 🎮 🍀 🌙 🐉 💫\n📜 **Titre sur ton profil** : « Le Boss », « Roi du drift », « Roi du zouk »…'),
+        txt('### 🚗 5 nouvelles voitures au garage\n⚡ Coupé électrique · 🌞 Cabriolet · 🏁 Voiture de rallye · 🎩 Limousine · 🔥 **Hypercar** (1500 🪙)'),
+        txt('### 🐾 26 nouveaux pets (41 au total)\n🦁 Lion, 🦈 Requin, 🦦 Loutre, 🦥 Paresseux, 🦣 Mammouth, 🐋 Baleine…\nNouvelle rareté **Mythique** : 👻 Fantôme · 🤖 Robot · 🐲 Dragon céleste · 👾 Alien'), sep(),
+        txt('### 🌌 Le secret le mieux gardé : les pets COSMIQUES\nPlus rares que n\'importe quel shiny. **Impossible à acheter.** Ils apparaissent seulement par chance : à l\'adoption, après une victoire en combat, ou dans un coffre mystère.\nChaque Cosmique est **numéroté** et annoncé à tout le serveur. Qui aura le **n°1** ? 👀'),
+        txt('-# Ouvre Discolife (bouton Activité dans un vocal) · tape /boutique ici')]), allowed_mentions: { parse: [] } });
+    },
     async announceDec() {
       const X = this.X(); if (X.annDec === 1 || !X.oseCh || !X.confCh || Date.now() < Date.UTC(2026, 11, 3, 11, 0)) return; // à partir d'aujourd'hui 12 h (Paris)
       const ch = await this.chanId(/annonce/i, 0) || this.env.ANNOUNCE_CHANNEL_ID; if (!ch) return; X.annDec = 1; this.save();
@@ -230,7 +241,7 @@ export function installPlus(House) {
 
     // ---------------------------------------------------------------- tout ce qui tourne en fond
     async plusTick() {
-      for (const f of ['gwTick', 'noelTick', 'megaTick', 'voiceStatusTick', 'eventsTick', 'ytPoll', 'announceDec', 'nickSweep']) { try { await this[f](); } catch (e) { console.log('plus', f, e); } }
+      for (const f of ['gwTick', 'noelTick', 'megaTick', 'voiceStatusTick', 'eventsTick', 'ytPoll', 'announceDec', 'announceShop', 'nickSweep']) { try { await this[f](); } catch (e) { console.log('plus', f, e); } }
     },
 
     // ---------------------------------------------------------------- profil en carte Components V2
