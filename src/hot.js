@@ -70,6 +70,12 @@ export function installHot(House) {
     },
     async hotCommand(d, me, reply, chId, isAdm) {
       if (d.name !== 'quiz-hot') return null; const X = this.X();
+      const co = ((d.options || []).find(o => o.name === 'co-admin') || {}).value;
+      if (co) { // le boss désigne lui-même son co-admin : salon 👑・vip-plus créé tout de suite
+        if (!(await this.isBoss(me.id))) return reply('🔒 Seul le boss peut choisir le co-admin du quiz hot.');
+        X.hotCo = co; X.hotCoCh = null; this.save(); const r = await this.hotCoWelcome();
+        return reply(r || '⚠️ Je n\'ai pas réussi à créer le salon. Vérifie que le bot a bien la permission « Gérer les salons ».');
+      }
       if (!(await this.hotHost(me.id, isAdm, me.name))) return reply('🔒 Le quiz hot ne peut être lancé que par le boss et Eleazar.');
       if (!X.oseCh) return reply('⚠️ Le salon 🔞 n\'est pas encore prêt.');
       if (chId !== X.oseCh) return reply(`🔞 Le quiz hot se lance uniquement dans <#${X.oseCh}>.`);
@@ -180,13 +186,15 @@ export function installHot(House) {
       let ch = chs.find(c => c.type === 0 && c.name === '👑・vip-plus');
       if (!ch) ch = await this.discord('POST', `/guilds/${g}/channels`, { name: '👑・vip-plus', type: 0, topic: '👑 Salon privé VIP++ : Warren et Eleazar uniquement', parent_id: this.world.vipCategory || undefined,
         permission_overwrites: [{ id: g, type: 0, deny: String(1 << 10) }, ...[X.ownerId, X.hotCo].filter(Boolean).map(id => ({ id, type: 1, allow: ALLOW }))] });
-      if (!ch) return; X.hotCoCh = ch.id; this.save(); const dm = ch;
+      else await this.discord('PUT', `/channels/${ch.id}/permissions/${X.hotCo}`, { type: 1, allow: ALLOW }); // salon déjà là : on s'assure qu'il y a accès
+      if (!ch) return null; X.hotCoCh = ch.id; this.save(); const dm = ch;
       const ok = await this.discord('POST', `/channels/${dm.id}/messages`, { ...card(PINK, [txt(`## 👋 Salut <@${X.hotCo}>, petit message de la part de Warren`), txt(`👑 Bienvenue dans le salon **VIP++** : il n'y a que ${X.ownerId ? `<@${X.ownerId}>` : 'Warren'} et toi ici.`),
         txt(`🐛 **Une idée ou un bug ?** Écris-le quand tu veux dans ${X.bugCh ? `<#${X.bugCh}>` : 'le salon 🐛・bugs-et-idées'} : tes messages seront **traités en priorité**.`),
         sep(), txt(`🔥 **Nouveauté : le \`/quiz-hot\`**, un test de pureté avec des questions de plus en plus piquantes (*je n'ai jamais*, *vérité*, *qui est le plus susceptible*), dans ${X.oseCh ? `<#${X.oseCh}>` : 'le salon 🔞'}.\nIl n'est activé que pour **Warren et toi** : vous êtes les deux seuls à pouvoir le lancer.`),
         txt('⚠️ **À utiliser avec précaution** : seulement entre adultes, seuls ceux qui cliquent « Je joue » participent, et on n\'insiste jamais si quelqu\'un passe une question.')]), allowed_mentions: { users: [X.hotCo] } });
       for (let i = 0; i < 2; i++) await this.discord('POST', `/channels/${ch.id}/messages`, { content: `<@${X.hotCo}> 👋`, allowed_mentions: { users: [X.hotCo] } });
-      await this.ownerDM(ok ? `👑 Salon <#${ch.id}> créé pour toi et <@${X.hotCo}>, message posté avec 3 mentions.` : `⚠️ Salon <#${ch.id}> créé mais je n'ai pas pu y poster le message.`);
+      const msg = ok ? `👑 Salon <#${ch.id}> créé pour toi et <@${X.hotCo}>, message posté avec 3 mentions.` : `⚠️ Salon <#${ch.id}> créé mais je n'ai pas pu y poster le message.`;
+      await this.ownerDM(msg); return msg;
     },
     async hotTick() { // filet de sécurité si un minuteur s'est perdu
       try { await this.hotCoWelcome(); } catch (e) { console.log('hot dm', e); }
