@@ -241,7 +241,7 @@ export function installPlus(House) {
 
     // ---------------------------------------------------------------- tout ce qui tourne en fond
     async plusTick() {
-      for (const f of ['gwTick', 'noelTick', 'megaTick', 'voiceStatusTick', 'eventsTick', 'ytPoll', 'announceDec', 'announceShop', 'nickSweep']) { try { await this[f](); } catch (e) { console.log('plus', f, e); } }
+      for (const f of ['gwTick', 'noelTick', 'megaTick', 'voiceStatusTick', 'eventsTick', 'ytPoll', 'announceDec', 'announceShop', 'nickSweep', 'hotTick']) { try { await this[f](); } catch (e) { console.log('plus', f, e); } }
     },
 
     // ---------------------------------------------------------------- profil en carte Components V2
