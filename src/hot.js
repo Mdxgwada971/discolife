@@ -58,10 +58,10 @@ export function installHot(House) {
     },
     // le boss + son co-admin Eleazar / Tiwizi (retrouvé tout seul par son pseudo sur le serveur)
     async hotHost(uid, isAdm, name) {
-      if (await this.isBoss(uid)) return true; const X = this.X(); const RE = /[eé]l[eé]azar|tiwizi/i;
+      if (await this.isBoss(uid)) return true; const X = this.X(); const RE = /[eé]l[eé]azar|t[iy]wi[sz]+[iy]/i;
       if (!X.hotCo && isAdm && RE.test(name || '')) { X.hotCo = uid; this.save(); }
       if (!X.hotCo && !this.limited('hot', 'cosearch', 10 * 60e3)) {
-        const found = new Map(); for (const q of ['eleazar', 'tiwizi', 'éléazar']) { const r = await this.discord('GET', `/guilds/${this.env.GUILD_ID}/members/search?query=${encodeURIComponent(q)}&limit=10`);
+        const found = new Map(); for (const q of ['tywizzy', 'eleazar', 'tiwizi', 'éléazar']) { const r = await this.discord('GET', `/guilds/${this.env.GUILD_ID}/members/search?query=${encodeURIComponent(q)}&limit=10`);
           for (const m of Array.isArray(r) ? r : []) if (m.user && !m.user.bot && RE.test([m.nick, m.user.global_name, m.user.username].join(' '))) found.set(m.user.id, 1); }
         if (found.size === 1) { X.hotCo = [...found.keys()][0]; this.save(); }
       }
