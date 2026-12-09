@@ -414,7 +414,7 @@ export function installLive(House) {
       let perms = 0n; if (me && roles) { for (const r of roles) if (r.id === g || me.roles.includes(r.id)) perms |= BigInt(r.permissions); }
       const admin = (perms & 8n) === 8n, has = b => admin || (perms & b) === b;
       const NEED = [['Voir les salons', 1n << 10n], ['Envoyer des messages', 1n << 11n], ['Intégrer des liens', 1n << 14n], ['Voir l\'historique', 1n << 16n], ['Ajouter des réactions', 1n << 6n], ['Mentionner @everyone', 1n << 17n],
-        ['Gérer les salons', 1n << 4n], ['Gérer les rôles', 1n << 28n], ['Gérer le serveur (AutoMod)', 1n << 5n], ['Déplacer des membres', 1n << 24n], ['Exclure temporairement', 1n << 40n], ['Créer des fils publics', 1n << 35n], ['Écrire dans les fils', 1n << 38n]];
+        ['Gérer les salons', 1n << 4n], ['Gérer les rôles', 1n << 28n], ['Gérer le serveur (AutoMod)', 1n << 5n], ['Déplacer des membres', 1n << 24n], ['Exclure temporairement', 1n << 40n], ['Créer des fils publics', 1n << 35n], ['Écrire dans les fils', 1n << 38n], ['Créer des expressions (stickers, emojis)', 1n << 43n], ['Créer des événements', 1n << 44n], ['Statut des salons vocaux', 1n << 48n]];
       ok('Bot', 'Le bot est sur le serveur', !!me); for (const [n, b] of NEED) ok('Permissions', n, has(b), has(b) ? '' : 'à autoriser');
       // 2. connexion en direct + commandes
       const S = this.srv(); ok('Connexion', 'Connexion en direct (gateway)', !!this.gwAlive(), this._gwDead ? 'erreur fatale : vérifier les intents du portail' : this._asleep ? 'en veille de nuit' : '');

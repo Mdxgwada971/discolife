@@ -626,6 +626,7 @@ export class House extends DurableObject {
       { name: 'bilan', description: '🎆 Ton bilan de l\'année à La Maison (vocal, jeux, records, titre)', dm_permission: false },
       { name: 'tournoi', description: '🏆 Le tournoi du week-end (réflexe + Grand Prix, sam. 14 h → dim. 20 h)', dm_permission: false },
       { name: 'bienvenue', description: '🏠 Ton parcours d\'arrivée (3 étapes, +150 pièces)', dm_permission: false },
+      { name: 'Boule de neige', type: 2, dm_permission: false }, { name: 'Profil Discolife', type: 2, dm_permission: false }, { name: 'Défier en duel', type: 2, dm_permission: false },
       { name: 'boule-de-neige', description: '❄️ Lance une boule de neige sur quelqu\'un (sans membre : le classement)', dm_permission: false, options: [{ type: 6, name: 'membre', description: 'Ta cible', required: false }] },
       { name: 'avent', description: '🎄 Ouvre la case du jour de ton calendrier de l\'Avent (jusqu\'au 24 décembre)', dm_permission: false },
       { name: 'pere-noel-secret', description: '🎅 Le grand échange de cadeaux secret du serveur', dm_permission: false, options: [
@@ -692,7 +693,7 @@ export class House extends DurableObject {
     for (const t of Object.values(w.teams)) this.vipRole(t.vip, true);
     this.save();
   }
-  async setupCheck() { const V = 'v58'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureBugCh(); } catch (e) { console.log('bug ch', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
+  async setupCheck() { const V = 'v59'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureBugCh(); } catch (e) { console.log('bug ch', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
   get vcSeen() { return this._vc || (this._vc = {}); }
   async voiceMap() {
     const w = this.world; if (w.vmap && Date.now() - (w.vmapT || 0) < 600e3) return w.vmap;
@@ -776,6 +777,8 @@ export class House extends DurableObject {
     const T = this.world.teams;
     try {
       if (ix.type === 2) {
+        { const CTX = { 'Boule de neige': 'boule-de-neige', 'Profil Discolife': 'profil', 'Défier en duel': 'duel' }; // clic droit sur un membre → Applications
+          if (ix.data && ix.data.type === 2 && CTX[ix.data.name]) ix.data = { ...ix.data, name: CTX[ix.data.name], type: 1, options: [{ name: 'membre', type: 6, value: ix.data.target_id }] }; }
         const d = ix.data, sub = (d.options || [])[0];
         const opt = (o, n) => ((o && o.options) || []).find(x => x.name === n)?.value;
         const target = id => { const u = id && d.resolved?.users?.[id]; if (!u) return null; if (u.bot) return 'bot'; return this.ixProfile(u); };
