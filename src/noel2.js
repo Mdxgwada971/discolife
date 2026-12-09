@@ -144,7 +144,7 @@ export function installNoel2(House) {
 
     // ================================================================ annonce (ce soir 18 h, quelques heures après celle du pack de Noël)
     async announceNoel2() {
-      const X = this.X(); if (X.annNoel2 === 1 || X.annXmas !== 1 || Date.now() < Date.UTC(2026, 11, 9, 17, 0) || Date.now() > Date.UTC(2026, 11, 19)) return;
+      const X = this.X(); if (X.annNoel2 === 1 || Date.now() > Date.UTC(2026, 11, 19)) return; // publiée tout de suite (demande de Warren)
       const ch = await this.chanId(/annonce/i, 0) || this.env.ANNOUNCE_CHANNEL_ID; if (!ch) return; X.annNoel2 = 1; this.save();
       const r0 = await this.discord('POST', `/channels/${ch}/messages`, { content: '@everyone 🎅 **Encore plus de Noël à La Maison !**', allowed_mentions: { parse: ['everyone'] } });
       if (!r0) { X.annNoel2 = 0; this.save(); return; }
