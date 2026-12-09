@@ -22,9 +22,9 @@ export const SOUNDS = [ // fichier, nom dans le soundboard, emoji
 ];
 // son joué par la « sonnette » quand quelqu'un entre dans un vocal, selon le salon
 const BELL = [[/garage/i, 'vroom'], [/gaming/i, 'level-up'], [/arcade/i, 'coffre'], [/studio/i, 'ba-dum-tss'], [/chill/i, 'bienvenue'], [/g[ée]n[ée]ral/i, 'bienvenue'], [/salon de|🎮/i, 'klaxon'], [/🔒|place/i, 'victoire']];
-export const AEMO = ['dl_disco', 'dl_coin', 'dl_maison', 'dl_fete', 'dl_feu', 'dl_coeur', 'dl_trophee', 'dl_manette', 'dl_cloche', 'dl_fusee', 'dl_cadeau', 'dl_etoile', 'dl_micro', 'dl_coffre', 'dl_couronne'];
+export const AEMO = ['dl_disco', 'dl_coin', 'dl_maison', 'dl_fete', 'dl_feu', 'dl_coeur', 'dl_trophee', 'dl_manette', 'dl_cloche', 'dl_fusee', 'dl_cadeau', 'dl_etoile', 'dl_micro', 'dl_coffre', 'dl_couronne', 'dl_sapin', 'dl_perenoel', 'dl_bonhomme', 'dl_flocon', 'dl_renne'];
 // emoji normal -> emoji animé du bot (dans le texte des messages, pas dans les titres)
-const AMAP = { '🪙': 'dl_coin', '🏠': 'dl_maison', '🎉': 'dl_fete', '🔥': 'dl_feu', '❤️': 'dl_coeur', '🏆': 'dl_trophee', '🎮': 'dl_manette', '🔔': 'dl_cloche', '🚀': 'dl_fusee', '🎁': 'dl_cadeau', '⭐': 'dl_etoile', '🎤': 'dl_micro', '🧰': 'dl_coffre', '👑': 'dl_couronne', '🪩': 'dl_disco' };
+const AMAP = { '🪙': 'dl_coin', '🏠': 'dl_maison', '🎉': 'dl_fete', '🔥': 'dl_feu', '❤️': 'dl_coeur', '🏆': 'dl_trophee', '🎮': 'dl_manette', '🔔': 'dl_cloche', '🚀': 'dl_fusee', '🎁': 'dl_cadeau', '⭐': 'dl_etoile', '🎤': 'dl_micro', '🧰': 'dl_coffre', '👑': 'dl_couronne', '🪩': 'dl_disco', '🎄': 'dl_sapin', '🎅': 'dl_perenoel', '⛄': 'dl_bonhomme', '❄️': 'dl_flocon', '🦌': 'dl_renne' };
 const COLOR_PRICE = 400, MECENE_PRICE = 2500, MECENE = '💎 Mécène';
 export const gameFor = txt => { const t = String(txt || '').trim(); if (!t) return null; return GAMES.find(g => g[0] !== 'autre' && g[3].test(t)) || null; };
 

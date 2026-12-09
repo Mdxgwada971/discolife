@@ -2,7 +2,7 @@
 // Salons stats en direct, vocaux à la demande, question du jour, quiz express, coffres surprise, anniversaires,
 // comptage collectif, duels à mise, mot mystère, membre de la semaine, starboard automatique, journal du matin, bannière.
 import { FURN } from './social.js';
-import { QOTD2, QUIZ2, WORDS2, QUIZ_2026, QUIZ_EASY, QUIZ_CARS, QUIZ_VALO, QUIZ_CULTURE, QUIZ_2026B, QUIZ_SPORT, QUIZ_MUSIQUE, QUIZ_CINE, QUIZ_JV, QUIZ_GEO, QUIZ_ANTILLES, QUIZ_CARS2, QUIZ_EASY2, QUIZ_2026C, QUIZ_NOEL, QUIZ_VALO2, QUIZ_ANTILLES2, QUIZ_CARS3, QUIZ_SPORT2, QUIZ_OSE } from './banks.js';
+import { QOTD2, QUIZ2, WORDS2, QUIZ_2026, QUIZ_EASY, QUIZ_CARS, QUIZ_VALO, QUIZ_CULTURE, QUIZ_2026B, QUIZ_SPORT, QUIZ_MUSIQUE, QUIZ_CINE, QUIZ_JV, QUIZ_GEO, QUIZ_ANTILLES, QUIZ_CARS2, QUIZ_EASY2, QUIZ_2026C, QUIZ_NOEL, QUIZ_VALO2, QUIZ_ANTILLES2, QUIZ_CARS3, QUIZ_SPORT2, QUIZ_OSE, QUIZ_NOEL2 } from './banks.js';
 
 const QOTD = [
   'Pire jeu auquel tu as joué de ta vie ?', 'Si tu pouvais vivre dans un jeu vidéo, lequel ?', 'Ton plat préféré de tous les temps ?', 'La série que tu conseillerais à tout le monde ?',
@@ -36,7 +36,9 @@ const QUIZ = [
 const WORDS = ['banane', 'tornade', 'pingouin', 'galaxie', 'trompette', 'cactus', 'volcan', 'sardine', 'parapluie', 'dinosaure', 'citrouille', 'boussole', 'kangourou', 'moustache', 'baguette', 'chocolat',
   'licorne', 'toboggan', 'crocodile', 'escargot', 'aspirateur', 'girafe', 'brioche', 'fusee', 'chaussette', 'arcenciel', 'piscine', 'trampoline', 'hamster', 'saucisson', 'bonbon', 'pirate', 'robot',
   'raclette', 'tracteur', 'flamant', 'ananas', 'cornichon', 'grenouille', 'papillon', 'manette', 'pastèque', 'camembert', 'karaoke', 'igloo', 'requin', 'sorcier', 'trottinette', 'popcorn', 'koala'];
-const ALL_QOTD = [...new Set([...QOTD, ...QOTD2])], ALL_QUIZ = [...QUIZ, ...QUIZ2, ...QUIZ_SPORT, ...QUIZ_MUSIQUE, ...QUIZ_CINE, ...QUIZ_JV, ...QUIZ_GEO, ...QUIZ_ANTILLES, ...QUIZ_CARS2, ...QUIZ_2026C, ...QUIZ_VALO2, ...QUIZ_ANTILLES2, ...QUIZ_CARS3, ...QUIZ_SPORT2], ALL_WORDS = [...new Set([...WORDS, ...WORDS2].map(w => String(w).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '')))];
+function uniqQ(list) { const seen = new Set(); return list.filter(q => { const k = String(q[0]).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''); if (seen.has(k)) return false; seen.add(k); return true; }); }
+const NOEL_ALL = uniqQ([...QUIZ_NOEL, ...QUIZ_NOEL2]);
+const ALL_QOTD = [...new Set([...QOTD, ...QOTD2])], ALL_QUIZ = uniqQ([...QUIZ, ...QUIZ2, ...QUIZ_SPORT, ...QUIZ_MUSIQUE, ...QUIZ_CINE, ...QUIZ_JV, ...QUIZ_GEO, ...QUIZ_ANTILLES, ...QUIZ_CARS2, ...QUIZ_2026C, ...QUIZ_VALO2, ...QUIZ_ANTILLES2, ...QUIZ_CARS3, ...QUIZ_SPORT2]), ALL_WORDS = [...new Set([...WORDS, ...WORDS2].map(w => String(w).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '')))];
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’`.-]/g, ' ').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
 function lev(a, b) { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let prev = Array.from({ length: n + 1 }, (_, j) => j);
   for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; } return prev[n]; }
@@ -133,7 +135,7 @@ export function installLive(House) {
       const L = this.L(), S = this.srv(); let members = Object.keys(S.mem).length;
       const g = await this.discord('GET', `/guilds/${this.env.GUILD_ID}?with_counts=true`); if (g && g.approximate_member_count) members = g.approximate_member_count;
       const vals = { on: `🟢 Discolife : ${Object.keys(this.online()).length}`, voice: `🔊 En vocal : ${S.ready ? Object.values(S.voice).filter(v => v.ch !== L.createVc).length : '…'}`, members: `👥 Membres : ${members}` };
-      L.statV = L.statV || {}; let broken = 0;
+      L.statV = L.statV || {}; L.stat = L.stat || {}; let broken = 0;
       for (const [k, name] of Object.entries(vals)) if (L.stat[k] && L.statV[k] !== name) { const ok = await this.discord('PATCH', `/channels/${L.stat[k]}`, { name }); if (ok) L.statV[k] = name; else broken++; }
       if (broken) await this.repairStats();
     },
@@ -171,6 +173,7 @@ export function installLive(House) {
 
     // pioche sans répétition : on ne retombe sur une question qu'une fois toutes les autres sorties
     bag(key, n) { const L = this.L(); L.bags = L.bags || {}; let b = L.bags[key];
+      if (b && n > b.n && b.left.length) { for (let i = b.n; i < n; i++) b.left.splice(Math.floor(Math.random() * (b.left.length + 1)), 0, i); b.n = n; }
       if (!b || b.n !== n || !b.left.length) { const left = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [left[i], left[j]] = [left[j], left[i]]; } b = L.bags[key] = { n, left }; }
       const i = b.left.pop(); this.save(); return i; },
 
@@ -205,7 +208,7 @@ export function installLive(House) {
         ], footer: { text: 'Toutes les pièces gagnées sont les mêmes dans Discord et dans Discolife' } }],
         components: [{ type: 1, components: [{ type: 2, style: 1, label: 'Ouvrir Discolife', emoji: { name: '🏠' }, custom_id: 'launch:liste' }] }] };
     },
-    quizBank(t) { return ({ '2026': [...QUIZ_2026, ...QUIZ_2026B, ...QUIZ_2026C], voiture: [...QUIZ_CARS, ...QUIZ_CARS2, ...QUIZ_CARS3], valo: [...QUIZ_VALO, ...QUIZ_VALO2], noel: QUIZ_NOEL, ose: QUIZ_OSE, culture: QUIZ_CULTURE, easy: [...QUIZ_EASY, ...QUIZ_EASY2], sport: [...QUIZ_SPORT, ...QUIZ_SPORT2], musique: QUIZ_MUSIQUE, cine: QUIZ_CINE, jv: QUIZ_JV, geo: QUIZ_GEO, antilles: [...QUIZ_ANTILLES, ...QUIZ_ANTILLES2] })[t] || ALL_QUIZ; },
+    quizBank(t) { return ({ '2026': [...QUIZ_2026, ...QUIZ_2026B, ...QUIZ_2026C], voiture: [...QUIZ_CARS, ...QUIZ_CARS2, ...QUIZ_CARS3], valo: [...QUIZ_VALO, ...QUIZ_VALO2], noel: NOEL_ALL, ose: QUIZ_OSE, culture: QUIZ_CULTURE, easy: [...QUIZ_EASY, ...QUIZ_EASY2], sport: [...QUIZ_SPORT, ...QUIZ_SPORT2], musique: QUIZ_MUSIQUE, cine: QUIZ_CINE, jv: QUIZ_JV, geo: QUIZ_GEO, antilles: [...QUIZ_ANTILLES, ...QUIZ_ANTILLES2] })[t] || ALL_QUIZ; },
     quizLabel(t) { return ({ '2026': 'l\'actu de 2026 🗞️', voiture: 'voitures 🏎️', valo: 'Valorant 🎯', culture: 'culture générale 📚', easy: 'questions faciles, tout le monde peut gagner 😄', sport: 'sport ⚽', musique: 'musique 🎵', cine: 'films, séries et mangas 🎬', jv: 'jeux vidéo 🎮', geo: 'géographie 🌍', antilles: 'Guadeloupe et Antilles 🌴', noel: 'spécial Noël 🎄', ose: 'osé à double sens 🔞 (la réponse est toujours innocente 😇)', mix: 'un peu de tout 🎲' })[t] || 'un peu de tout 🎲'; },
     canQuiz(uid, isAdm) { const X = this.X(); return isAdm || (X.quizMasters || []).includes(uid); },
     quizMasterAuto() { // donne le droit aux quiz à Walid (pseudo Kuma) et Fariiko dès que le bot les voit sur le serveur

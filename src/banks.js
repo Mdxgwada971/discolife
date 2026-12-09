@@ -668,3 +668,62 @@ export const QUIZ_OSE = [
   ['Elle s\'ouvre en grand quand tu appuies sur le bouton… ☂️', ['parapluie', 'porte', 'portail', 'porte de garage', 'ascenseur']], ['On le prend par derrière pour le faire avancer… 🛒', ['caddie', 'chariot', 'poussette', 'brouette']],
   ['On me tète doucement et je suis tout tiède… 🍼', ['biberon', 'le biberon', 'paille']], ['Il se gonfle, se dégonfle, et on ne peut pas vivre sans… 🫁', ['poumon', 'poumons', 'les poumons']],
 ];
+
+// Quiz de Noël, deuxième fournée (décembre 2026) : de quoi tenir jusqu'au 24 sans répéter les questions.
+export const QUIZ_NOEL2 = [
+  // traditions
+  ['Quel jour fête-t-on Noël ?', ['25 decembre', 'le 25 decembre', '25']], ['Quel arbre décore-t-on à Noël ?', ['sapin', 'le sapin', 'epicea']],
+  ['Dans quoi le Père Noël met-il les cadeaux pour les transporter ?', ['hotte', 'sa hotte', 'la hotte', 'sac', 'un sac']], ['Par où le Père Noël entre-t-il dans les maisons, selon la légende ?', ['cheminee', 'la cheminee', 'par la cheminee']],
+  ['Que laisse-t-on souvent au pied du sapin pour le Père Noël ?', ['lait et biscuits', 'biscuits', 'gateaux', 'lait', 'du lait', 'des biscuits', 'carotte']], ['Quel légume laisse-t-on souvent pour les rennes ?', ['carotte', 'carottes', 'une carotte']],
+  ['Comment appelle-t-on la petite scène avec Marie, Joseph et l\'enfant Jésus ?', ['creche', 'la creche']], ['Quels petits personnages en argile peuplent les crèches provençales ?', ['santons', 'les santons', 'santon']],
+  ['Comment s\'appelle la messe de la nuit du 24 décembre ?', ['messe de minuit', 'la messe de minuit']], ['Quel personnage accompagne Saint Nicolas pour punir les enfants pas sages ?', ['pere fouettard', 'le pere fouettard']],
+  ['Que met-on au pied du sapin ou près de la cheminée pour recevoir des cadeaux, en France ?', ['chaussons', 'souliers', 'chaussures', 'les chaussons', 'les souliers', 'chaussettes']], ['Que suspend-on à la cheminée dans les pays anglo-saxons pour les cadeaux ?', ['chaussettes', 'chaussette', 'bas', 'des chaussettes']],
+  ['Quelle fête célèbre-t-on le 6 janvier avec une galette ?', ['epiphanie', 'l epiphanie', 'les rois', 'fete des rois']], ['Combien de Rois mages viennent voir l\'enfant Jésus ?', ['3', 'trois']],
+  ['Cite un des trois Rois mages.', ['melchior', 'gaspard', 'balthazar']], ['Dans quelle ville est né Jésus, selon la tradition ?', ['bethleem']],
+  ['Quel animal tire le traîneau du Père Noël ?', ['renne', 'rennes', 'les rennes']], ['Quelle guirlande brillante met-on dans le sapin ?', ['guirlande', 'guirlandes', 'boa', 'guirlande lumineuse']],
+  ['Comment appelle-t-on les boules qu\'on accroche au sapin ?', ['boules de noel', 'boules', 'boule']], ['Quelle couronne accroche-t-on souvent sur la porte d\'entrée à Noël ?', ['couronne de l avent', 'couronne de noel', 'couronne']],
+  ['Combien de bougies a une couronne de l\'Avent ?', ['4', 'quatre']], ['Combien de cases a un calendrier de l\'Avent classique ?', ['24', 'vingt quatre']],
+  // repas
+  ['Quel oiseau farci est un classique du repas de Noël en France ?', ['dinde', 'la dinde', 'chapon', 'oie']], ['Quels fruits de mer en coquille mange-t-on souvent au réveillon ?', ['huitres', 'les huitres', 'huitre']],
+  ['Quelle préparation de foie gras est la plus célèbre des fêtes ?', ['foie gras', 'le foie gras']], ['Quelle boisson pétillante ouvre-t-on pour le Nouvel An ?', ['champagne', 'le champagne']],
+  ['Quelle châtaigne grillée vend-on dans la rue en hiver ?', ['marron', 'marrons', 'marrons chauds', 'chataigne', 'chataignes']], ['Quel vin chaud aux épices boit-on sur les marchés de Noël ?', ['vin chaud', 'le vin chaud']],
+  ['Quel pain d\'épices en forme de bonhomme est typique des fêtes ?', ['bonhomme en pain d epices', 'pain d epices', 'gingerbread']], ['Comment appelle-t-on les petits biscuits de Noël alsaciens ?', ['bredele', 'bredeles', 'bredala', 'bredle', 'bredles']],
+  ['Quelle confiserie au chocolat en forme de pièce trouve-t-on dans les chaussettes ?', ['pieces en chocolat', 'piece en chocolat', 'pieces chocolat']], ['Quelle crème anglaise aux œufs et au rhum boit-on aux États-Unis à Noël ?', ['eggnog', 'lait de poule']],
+  ['Quel gâteau de Noël italien est une grande brioche aux fruits confits ?', ['panettone', 'panetone']], ['Quel gâteau de Noël britannique est flambé et plein de fruits secs ?', ['christmas pudding', 'pudding']],
+  ['Quel est le nom des bonbons en forme de canne rayée rouge et blanc ?', ['sucre d orge', 'sucres d orge', 'candy cane', 'canne en sucre']], ['Quelle confiserie provençale en losange fait partie des 13 desserts ?', ['calisson', 'calissons']],
+  // Antilles
+  ['Quel boudin épicé est incontournable sur la table de Noël antillaise ?', ['boudin', 'boudin creole', 'boudin noir']], ['Quelle igname ou racine accompagne souvent le jambon de Noël aux Antilles ?', ['igname', 'l igname', 'ignames']],
+  ['Quel jambon décoré de clous de girofle et d\'ananas est servi à Noël aux Antilles ?', ['jambon de noel', 'jambon', 'jambon a l ananas']], ['Quelle boisson crémeuse au rhum et lait concentré boit-on à Noël en Martinique et Guadeloupe ?', ['punch coco', 'le punch coco', 'ponch coco']],
+  ['Quel fruit rouge sert à faire un sirop ou un jus typique de Noël aux Antilles, le « jus de… » ?', ['groseille', 'groseille pays', 'oseille', 'oseille de guinee']], ['En créole, comment dit-on « Joyeux Noël » ?', ['jwayé nwèl', 'jwaye nwel', 'bon nwel', 'bon nwèl', 'jwaye nwel']],
+  ['Comment s\'appellent les veillées où l\'on chante des cantiques en créole avant Noël ?', ['chante nwel', 'chanté nwel', 'chante nwèl', 'chanté nwèl']], ['Quel instrument de percussion fait de calebasse et de graines accompagne les chanté Nwel ?', ['chacha', 'cha cha', 'maracas', 'shak shak', 'shakshak']],
+  ['Quel tambour traditionnel guadeloupéen entend-on aussi pendant les fêtes ?', ['ka', 'gwoka', 'tambour ka', 'le ka']], ['Quel légume-racine violet entre dans des gâteaux et purées des fêtes antillaises ?', ['patate douce', 'la patate douce', 'igname violette']],
+  // films et chansons
+  ['Dans quel film de Noël un ange aide George Bailey : « La vie est… » ?', ['belle', 'la vie est belle']], ['Quel film de 2003 avec Hugh Grant se passe à Noël à Londres : « Love… » ?', ['actually', 'love actually']],
+  ['Quel bonhomme de neige parle et chante dans « La Reine des neiges » ?', ['olaf']], ['Comment s\'appelle la reine qui a des pouvoirs de glace dans « La Reine des neiges » ?', ['elsa']],
+  ['Dans « Maman, j\'ai raté l\'avion », comment s\'appellent les deux cambrioleurs ?', ['harry et marv', 'marv et harry', 'les casseurs flotteurs']], ['Quel acteur joue Kevin dans « Maman, j\'ai raté l\'avion » ?', ['macaulay culkin', 'culkin', 'macaulay']],
+  ['Quel acteur a joué le Grinch dans le film de 2000 ?', ['jim carrey', 'carrey']], ['Dans quel film Tim Allen devient le Père Noël après un accident ?', ['super noel', 'the santa clause', 'santa clause']],
+  ['Quel monstre de Noël des légendes alpines punit les enfants méchants ?', ['krampus']], ['Quel avare déteste Noël dans le conte de Charles Dickens ?', ['scrooge', 'ebenezer scrooge', 'picsou']],
+  ['Comment s\'appelle le conte de Dickens où trois fantômes visitent un avare ?', ['un chant de noel', 'chant de noel', 'a christmas carol', 'le drole de noel de scrooge']], ['Quel ballet de Tchaïkovski se joue souvent à Noël ?', ['casse noisette', 'le casse noisette']],
+  ['Quelle chanson commence par « Douce nuit, sainte nuit » en version originale allemande ?', ['stille nacht', 'douce nuit', 'silent night']], ['Quel crooner a chanté « White Christmas » ?', ['bing crosby', 'crosby']],
+  ['Quel chanteur de rock a chanté « Blue Christmas » ?', ['elvis', 'elvis presley']], ['Quelle chanson de Noël parle d\'un renne « au nez rouge » en anglais ?', ['rudolph the red nosed reindeer', 'rudolph']],
+  ['Quelle chanteuse a chanté « Santa Tell Me » en 2014 ?', ['ariana grande', 'ariana']], ['Quel groupe britannique a chanté « Do They Know It\'s Christmas? » en 1984 ?', ['band aid', 'bandaid']],
+  ['Complète la chanson : « Vive le vent, vive le vent, vive le vent d\'… »', ['hiver', 'l hiver']], ['Complète : « Mon beau sapin, roi des… »', ['forets', 'des forets']],
+  ['Complète : « Petit Papa Noël, quand tu descendras du… »', ['ciel']], ['Complète : « Il est né le divin… »', ['enfant']],
+  // monde
+  ['Dans quel pays le Père Noël s\'appelle-t-il « Babbo Natale » ?', ['italie', 'l italie']], ['Dans quel pays une sorcière, la Befana, apporte-t-elle des cadeaux le 6 janvier ?', ['italie', 'l italie']],
+  ['Dans quel pays mange-t-on du KFC à Noël par tradition ?', ['japon', 'le japon']], ['Dans quel pays le Père Noël arrive-t-il en bateau, sous le nom de Sinterklaas ?', ['pays bas', 'hollande', 'les pays bas']],
+  ['Dans quel pays nordique se trouve le village officiel du Père Noël à Rovaniemi ?', ['finlande', 'la finlande']], ['Dans quel pays se dresse chaque année le grand bouc de paille de Gävle ?', ['suede', 'la suede']],
+  ['Dans quel hémisphère fête-t-on Noël en plein été ?', ['sud', 'hemisphere sud', 'l hemisphere sud']], ['Quel pays a offert à Londres son grand sapin de Trafalgar Square chaque année depuis 1947 ?', ['norvege', 'la norvege']],
+  ['Dans quelle ville des États-Unis se trouve le célèbre sapin du Rockefeller Center ?', ['new york', 'ny', 'nyc']], ['Dans quelle ville française a lieu le plus ancien marché de Noël de France ?', ['strasbourg']],
+  ['Comment dit-on « Joyeux Noël » en espagnol ?', ['feliz navidad']], ['Comment dit-on « Joyeux Noël » en anglais ?', ['merry christmas']],
+  ['Comment dit-on « Joyeux Noël » en allemand ?', ['frohe weihnachten', 'frohliche weihnachten']], ['Comment dit-on « Joyeux Noël » en italien ?', ['buon natale']],
+  // Père Noël et rennes
+  ['Cite un renne du Père Noël (autre que Rudolph).', ['tornade', 'danseur', 'furie', 'fringant', 'comete', 'cupidon', 'tonnerre', 'eclair', 'dasher', 'dancer', 'prancer', 'vixen', 'comet', 'cupid', 'donner', 'blitzen', 'donder']], ['Quelle boisson gazeuse a popularisé le Père Noël rouge dans ses pubs des années 1930 ?', ['coca cola', 'coca', 'cocacola']],
+  ['Comment s\'appelle la femme du Père Noël ?', ['mere noel', 'la mere noel', 'mrs claus', 'madame noel']], ['Quel saint est à l\'origine du Père Noël ?', ['saint nicolas', 'nicolas']],
+  ['Que dit le Père Noël quand il rit ?', ['ho ho ho', 'hohoho', 'oh oh oh']], ['Qu\'est-ce que les enfants écrivent au Père Noël ?', ['lettre', 'une lettre', 'liste', 'une liste', 'liste de cadeaux']],
+  ['Quel cadeau reçoivent les enfants pas sages, selon la tradition anglo-saxonne ?', ['charbon', 'du charbon', 'un morceau de charbon']], ['Dans quoi le Père Noël voyage-t-il dans le ciel ?', ['traineau', 'un traineau', 'son traineau']],
+  // devinettes faciles
+  ['Je suis blanc, je tombe du ciel en hiver et je fonds au soleil. Qui suis-je ?', ['neige', 'la neige', 'flocon', 'flocon de neige']], ['On me construit avec trois boules de neige et une carotte. Qui suis-je ?', ['bonhomme de neige', 'un bonhomme de neige']],
+  ['Je suis le dernier jour de l\'année. Qui suis-je ?', ['31 decembre', 'saint sylvestre', 'la saint sylvestre', 'le 31 decembre']], ['À quelle heure fête-t-on le passage à la nouvelle année ?', ['minuit', '0h', '00h', 'a minuit']],
+  ['Quel est le premier jour de l\'année ?', ['1er janvier', '1 janvier', 'le 1er janvier', 'premier janvier', 'le premier janvier', 'jour de l an']], ['Quelle saison commence vers le 21 décembre ?', ['hiver', 'l hiver']],
+];
