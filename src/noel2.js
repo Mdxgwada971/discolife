@@ -151,7 +151,8 @@ export function installNoel2(House) {
       await this.discord('POST', `/channels/${ch}/messages`, card(0x2ecc71, [gal(GIF.noel), txt('# 🎄 Calendrier de l\'Avent et Père Noël secret'),
         txt(`### 🎁 \`/avent\` : une case à ouvrir chaque jour jusqu'au 24\nDes pièces tous les jours, des **boosters XP**, des **objets de collection** le 12 et le 24…\nEt si tu ouvres **au moins 15 cases**, **+500 🪙 de bonus** le 24 ! Il en reste encore **${25 - pp().d}** (dont celle d'aujourd'hui), c'est le moment de commencer.`),
         txt('### 🎅 `/pere-noel-secret` : le grand échange de cadeaux du serveur\n**Inscris-toi** jusqu\'au **20 décembre à 20 h** (`/pere-noel-secret participer`).\nLe bot tire au sort la personne que tu vas gâter et te l\'envoie **en privé** 🤫. Tu lui offres des pièces avec un petit mot, et **tout le monde ouvre ses cadeaux le 25 décembre à 10 h** dans #mini-jeux.\nChaque Père Noël qui offre un cadeau reçoit **+100 🪙** de remerciement, et personne ne reste sans cadeau.'), sep(),
-        txt('### ❄️ Il neige dans Discolife !\nFlocons sur la maison jusqu\'au 6 janvier (bouton ❄️ en haut pour les couper).'),
+        txt('### ☃️ `/boule-de-neige @quelqu\'un` : la grande bataille de l\'hiver\nUne boule toutes les 2 min, **4 🪙 par touche**, et le **6 janvier à 20 h** le podium gagne **500 / 300 / 150 🪙** (+ un objet unique pour le roi de la neige).'),
+        txt('### ❄️ Il neige dans Discolife !\nFlocons sur la maison et **bonnet de Père Noël sur tous les avatars** jusqu\'au 6 janvier (bouton ❄️ en haut pour les couper).'),
         txt('### 🛡️ Un serveur ouvert, mais protégé\nFaux Nitro et arnaques bloqués automatiquement · insultes racistes bloquées · protection automatique contre les vagues de faux comptes.\nInvite tes potes sans crainte 🏠'), sep(),
         txt('-# Joyeuses fêtes à toute La Maison 🎄')]));
     },

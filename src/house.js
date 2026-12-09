@@ -62,6 +62,7 @@ import { installBugs } from './bugs.js';
 import { installShop2 } from './shop2.js';
 import { installNoel } from './noel.js';
 import { installNoel2 } from './noel2.js';
+import { installNoel3 } from './noel3.js';
 export class House extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -322,6 +323,7 @@ export class House extends DurableObject {
     try { await this.bugRepliesTick(); } catch (e) { console.log('bugs', e); }
     try { await this.xmasTick(); } catch (e) { console.log('noel', e); }
     try { await this.noel2Tick(); } catch (e) { console.log('noel2', e); }
+    try { await this.noel3Tick(); } catch (e) { console.log('noel3', e); }
     const seen = new Set();
     for (const ws of this.sockets()) {
       const a = this.att(ws); if (!a.id || seen.has(a.id)) continue; seen.add(a.id);
@@ -624,6 +626,7 @@ export class House extends DurableObject {
       { name: 'bilan', description: '🎆 Ton bilan de l\'année à La Maison (vocal, jeux, records, titre)', dm_permission: false },
       { name: 'tournoi', description: '🏆 Le tournoi du week-end (réflexe + Grand Prix, sam. 14 h → dim. 20 h)', dm_permission: false },
       { name: 'bienvenue', description: '🏠 Ton parcours d\'arrivée (3 étapes, +150 pièces)', dm_permission: false },
+      { name: 'boule-de-neige', description: '❄️ Lance une boule de neige sur quelqu\'un (sans membre : le classement)', dm_permission: false, options: [{ type: 6, name: 'membre', description: 'Ta cible', required: false }] },
       { name: 'avent', description: '🎄 Ouvre la case du jour de ton calendrier de l\'Avent (jusqu\'au 24 décembre)', dm_permission: false },
       { name: 'pere-noel-secret', description: '🎅 Le grand échange de cadeaux secret du serveur', dm_permission: false, options: [
         { type: 1, name: 'participer', description: 'S\'inscrire (jusqu\'au 20 décembre 20 h)' },
@@ -689,7 +692,7 @@ export class House extends DurableObject {
     for (const t of Object.values(w.teams)) this.vipRole(t.vip, true);
     this.save();
   }
-  async setupCheck() { const V = 'v57'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureBugCh(); } catch (e) { console.log('bug ch', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
+  async setupCheck() { const V = 'v58'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureBugCh(); } catch (e) { console.log('bug ch', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
   get vcSeen() { return this._vc || (this._vc = {}); }
   async voiceMap() {
     const w = this.world; if (w.vmap && Date.now() - (w.vmapT || 0) < 600e3) return w.vmap;
@@ -897,6 +900,7 @@ export class House extends DurableObject {
         { const r = await this.vague3Command(d, me, reply); if (r !== null && r !== undefined) return r; }
         { const r = await this.vague4Command(d, me, reply); if (r !== null && r !== undefined) return r; }
         if (d.name === 'avent') return reply(this.aventCard(me));
+        if (d.name === 'boule-de-neige') return reply(await this.snowThrow(me, target(opt(d, 'membre')), ix.channel_id));
         if (d.name === 'pere-noel-secret') return this.psnCommand(d, me, reply);
         { const r = await this.liveCommand(d, me, reply, opt, who, isAdm, ix.channel_id, follow); if (r !== null) return r; }
         return reply('Commande inconnue.');
@@ -1185,3 +1189,4 @@ installBugs(House);
 installShop2(House);
 installNoel(House);
 installNoel2(House);
+installNoel3(House);

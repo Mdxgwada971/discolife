@@ -543,6 +543,7 @@ const IMG={};
 function avatarSrc(p){return p.avatar?`api/avatar/${p.id}/${p.avatar}`:`api/avatar/0/${Number((BigInt(p.id||0)>>22n)%6n)}`}
 function avImg(p){const k=p.id+':'+p.avatar;if(!IMG[k]){const i=new Image();i.src=avatarSrc(p);IMG[k]=i}return IMG[k]}
 function accOverlay(c,x,y,R,acc){const fr=R*.58,fy=y+R*.12;
+  if(window.XMAS_HAT&&acc!=='cap'&&acc!=='crown'){c.save();c.fillStyle='#d62834';c.beginPath();c.moveTo(x-R*.78,y-R*.55);c.quadraticCurveTo(x-R*.1,y-R*1.7,x+R*.95,y-R*1.05);c.quadraticCurveTo(x+R*.3,y-R*.95,x+R*.78,y-R*.55);c.closePath();c.fill();c.fillStyle='#fff';rr2(c,x-R*.86,y-R*.72,R*1.72,R*.3,R*.15);c.beginPath();c.arc(x+R*.98,y-R*1.05,R*.2,0,7);c.fill();c.restore()}
   if(acc==='glasses'){c.fillStyle='#111';rr2(c,x-fr*.8,fy-fr*.15,fr*.7,fr*.34,4);rr2(c,x+fr*.1,fy-fr*.15,fr*.7,fr*.34,4);c.fillRect(x-fr*.12,fy-fr*.06,fr*.24,R*.05)}
   if(acc==='cap'){c.fillStyle='#ff4fa8';c.beginPath();c.ellipse(x,y-R*.45,R*.85,R*.5,0,Math.PI,2*Math.PI);c.fill();c.fillStyle='#d6378a';c.beginPath();c.ellipse(x+R*.45,y-R*.45,R*.6,R*.14,0,0,7);c.fill()}
   if(acc==='crown'){c.fillStyle='#ffc93c';c.beginPath();const cy=y-R*.95;c.moveTo(x-R*.5,cy+R*.25);c.lineTo(x-R*.5,cy-R*.15);c.lineTo(x-R*.25,cy+R*.05);c.lineTo(x,cy-R*.28);c.lineTo(x+R*.25,cy+R*.05);c.lineTo(x+R*.5,cy-R*.15);c.lineTo(x+R*.5,cy+R*.25);c.closePath();c.fill();c.strokeStyle='#a6780e';c.lineWidth=1.5;c.stroke()}
@@ -564,7 +565,7 @@ function drawAvatar(p,x,y,z,t){
   if(p.ghost){ctx.font='20px system-ui';ctx.fillText(p.deaf?'🔇':p.mute?'🎙️':'🎧',px-R-6,py+R*.95);ctx.globalAlpha=1}
   if(afk){for(let i=0;i<3;i++){const ph=(t*.6+i/3)%1;ctx.font=`900 ${18+ph*12}px system-ui`;ctx.fillStyle=`rgba(201,210,255,${1-Math.abs(ph-.5)*2})`;ctx.fillText('z',px+18+ph*32,py-12-ph*58)}}
   if(W.teams[p.id]){ctx.font='20px system-ui';ctx.fillText('⭐',px+R*.45,py+R*.95)}
-  ctx.font='800 19px system-ui';const isMe=p.id===ME;const nm=p.name+(isMe?' (toi)':'')+(p.ghost?' · vocal':'');const tw=ctx.measureText(nm).width;const ny=py-R-(p.acc==='crown'?54:40);
+  ctx.font='800 19px system-ui';const isMe=p.id===ME;const nm=p.name+(isMe?' (toi)':'')+(p.ghost?' · vocal':'');const tw=ctx.measureText(nm).width;const ny=py-R-(p.acc==='crown'||(window.XMAS_HAT&&p.acc!=='cap')?54:40);
   const lg=ctx.createLinearGradient(0,ny,0,ny+26);if(isMe){lg.addColorStop(0,'#7b6bff');lg.addColorStop(1,'#5865f2')}else{lg.addColorStop(0,'#241a44');lg.addColorStop(1,'#140c2c')}
   ctx.fillStyle=lg;rr(px-tw/2-10,ny,tw+20,27,13);ctx.fill();if(tm){ctx.strokeStyle=tm.col;ctx.lineWidth=2;ctx.stroke()}ctx.fillStyle='#fff';ctx.fillText(nm,px-tw/2,ny+20);
   const plg=(p.playing&&p.playing.g)||autoPlay(p.id);if(plg&&(cur==='gaming'||!p.playing)){ctx.font='800 15px system-ui';const gt='🎮 '+plg,gw=ctx.measureText(gt).width;ctx.fillStyle='rgba(8,20,48,.92)';rr(px-gw/2-9,py+R+8,gw+18,24,12);ctx.fill();ctx.strokeStyle='#4fe3ff';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#bff4ff';ctx.fillText(gt,px-gw/2,py+R+25)}
@@ -1387,13 +1388,13 @@ const fix=root=>{if(!root||root.nodeType!==1&&root.nodeType!==11)return;const w=
 fix(document.body);new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData'){const t=m.target;if(t.nodeValue&&t.nodeValue.includes('🪙')&&t.parentNode)fix(t.parentNode)}else for(const n of m.addedNodes){if(n.nodeType===3){if(n.nodeValue.includes('🪙')&&n.parentNode)fix(n.parentNode)}else fix(n)}}}).observe(document.body,{childList:true,subtree:true,characterData:true})}
 // ---------------------------------------------------------------- neige de Noël (1er déc. → 6 janv.), coupable avec le bouton ❄️
 {const md=new Date(),mo=md.getMonth()+1,dd=md.getDate();if(mo===12||(mo===1&&dd<=6)){
- const stg=document.querySelector('.stage');let on=true;try{on=localStorage.getItem('dl_snow')!=='0'}catch(e){}
+ const stg=document.querySelector('.stage');let on=true;try{on=localStorage.getItem('dl_snow')!=='0'}catch(e){}window.XMAS_HAT=on;
  if(stg){const sc=document.createElement('canvas');sc.id='snowCv';sc.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2';stg.appendChild(sc);
   const cx=sc.getContext('2d');const fl=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),r:1+Math.random()*2.4,v:.04+Math.random()*.08,p:Math.random()*6.28}));let last=performance.now();
   const tick=t=>{const dt=Math.min(.05,(t-last)/1000);last=t;const w=stg.clientWidth,h=stg.clientHeight;if(sc.width!==w||sc.height!==h){sc.width=w;sc.height=h}cx.clearRect(0,0,w,h);
    if(on&&!document.hidden){cx.fillStyle='rgba(255,255,255,.85)';for(const f of fl){f.y+=f.v*dt;f.p+=dt;if(f.y>1.02){f.y=-.02;f.x=Math.random()}const x=(f.x+Math.sin(f.p)*.01)*w;cx.beginPath();cx.arc(x,f.y*h,f.r,0,6.283);cx.fill()}}
    requestAnimationFrame(tick)};requestAnimationFrame(tick);
-  const hb=document.querySelector('header .stats');if(hb){const b=document.createElement('button');b.className='btn';b.id='snowB';b.title='Neige de Noël';b.textContent=on?'❄️':'☀️';b.onclick=()=>{on=!on;b.textContent=on?'❄️':'☀️';try{localStorage.setItem('dl_snow',on?'1':'0')}catch(e){}};hb.appendChild(b)}}}}
+  const hb=document.querySelector('header .stats');if(hb){const b=document.createElement('button');b.className='btn';b.id='snowB';b.title='Neige de Noël';b.textContent=on?'❄️':'☀️';b.onclick=()=>{on=!on;window.XMAS_HAT=on;b.textContent=on?'❄️':'☀️';try{localStorage.setItem('dl_snow',on?'1':'0')}catch(e){}};hb.appendChild(b)}}}}
 frame();start();
 
 })();
