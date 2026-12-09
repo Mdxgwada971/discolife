@@ -1385,6 +1385,15 @@ const skip=/^(SCRIPT|STYLE|TEXTAREA|OPTION|TITLE|INPUT)$/;
 const fix=root=>{if(!root||root.nodeType!==1&&root.nodeType!==11)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeValue&&n.nodeValue.includes('🪙')&&!(n.parentNode&&skip.test(n.parentNode.nodeName))?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT});const L=[];while(w.nextNode())L.push(w.currentNode);
   for(const n of L){if(!n.parentNode)continue;const f=document.createDocumentFragment();n.nodeValue.split('🪙').forEach((t,i)=>{if(i){const im=document.createElement('img');im.src=COIN;im.className='dlc';im.alt='🪙';im.draggable=false;f.appendChild(im)}if(t)f.appendChild(document.createTextNode(t))});n.parentNode.replaceChild(f,n)}};
 fix(document.body);new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData'){const t=m.target;if(t.nodeValue&&t.nodeValue.includes('🪙')&&t.parentNode)fix(t.parentNode)}else for(const n of m.addedNodes){if(n.nodeType===3){if(n.nodeValue.includes('🪙')&&n.parentNode)fix(n.parentNode)}else fix(n)}}}).observe(document.body,{childList:true,subtree:true,characterData:true})}
+// ---------------------------------------------------------------- neige de Noël (1er déc. → 6 janv.), coupable avec le bouton ❄️
+{const md=new Date(),mo=md.getMonth()+1,dd=md.getDate();if(mo===12||(mo===1&&dd<=6)){
+ const stg=document.querySelector('.stage');let on=true;try{on=localStorage.getItem('dl_snow')!=='0'}catch(e){}
+ if(stg){const sc=document.createElement('canvas');sc.id='snowCv';sc.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2';stg.appendChild(sc);
+  const cx=sc.getContext('2d');const fl=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),r:1+Math.random()*2.4,v:.04+Math.random()*.08,p:Math.random()*6.28}));let last=performance.now();
+  const tick=t=>{const dt=Math.min(.05,(t-last)/1000);last=t;const w=stg.clientWidth,h=stg.clientHeight;if(sc.width!==w||sc.height!==h){sc.width=w;sc.height=h}cx.clearRect(0,0,w,h);
+   if(on&&!document.hidden){cx.fillStyle='rgba(255,255,255,.85)';for(const f of fl){f.y+=f.v*dt;f.p+=dt;if(f.y>1.02){f.y=-.02;f.x=Math.random()}const x=(f.x+Math.sin(f.p)*.01)*w;cx.beginPath();cx.arc(x,f.y*h,f.r,0,6.283);cx.fill()}}
+   requestAnimationFrame(tick)};requestAnimationFrame(tick);
+  const hb=document.querySelector('header .stats');if(hb){const b=document.createElement('button');b.className='btn';b.id='snowB';b.title='Neige de Noël';b.textContent=on?'❄️':'☀️';b.onclick=()=>{on=!on;b.textContent=on?'❄️':'☀️';try{localStorage.setItem('dl_snow',on?'1':'0')}catch(e){}};hb.appendChild(b)}}}}
 frame();start();
 
 })();
