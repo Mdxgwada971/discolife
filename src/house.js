@@ -60,6 +60,7 @@ import { installVague3 } from './vague3.js';
 import { installVague4 } from './vague4.js';
 import { installBugs } from './bugs.js';
 import { installShop2 } from './shop2.js';
+import { installMuseum } from './museum.js';
 import { installNoel } from './noel.js';
 import { installNoel2 } from './noel2.js';
 import { installNoel3 } from './noel3.js';
@@ -321,6 +322,7 @@ export class House extends DurableObject {
     try { await this.vague3Tick(); } catch (e) { console.log('vague3', e); }
     try { await this.vague4Tick(); } catch (e) { console.log('vague4', e); }
     try { await this.bugRepliesTick(); } catch (e) { console.log('bugs', e); }
+    try { await this.museumTick(); } catch (e) { console.log('musee', e); }
     try { await this.xmasTick(); } catch (e) { console.log('noel', e); }
     try { await this.noel2Tick(); } catch (e) { console.log('noel2', e); }
     try { await this.noel3Tick(); } catch (e) { console.log('noel3', e); }
@@ -620,6 +622,7 @@ export class House extends DurableObject {
       { name: 'podium', description: 'Le podium du serveur et les records à battre', dm_permission: false },
       { name: 'saison', description: '⭐ Ta progression dans la saison du mois (30 paliers de récompenses)', dm_permission: false },
       { name: 'defi', description: '⚔️ Défier le serveur de battre ton meilleur temps (24 h, avec une mise)', dm_permission: false, options: [{ type: 3, name: 'jeu', description: 'Le jeu', required: true, choices: [{ name: '⚡ Test de clic', value: 'clic' }, { name: '🏁 Grand Prix', value: 'course' }] }, { type: 4, name: 'mise', description: 'Ta mise en pièces (100 par défaut)', required: false, min_value: 20, max_value: 1000 }] },
+      { name: 'musee', description: '🏛️ Le musée des records : records de tous les temps, pets cosmiques, objets uniques', dm_permission: false },
       { name: 'peche', description: '🎣 Lance ta ligne aux Antilles (toutes les 20 min, 20 espèces à collectionner)', dm_permission: false },
       { name: 'aquarium', description: '🐠 Ta collection de poissons (et vendre tes doubles)', dm_permission: false },
       { name: 'enchere', description: '🔨 La grande enchère du week-end (objet unique, ven. 18 h → sam. 21 h)', dm_permission: false },
@@ -693,7 +696,7 @@ export class House extends DurableObject {
     for (const t of Object.values(w.teams)) this.vipRole(t.vip, true);
     this.save();
   }
-  async setupCheck() { const V = 'v59'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureBugCh(); } catch (e) { console.log('bug ch', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
+  async setupCheck() { const V = 'v60'; if (this.world.setupV === V) return; this.world.setupV = V; this.save(); try { await this.ensureMuseum(); } catch (e) { console.log('musee setup', e); } try { await this.ensurePlus(); } catch (e) { console.log('plus setup', e); } try { await this.ensureBugCh(); } catch (e) { console.log('bug ch', e); } try { await this.ensureExpressions(); } catch (e) { console.log('expressions', e); } this.announceUpdate().catch(e => console.log('annonce maj', e)); for (const k of ['race', 'click']) await this.syncRecordRole(k).catch(e => console.log('record role', e)); await this.registerCommands(); try { await this.ensureLive(); } catch (e) { console.log('live setup', e); } try { await this.ensureGameRoles(); } catch (e) { console.log('game roles', e); } try { await this.ensureShopRoles(); } catch (e) { console.log('shop roles', e); } try { await this.ensureSoundboard(); } catch (e) { console.log('soundboard', e); } try { await this.ensureIcon(); } catch (e) { console.log('icon', e); } try { await this.ensureAppEmojis(); } catch (e) { console.log('emojis', e); } try { await this.postEmojiTest(); } catch (e) { console.log('emoji test', e); } try { await this.postTutorial(); } catch (e) { console.log('tuto', e); } try { await this.announceTutorial(); } catch (e) { console.log('tuto annonce', e); } try { const L = this.L(); L.banSlot = null; await this.updateBanner(); } catch (e) { console.log('banner', e); } }
   get vcSeen() { return this._vc || (this._vc = {}); }
   async voiceMap() {
     const w = this.world; if (w.vmap && Date.now() - (w.vmapT || 0) < 600e3) return w.vmap;
@@ -902,6 +905,7 @@ export class House extends DurableObject {
         { const r = await this.vague2Command(d, me, reply, opt, ix.channel_id); if (r !== null && r !== undefined) return r; }
         { const r = await this.vague3Command(d, me, reply); if (r !== null && r !== undefined) return r; }
         { const r = await this.vague4Command(d, me, reply); if (r !== null && r !== undefined) return r; }
+        { const r = await this.museumCommand(d, me, reply); if (r !== null && r !== undefined) return r; }
         if (d.name === 'avent') return reply(this.aventCard(me));
         if (d.name === 'boule-de-neige') return reply(await this.snowThrow(me, target(opt(d, 'membre')), ix.channel_id));
         if (d.name === 'pere-noel-secret') return this.psnCommand(d, me, reply);
@@ -1190,6 +1194,7 @@ installVague3(House);
 installVague4(House);
 installBugs(House);
 installShop2(House);
+installMuseum(House);
 installNoel(House);
 installNoel2(House);
 installNoel3(House);
