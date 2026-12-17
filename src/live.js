@@ -2,7 +2,7 @@
 // Salons stats en direct, vocaux à la demande, question du jour, quiz express, coffres surprise, anniversaires,
 // comptage collectif, duels à mise, mot mystère, membre de la semaine, starboard automatique, journal du matin, bannière.
 import { FURN } from './social.js';
-import { QOTD2, QUIZ2, WORDS2, QUIZ_2026, QUIZ_EASY, QUIZ_CARS, QUIZ_VALO, QUIZ_CULTURE, QUIZ_2026B, QUIZ_SPORT, QUIZ_MUSIQUE, QUIZ_CINE, QUIZ_JV, QUIZ_GEO, QUIZ_ANTILLES, QUIZ_CARS2, QUIZ_EASY2, QUIZ_2026C, QUIZ_NOEL, QUIZ_VALO2, QUIZ_ANTILLES2, QUIZ_CARS3, QUIZ_SPORT2, QUIZ_OSE, QUIZ_NOEL2, QUIZ_LOGIQUE } from './banks.js';
+import { QOTD2, QUIZ2, WORDS2, QUIZ_2026, QUIZ_EASY, QUIZ_CARS, QUIZ_VALO, QUIZ_CULTURE, QUIZ_2026B, QUIZ_SPORT, QUIZ_MUSIQUE, QUIZ_CINE, QUIZ_JV, QUIZ_GEO, QUIZ_ANTILLES, QUIZ_CARS2, QUIZ_EASY2, QUIZ_2026C, QUIZ_NOEL, QUIZ_VALO2, QUIZ_ANTILLES2, QUIZ_CARS3, QUIZ_SPORT2, QUIZ_OSE, QUIZ_NOEL2, QUIZ_LOGIQUE, QUIZ_ENIGMES, QUIZ_VRAIFAUX, QUIZ_EMOJI } from './banks.js';
 
 const QOTD = [
   'Pire jeu auquel tu as joué de ta vie ?', 'Si tu pouvais vivre dans un jeu vidéo, lequel ?', 'Ton plat préféré de tous les temps ?', 'La série que tu conseillerais à tout le monde ?',
@@ -38,8 +38,34 @@ const WORDS = ['banane', 'tornade', 'pingouin', 'galaxie', 'trompette', 'cactus'
   'raclette', 'tracteur', 'flamant', 'ananas', 'cornichon', 'grenouille', 'papillon', 'manette', 'pastèque', 'camembert', 'karaoke', 'igloo', 'requin', 'sorcier', 'trottinette', 'popcorn', 'koala'];
 function uniqQ(list) { const seen = new Set(); return list.filter(q => { const k = String(q[0]).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''); if (seen.has(k)) return false; seen.add(k); return true; }); }
 const NOEL_ALL = uniqQ([...QUIZ_NOEL, ...QUIZ_NOEL2]);
-const ALL_QOTD = [...new Set([...QOTD, ...QOTD2])], ALL_QUIZ = uniqQ([...QUIZ, ...QUIZ2, ...QUIZ_SPORT, ...QUIZ_MUSIQUE, ...QUIZ_CINE, ...QUIZ_JV, ...QUIZ_GEO, ...QUIZ_ANTILLES, ...QUIZ_CARS2, ...QUIZ_2026C, ...QUIZ_VALO2, ...QUIZ_ANTILLES2, ...QUIZ_CARS3, ...QUIZ_SPORT2, ...QUIZ_LOGIQUE]), ALL_WORDS = [...new Set([...WORDS, ...WORDS2].map(w => String(w).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '')))];
-const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’`.-]/g, ' ').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+const ALL_QOTD = [...new Set([...QOTD, ...QOTD2])], ALL_QUIZ = uniqQ([...QUIZ, ...QUIZ2, ...QUIZ_SPORT, ...QUIZ_MUSIQUE, ...QUIZ_CINE, ...QUIZ_JV, ...QUIZ_GEO, ...QUIZ_ANTILLES, ...QUIZ_CARS2, ...QUIZ_2026C, ...QUIZ_VALO2, ...QUIZ_ANTILLES2, ...QUIZ_CARS3, ...QUIZ_SPORT2, ...QUIZ_LOGIQUE, ...QUIZ_ENIGMES, ...QUIZ_VRAIFAUX, ...QUIZ_EMOJI]), ALL_WORDS = [...new Set([...WORDS, ...WORDS2].map(w => String(w).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '')))];
+// 🧠 questions « cerveau » générées à l'infini : calcul mental et anagrammes, 3 niveaux (1 facile, 2 moyen, 3 difficile)
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const LVL = { 1: '🟢 facile', 2: '🟡 moyen', 3: '🔴 difficile' };
+const BRAIN = ['logique', 'enigmes', 'vraifaux', 'emoji', 'calcul', 'anagramme', 'cerveau'];
+function genCalc(lvl) {
+  lvl = lvl || rnd(1, 3); const t = rnd(0, 3); let q, a;
+  if (lvl === 1) { if (t === 0) { const x = rnd(11, 49), y = rnd(11, 49); q = `${x} + ${y}`; a = x + y; } else if (t === 1) { const x = rnd(30, 99), y = rnd(11, x - 5); q = `${x} − ${y}`; a = x - y; }
+    else if (t === 2) { const x = rnd(2, 10), y = rnd(2, 10); q = `${x} × ${y}`; a = x * y; } else { const y = rnd(2, 9), a0 = rnd(2, 10); q = `${a0 * y} ÷ ${y}`; a = a0; } }
+  else if (lvl === 2) { if (t === 0) { const x = rnd(11, 19), y = rnd(3, 9); q = `${x} × ${y}`; a = x * y; } else if (t === 1) { const x = rnd(20, 90), y = rnd(10, 60), z = rnd(5, 40); q = `${x} + ${y} − ${z}`; a = x + y - z; }
+    else if (t === 2) { const pc = [10, 25, 50, 20][rnd(0, 3)], n = rnd(2, 12) * 20; return [`🧮 Calcul mental : combien font ${pc} % de ${n} ?`, [String(pc * n / 100)], 2]; } else { const x = rnd(2, 9), y = rnd(2, 9), z = rnd(2, 20); q = `${z} + ${x} × ${y}`; a = z + x * y; } }
+  else { if (t === 0) { const x = rnd(12, 25), y = rnd(12, 25); q = `${x} × ${y}`; a = x * y; } else if (t === 1) { const x = rnd(13, 25); q = `${x}²`; a = x * x; }
+    else if (t === 2) { const pc = [15, 30, 40, 75][rnd(0, 3)], n = rnd(2, 10) * 20; return [`🧮 Calcul mental : combien font ${pc} % de ${n} ?`, [String(pc * n / 100)], 3]; } else { const x = rnd(6, 15), y = rnd(6, 15), z = rnd(2, 9), w = rnd(2, 9); q = `${x} × ${y} − ${z} × ${w}`; a = x * y - z * w; } }
+  return [`🧮 Calcul mental : combien font **${q}** ?`, [String(a)], lvl];
+}
+function genSuite(lvl) {
+  lvl = lvl || rnd(1, 3); let s = [];
+  if (lvl === 1) { const a = rnd(1, 20), r = rnd(2, 9); s = [0, 1, 2, 3, 4].map(i => a + i * r); }
+  else if (lvl === 2) { if (Math.random() < .5) { const a = rnd(2, 5), r = rnd(2, 3); s = [0, 1, 2, 3, 4].map(i => a * r ** i); } else { const a = rnd(1, 10), d = rnd(1, 4); s = [a]; for (let i = 1; i < 5; i++) s.push(s[i - 1] + d * i); } }
+  else { const a = rnd(1, 5), m = rnd(2, 3), k = rnd(1, 3); s = [a]; for (let i = 1; i < 5; i++) s.push(s[i - 1] * m + k); }
+  return [`🧠 Suite : ${s.slice(0, 4).join(', ')}, … ?`, [String(s[4])], lvl];
+}
+function genAnag(lvl) {
+  lvl = lvl || rnd(1, 3); const pool = ALL_WORDS.filter(w => lvl === 1 ? w.length <= 6 : lvl === 2 ? w.length >= 6 && w.length <= 8 : w.length >= 8); const list = pool.length ? pool : ALL_WORDS;
+  const w = list[rnd(0, list.length - 1)]; let m = w; for (let k = 0; k < 9 && m === w; k++) m = w.split('').sort(() => Math.random() - .5).join('');
+  return [`🔀 Anagramme : remets les lettres dans l'ordre → **${m.toUpperCase().split('').join(' ')}**`, [w], lvl];
+}
+const norm = s => String(s || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’`.-]/g, ' ').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
 function lev(a, b) { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let prev = Array.from({ length: n + 1 }, (_, j) => j);
   for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; } return prev[n]; }
 // « tu chauffes / tu refroidis » : 4 niveaux, + flèche pour les nombres
@@ -187,9 +213,9 @@ export function installLive(House) {
     },
     async postQuiz() {
       const ch = await this.chanId(/mini-jeux/i, 0) || await this.chanId(/g[ée]n[ée]ral/i, 0); if (!ch) return; const L = this.L();
-      const q = ALL_QUIZ[this.bag('quiz', ALL_QUIZ.length)];
-      await this.discord('POST', `/channels/${ch}/messages`, { embeds: [{ color: 0x4fe3ff, title: '⚡ Quiz express !', description: `**${q[0]}**\n\nLe premier qui répond juste ici gagne **25 🪙** · 3 minutes !\nLe bot te dit si tu chauffes 🔥 ou si tu refroidis 🥶, et propose un indice au bout de 3 essais ratés.` }] });
-      L.quiz = { ch, ans: q[1].map(norm), show: q[1][0], until: Date.now() + 180e3, done: false, fails: 0, hints: 0 }; this.played('quiz');
+      const r = Math.random(), q = r < .1 ? genCalc() : r < .15 ? genAnag() : r < .2 ? genSuite() : ALL_QUIZ[this.bag('quiz', ALL_QUIZ.length)]; const big = q[2] === 3;
+      await this.discord('POST', `/channels/${ch}/messages`, { embeds: [{ color: 0x4fe3ff, title: '⚡ Quiz express !' + (q[2] ? ' · ' + LVL[q[2]] : ''), description: `**${q[0]}**\n\nLe premier qui répond juste ici gagne **${big ? 40 : 25} 🪙** · 3 minutes !\nLe bot te dit si tu chauffes 🔥 ou si tu refroidis 🥶, et propose un indice au bout de 3 essais ratés.` }] });
+      L.quiz = { ch, ans: q[1].map(norm), show: q[1][0], until: Date.now() + 180e3, done: false, fails: 0, hints: 0, big }; this.played('quiz');
     },
     // ---------------------------------------------------------------- 🎯 quiz spécial : 5 questions d'affilée
     gamesListMsg() {
@@ -197,7 +223,7 @@ export function installLive(House) {
       return { allowed_mentions: { parse: [] }, embeds: [{ color: 0xff4fa8, title: '🎮 Tous les jeux de La Maison',
         description: 'Les jeux sur Discord se lancent avec une **commande** (tape `/` dans le tchat). Les jeux Discolife se jouent dans **l\'Activité** (tuto épinglé dans 🏠・discolife).',
         fields: [
-          { name: '🧠 Quiz (Discord)', value: `\`/quiz-special\` · 5 questions, thèmes : actu 2026, voitures, Valorant, culture, facile\n\`/mega-quiz\` · 10 questions avec podium\n*Lancés par le boss${qm ? ' et les 🎲 maîtres du jeu ' + qm : ''}* · \`/lancer\` pour un quiz express, un coffre ou une question\n⚡ Quiz express surprise 2 fois par jour dans #mini-jeux` },
+          { name: '🧠 Quiz (Discord)', value: `\`/quiz-special\` · 5 questions, thèmes : actu 2026, voitures, Valorant, culture, facile, 🧠 cerveau (logique, énigmes, vrai ou faux, rébus, calcul, anagrammes) avec 3 niveaux\n\`/mega-quiz\` · 10 questions avec podium\n*Lancés par le boss${qm ? ' et les 🎲 maîtres du jeu ' + qm : ''}* · \`/lancer\` pour un quiz express, un coffre ou une question\n⚡ Quiz express surprise 2 fois par jour dans #mini-jeux` },
           { name: '🎲 Mini-jeux (Discord)', value: '`/mot` · mot mystère du jour (le bot dit si tu chauffes 🔥)\n`/duel @membre` · duel de dés avec une mise\n🔢 #comptage · comptez ensemble sans vous tromper\n🎁 Coffres surprises · le premier qui clique gagne\n💬 Question du jour à 18 h' },
           { name: '🏠 Ouvrir Discolife', value: '1. Rejoins un **salon vocal**\n2. Clique sur la **fusée 🚀 Activités** et choisis **Discolife** (ou bouton « Ouvrir Discolife » en dessous)\n3. Va dans la bonne pièce avec les onglets en haut, les jeux sont dans le **panneau à droite** (sur téléphone : bouton **🎮 Jeux** en bas)' },
           { name: '🐺 Loup-garou · salon chill', value: 'Clique **Loup-garou** → **S\'asseoir à la table**. Dès **4 joueurs**, celui qui a ouvert la table clique **Lancer la partie**. Chacun reçoit son rôle en secret (loup, voyante, villageois) : la nuit les loups choisissent une victime, le jour on débat dans le tchat puis on vote.' },
@@ -208,8 +234,16 @@ export function installLive(House) {
         ], footer: { text: 'Toutes les pièces gagnées sont les mêmes dans Discord et dans Discolife' } }],
         components: [{ type: 1, components: [{ type: 2, style: 1, label: 'Ouvrir Discolife', emoji: { name: '🏠' }, custom_id: 'launch:liste' }] }] };
     },
-    quizBank(t) { return ({ '2026': [...QUIZ_2026, ...QUIZ_2026B, ...QUIZ_2026C], voiture: [...QUIZ_CARS, ...QUIZ_CARS2, ...QUIZ_CARS3], valo: [...QUIZ_VALO, ...QUIZ_VALO2], noel: NOEL_ALL, ose: QUIZ_OSE, culture: QUIZ_CULTURE, easy: [...QUIZ_EASY, ...QUIZ_EASY2], sport: [...QUIZ_SPORT, ...QUIZ_SPORT2], musique: QUIZ_MUSIQUE, cine: QUIZ_CINE, jv: QUIZ_JV, geo: QUIZ_GEO, antilles: [...QUIZ_ANTILLES, ...QUIZ_ANTILLES2], logique: QUIZ_LOGIQUE })[t] || ALL_QUIZ; },
-    quizLabel(t) { return ({ '2026': 'l\'actu de 2026 🗞️', voiture: 'voitures 🏎️', valo: 'Valorant 🎯', culture: 'culture générale 📚', easy: 'questions faciles, tout le monde peut gagner 😄', sport: 'sport ⚽', musique: 'musique 🎵', cine: 'films, séries et mangas 🎬', jv: 'jeux vidéo 🎮', geo: 'géographie 🌍', antilles: 'Guadeloupe et Antilles 🌴', noel: 'spécial Noël 🎄', logique: 'logique et QI 🧠', ose: 'osé à double sens 🔞 (la réponse est toujours innocente 😇)', mix: 'un peu de tout 🎲' })[t] || 'un peu de tout 🎲'; },
+    quizBank(t) { return ({ '2026': [...QUIZ_2026, ...QUIZ_2026B, ...QUIZ_2026C], voiture: [...QUIZ_CARS, ...QUIZ_CARS2, ...QUIZ_CARS3], valo: [...QUIZ_VALO, ...QUIZ_VALO2], noel: NOEL_ALL, ose: QUIZ_OSE, culture: QUIZ_CULTURE, easy: [...QUIZ_EASY, ...QUIZ_EASY2], sport: [...QUIZ_SPORT, ...QUIZ_SPORT2], musique: QUIZ_MUSIQUE, cine: QUIZ_CINE, jv: QUIZ_JV, geo: QUIZ_GEO, antilles: [...QUIZ_ANTILLES, ...QUIZ_ANTILLES2], logique: QUIZ_LOGIQUE, enigmes: QUIZ_ENIGMES, vraifaux: QUIZ_VRAIFAUX, emoji: QUIZ_EMOJI })[t] || ALL_QUIZ; },
+    pickQ(theme, lvl) { // une question du thème, au niveau voulu si le thème a des niveaux ; calcul et anagrammes sont générés
+      if (theme === 'cerveau') { const r = Math.random(); theme = r < .35 ? 'logique' : r < .5 ? 'enigmes' : r < .6 ? 'vraifaux' : r < .7 ? 'emoji' : r < .85 ? 'calcul' : 'anagramme'; }
+      if (theme === 'calcul') return Math.random() < .3 ? genSuite(lvl) : genCalc(lvl);
+      if (theme === 'anagramme') return genAnag(lvl);
+      let B = this.quizBank(theme), key = B === ALL_QUIZ ? 'quiz' : 'qt_' + theme;
+      if (lvl && B[0] && B[0][2]) { const sub = B.filter(q => q[2] === lvl); if (sub.length) { B = sub; key += '_' + lvl; } }
+      return B[this.bag(key, B.length)];
+    },
+    quizLabel(t) { return ({ '2026': 'l\'actu de 2026 🗞️', voiture: 'voitures 🏎️', valo: 'Valorant 🎯', culture: 'culture générale 📚', easy: 'questions faciles, tout le monde peut gagner 😄', sport: 'sport ⚽', musique: 'musique 🎵', cine: 'films, séries et mangas 🎬', jv: 'jeux vidéo 🎮', geo: 'géographie 🌍', antilles: 'Guadeloupe et Antilles 🌴', noel: 'spécial Noël 🎄', logique: 'logique et QI 🧠', enigmes: 'énigmes et charades 🕵️', vraifaux: 'vrai ou faux ✅❌', emoji: 'rébus en emojis 😀', calcul: 'calcul mental et suites 🧮', anagramme: 'anagrammes 🔀', cerveau: 'cerveau : un peu de tout (logique, énigmes, calcul…) 🧠', ose: 'osé à double sens 🔞 (la réponse est toujours innocente 😇)', mix: 'un peu de tout 🎲' })[t] || 'un peu de tout 🎲'; },
     canQuiz(uid, isAdm) { const X = this.X(); return isAdm || (X.quizMasters || []).includes(uid); },
     quizMasterAuto() { // donne le droit aux quiz à Walid (pseudo Kuma) et Fariiko dès que le bot les voit sur le serveur
       const X = this.X(); X.quizMasters = X.quizMasters || []; X.qmFound = X.qmFound || {}; const mem = Object.values(this.srv().mem || {});
@@ -237,26 +271,27 @@ export function installLive(House) {
       for (const id of X.quizMasters || []) await this.discord('PUT', `/guilds/${g}/members/${id}/roles/${r.id}`);
       for (const id of X.mjRemoved || []) await this.discord('DELETE', `/guilds/${g}/members/${id}/roles/${r.id}`); X.mjRemoved = []; this.save();
     },
-    async quizSpecialStart(byName, theme, mega) { this.played(mega ? 'mega' : 'quizs');
+    async quizSpecialStart(byName, theme, mega, lvl) { lvl = [1, 2, 3].includes(+lvl) ? +lvl : 0; this.played(mega ? 'mega' : 'quizs');
       const L = this.L(); if (L.qs && L.qs.on) return '⏳ Un quiz (spécial ou méga) est déjà en cours.';
       const X = this.X(); const ch = theme === 'ose' ? X.oseCh : (await this.chanId(/mini-jeux/i, 0) || await this.chanId(/g[ée]n[ée]ral/i, 0)); if (!ch) return theme === 'ose' ? '❌ Salon 🔞 introuvable.' : '❌ Salon #mini-jeux introuvable.';
-      const th = (theme && (theme === 'mix' || this.quizBank(theme) !== ALL_QUIZ)) ? theme : (mega ? 'easy' : '2026');
-      L.qs = { on: true, id: Date.now(), n: mega ? 10 : 5, i: 0, sc: {}, ch, theme: th, prize: mega ? [150, 90, 50] : [100, 60, 30], mega: !!mega }; if (L.quiz) L.quiz.done = true; this.save();
+      const th = (theme && (theme === 'mix' || BRAIN.includes(theme) || this.quizBank(theme) !== ALL_QUIZ)) ? theme : (mega ? 'easy' : '2026');
+      L.qs = { on: true, id: Date.now(), n: mega ? 10 : 5, i: 0, sc: {}, ch, theme: th, lvl, prize: mega ? [150, 90, 50] : [100, 60, 30], mega: !!mega }; if (L.quiz) L.quiz.done = true; this.save();
       await this.discord('POST', `/channels/${ch}/messages`, { content: '@here', allowed_mentions: { parse: ['everyone'] }, embeds: [{ color: 0xff4fa8, title: mega ? '🧠 MÉGA QUIZ · 10 questions !' : '🎯 QUIZ SPÉCIAL · 5 questions !',
-        description: `Lancé par **${byName}** 🎉 · thème : **${this.quizLabel(L.qs.theme)}**\n\n• ${L.qs.n} questions d'affilée, **2 minutes max** chacune (on passe à la suivante dès que quelqu'un trouve)\n• Le premier qui répond juste ici marque **3 points** (moins s'il prend un indice)\n• Le bot dit si tu chauffes 🔥 ou refroidis 🥶\n\n🏆 Podium : **${L.qs.prize[0]} 🪙 · ${L.qs.prize[1]} 🪙 · ${L.qs.prize[2]} 🪙** sur Discolife\n\n**Première question dans 10 secondes…**`,
+        description: `Lancé par **${byName}** 🎉 · thème : **${this.quizLabel(L.qs.theme)}**${lvl ? ` · niveau ${LVL[lvl]}` : ''}\n\n• ${L.qs.n} questions d'affilée, **2 minutes max** chacune (on passe à la suivante dès que quelqu'un trouve)\n• Le premier qui répond juste ici marque **3 points** (moins s'il prend un indice, **+1** si la question est 🔴 difficile)\n${BRAIN.includes(th) || th === 'ose' ? '' : `• 🧠 Une **pause cerveau** (logique, énigme, calcul…) se glisse dans le quiz !\n`}• Le bot dit si tu chauffes 🔥 ou refroidis 🥶\n\n🏆 Podium : **${L.qs.prize[0]} 🪙 · ${L.qs.prize[1]} 🪙 · ${L.qs.prize[2]} 🪙** sur Discolife\n\n**Première question dans 10 secondes…**`,
         image: { url: `https://discolife.warren-molongo.workers.dev/gifs/${th === 'noel' ? 'noel' : th === 'ose' ? 'soiree' : 'annonce'}.gif` } }] });
       const id = L.qs.id; setTimeout(() => this.qsNext(id).catch(e => console.log('qs', e)), 10000); return `🎯 Quiz spécial lancé dans <#${ch}> !`;
     },
     async qsNext(id) {
       const L = this.L(), q = L.qs; if (!q || !q.on || q.id !== id) return; if (q.i >= q.n) return this.qsEnd();
-      q.i++; const B = this.quizBank(q.theme); const Q = B[this.bag(B === ALL_QUIZ ? 'quiz' : 'qt_' + q.theme, B.length)];
-      await this.discord('POST', `/channels/${q.ch}/messages`, { embeds: [{ color: 0x4fe3ff, title: `❓ Question ${q.i}/${q.n}`, description: `**${Q[0]}**\n\n⏱️ 2 minutes max · réponds ici !` }] });
-      L.quiz = { ch: q.ch, ans: Q[1].map(norm), show: Q[1][0], until: Date.now() + 120e3, done: false, fails: 0, hints: 0, special: true, qi: q.i }; this.save();
+      q.i++; const pause = !BRAIN.includes(q.theme) && q.theme !== 'ose' && (q.mega ? [4, 8] : [3]).includes(q.i);
+      const Q = pause ? this.pickQ('cerveau', q.lvl || (q.theme === 'easy' ? 1 : rnd(1, 2))) : this.pickQ(q.theme, q.lvl);
+      await this.discord('POST', `/channels/${q.ch}/messages`, { embeds: [{ color: pause ? 0xa66bff : 0x4fe3ff, title: `❓ Question ${q.i}/${q.n}${pause ? ' · 🧠 pause cerveau' : ''}${Q[2] ? ' · ' + LVL[Q[2]] : ''}`, description: `**${Q[0]}**\n\n⏱️ 2 minutes max · réponds ici !` }] });
+      L.quiz = { ch: q.ch, ans: Q[1].map(norm), show: Q[1][0], until: Date.now() + 120e3, done: false, fails: 0, hints: 0, special: true, qi: q.i, big: Q[2] === 3 }; this.save();
       const qi = q.i; setTimeout(async () => { const L2 = this.L(); if (L2.quiz && L2.quiz.special && L2.quiz.qi === qi && !L2.quiz.done && L2.qs && L2.qs.id === id) {
         L2.quiz.done = true; await this.discord('POST', `/channels/${q.ch}/messages`, { content: `⌛ Temps écoulé ! La réponse était **${L2.quiz.show}**.` }); setTimeout(() => this.qsNext(id).catch(e => console.log('qs', e)), 4000); } }, 120e3);
     },
     async qsGood(uid, ch) {
-      const L = this.L(), q = L.qs; if (!q || !q.on) return; const pts = Math.max(1, 3 - (L.quiz.hints || 0)); q.sc[uid] = (q.sc[uid] || 0) + pts; this.save();
+      const L = this.L(), q = L.qs; if (!q || !q.on) return; const pts = Math.max(1, 3 - (L.quiz.hints || 0)) + (L.quiz.big ? 1 : 0); q.sc[uid] = (q.sc[uid] || 0) + pts; this.save();
       const top = Object.entries(q.sc).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([u, v], i) => `${['🥇', '🥈', '🥉', '4.', '5.'][i]} <@${u}> · ${v} pt${v > 1 ? 's' : ''}`).join('\n');
       await this.discord('POST', `/channels/${ch}/messages`, { content: `🎉 <@${uid}> trouve **${L.quiz.show}** · **+${pts} pt${pts > 1 ? 's' : ''}**\n${top}${q.i < q.n ? '\n\nQuestion suivante dans 5 secondes…' : ''}`, allowed_mentions: { parse: [] } });
       const id = q.id; setTimeout(() => this.qsNext(id).catch(e => console.log('qs', e)), 5000);
@@ -308,10 +343,10 @@ export function installLive(House) {
         this.save(); return;
       }
       // quiz express
-      if (L.quiz && !L.quiz.done && d.channel_id === L.quiz.ch && Date.now() < L.quiz.until && L.quiz.ans.includes(norm(text))) {
+      if (L.quiz && !L.quiz.done && d.channel_id === L.quiz.ch && Date.now() < L.quiz.until && (L.quiz.ans.includes(norm(text)) || L.quiz.ans.includes(norm(text).replace(/ (minutes?|min|secondes?|sec|s|jours?|pas|ans?|cm2?|kg|euros?|centimes?|fois|oeufs?)$/, '')))) {
         this.questProg(uid, 'quiz').catch(() => {});
         if (L.quiz.special) { L.quiz.done = true; await this.react(d.channel_id, d.id, '✅'); return this.qsGood(uid, d.channel_id); }
-        L.quiz.done = true; const gain = Math.max(10, 25 - 7 * (L.quiz.hints || 0)); const p = this.liveProfile(uid); p.coins += gain; this.pushProf(p); await this.react(d.channel_id, d.id, '🏆');
+        L.quiz.done = true; const gain = Math.max(10, (L.quiz.big ? 40 : 25) - 7 * (L.quiz.hints || 0)); const p = this.liveProfile(uid); p.coins += gain; this.pushProf(p); await this.react(d.channel_id, d.id, '🏆');
         await this.discord('POST', `/channels/${d.channel_id}/messages`, { content: `🎉 Bravo <@${uid}> ! La réponse était **${L.quiz.show}** · **+${gain} 🪙** sur Discolife${L.quiz.hints ? ` (${L.quiz.hints} indice${L.quiz.hints > 1 ? 's' : ''})` : ''}`, allowed_mentions: { users: [uid] } });
       } else if (L.quiz && !L.quiz.done && d.channel_id === L.quiz.ch && Date.now() < L.quiz.until && text.trim() && text.length <= 40) {
         const h = heat(text, L.quiz.ans); await this.react(d.channel_id, d.id, HEAT[h.lvl][0]); if (h.dir) await this.react(d.channel_id, d.id, h.dir === 'up' ? '⬆️' : '⬇️');
@@ -488,8 +523,8 @@ export function installLive(House) {
         if (j === 'coffre') { await this.postDrop(); return reply('🎁 Coffre surprise lâché dans #général !'); }
         if (j === 'question') { await this.postQotd(); return reply('💬 Question du jour postée dans #général !'); } return reply('Jeu inconnu.'); }
       if (d.name === 'boutique') return reply(this.shopMsg(me));
-      if (d.name === 'quiz-special') { if (!this.canQuiz(me.id, isAdm)) return reply('🔒 Seuls le boss et les 🎲 maîtres du jeu peuvent lancer un quiz.'); return reply(await this.quizSpecialStart(me.name, opt(d, 'theme'))); }
-      if (d.name === 'mega-quiz') { if (!this.canQuiz(me.id, isAdm)) return reply('🔒 Seuls le boss et les 🎲 maîtres du jeu peuvent lancer un quiz.'); return reply(await this.quizSpecialStart(me.name, opt(d, 'theme') || 'easy', true)); }
+      if (d.name === 'quiz-special') { if (!this.canQuiz(me.id, isAdm)) return reply('🔒 Seuls le boss et les 🎲 maîtres du jeu peuvent lancer un quiz.'); return reply(await this.quizSpecialStart(me.name, opt(d, 'theme'), false, opt(d, 'niveau'))); }
+      if (d.name === 'mega-quiz') { if (!this.canQuiz(me.id, isAdm)) return reply('🔒 Seuls le boss et les 🎲 maîtres du jeu peuvent lancer un quiz.'); return reply(await this.quizSpecialStart(me.name, opt(d, 'theme') || 'easy', true, opt(d, 'niveau'))); }
       if (d.name === 'quiz-acces') { if (!isAdm) return reply('🔒 Réservé au boss.'); const X = this.X(); X.quizMasters = X.quizMasters || []; const u = opt(d, 'membre'), act = opt(d, 'action') || 'ajouter';
         if (!u) return reply(`🎲 Maîtres du jeu : ${X.quizMasters.length ? X.quizMasters.map(id => `<@${id}>`).join(' ') : 'personne pour l\'instant'}`);
         if (act === 'retirer') { X.quizMasters = X.quizMasters.filter(x => x !== u); X.mjRemoved = [...(X.mjRemoved || []), u]; } else if (!X.quizMasters.includes(u)) X.quizMasters.push(u); this.save(); await this.syncMasterRole();
