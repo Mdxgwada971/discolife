@@ -727,3 +727,49 @@ export const QUIZ_NOEL2 = [
   ['Je suis le dernier jour de l\'année. Qui suis-je ?', ['31 decembre', 'saint sylvestre', 'la saint sylvestre', 'le 31 decembre']], ['À quelle heure fête-t-on le passage à la nouvelle année ?', ['minuit', '0h', '00h', 'a minuit']],
   ['Quel est le premier jour de l\'année ?', ['1er janvier', '1 janvier', 'le 1er janvier', 'premier janvier', 'le premier janvier', 'jour de l an']], ['Quelle saison commence vers le 21 décembre ?', ['hiver', 'l hiver']],
 ];
+
+// Logique et QI (décembre 2026) : suites, intrus, analogies, énigmes et pièges de raisonnement. Réponses courtes à taper.
+export const QUIZ_LOGIQUE = [
+  // suites de nombres
+  ['🧠 Suite : 2, 4, 8, 16, … ?', ['32', 'trente deux']], ['🧠 Suite : 1, 1, 2, 3, 5, 8, … ?', ['13', 'treize']],
+  ['🧠 Suite : 1, 4, 9, 16, 25, … ?', ['36', 'trente six']], ['🧠 Suite : 2, 3, 5, 7, 11, … ?', ['13', 'treize']],
+  ['🧠 Suite : 1, 3, 6, 10, 15, … ?', ['21', 'vingt et un', 'vingt un']], ['🧠 Suite : 64, 32, 16, … ?', ['8', 'huit']],
+  ['🧠 Suite : 2, 6, 18, 54, … ?', ['162']], ['🧠 Suite : 1, 2, 6, 24, 120, … ?', ['720']],
+  ['🧠 Suite : 5, 10, 20, 35, 55, … ?', ['80', 'quatre vingt', 'quatre vingts']], ['🧠 Suite : 1, 8, 27, 64, … ?', ['125']],
+  ['🧠 Suite : 9, 7, 5, 3, … ?', ['1', 'un']], ['🧠 Suite : 1, 11, 21, 1211, 111221, … ? (indice : lis à voix haute)', ['312211']],
+  ['🧠 Si 2 → 6, 3 → 12 et 4 → 20, alors 5 → … ?', ['30', 'trente']], ['🧠 Si 8 → 4, 6 → 3 et 10 → … ?', ['5', 'cinq']],
+  // suites de lettres
+  ['🔤 Suite : A, C, E, G, … ?', ['i']], ['🔤 Suite : Z, X, V, T, … ?', ['r']],
+  ['🔤 Suite : J, F, M, A, M, J, … ? (indice : le calendrier)', ['j']], ['🔤 Suite : L, M, M, J, V, … ?', ['s']],
+  ['🔤 Suite : U, D, T, Q, C, S, … ? (indice : compte)', ['s']],
+  // intrus
+  ['🔍 Trouve l\'intrus : chien, chat, aigle, lapin, vache', ['aigle', 'l aigle']], ['🔍 Trouve l\'intrus : 2, 4, 7, 8, 10', ['7', 'sept']],
+  ['🔍 Trouve l\'intrus : carré, triangle, cercle, rectangle', ['cercle', 'le cercle']], ['🔍 Trouve l\'intrus : Paris, Londres, Madrid, Barcelone, Rome', ['barcelone']],
+  ['🔍 Trouve l\'intrus : 3, 5, 9, 11, 13', ['9', 'neuf']],
+  // analogies
+  ['🔗 Livre est à lire comme fourchette est à … ?', ['manger']], ['🔗 Main est à gant comme pied est à … ?', ['chaussette', 'chaussure', 'chaussettes', 'chaussures']],
+  ['🔗 Chaud est à froid comme haut est à … ?', ['bas']], ['🔗 Oiseau est à nid comme abeille est à … ?', ['ruche', 'la ruche']],
+  // jours et heures
+  ['📅 Si hier était lundi, quel jour sera après-demain ?', ['jeudi']], ['📅 Si avant-hier était vendredi, quel jour sera demain ?', ['lundi']],
+  ['⏰ Il est 12 h. Quelle heure sera-t-il dans 100 heures ?', ['16h', '16 h', '16', '16h00', '4h', '16 heures', '4 heures']],
+  // calcul et raisonnement
+  ['🧮 Combien font 2 + 2 × 2 ?', ['6', 'six']], ['🧮 Combien font 7 × 8 − 6 ÷ 2 ?', ['53']],
+  ['🧮 Combien de fois écrit-on le chiffre 1 en comptant de 1 à 20 ?', ['12', 'douze']], ['🧮 Combien d\'arêtes a un cube ?', ['12', 'douze']],
+  ['🤝 5 personnes se serrent toutes la main une fois. Combien de poignées de main ?', ['10', 'dix']],
+  ['🐌 Un escargot au fond d\'un puits de 10 m monte de 3 m le jour et glisse de 2 m la nuit. En combien de jours sort-il ?', ['8', 'huit']],
+  ['🏭 5 machines font 5 objets en 5 minutes. Combien de minutes pour que 100 machines fassent 100 objets ?', ['5', 'cinq']],
+  ['🐱 3 chats attrapent 3 souris en 3 minutes. Combien de chats pour attraper 100 souris en 100 minutes ?', ['3', 'trois']],
+  ['🏏 Une batte et une balle coûtent 1,10 € en tout. La batte coûte 1 € de plus que la balle. Combien de centimes coûte la balle ?', ['5', 'cinq', '5 centimes']],
+  ['🪷 Des nénuphars doublent chaque jour et couvrent tout le lac en 48 jours. En combien de jours couvrent-ils la moitié ?', ['47', 'quarante sept']],
+  ['🧱 Une brique pèse 1 kg plus une demi-brique. Combien de kg pèse la brique ?', ['2', 'deux', '2 kg']],
+  ['⛏️ 4 personnes creusent 4 trous en 4 jours. Combien de jours faut-il à 1 personne pour creuser 1 trou ?', ['4', 'quatre']],
+  // pièges de logique
+  ['🪤 Le père de Marie a 5 filles : Nana, Nene, Nini, Nono… Comment s\'appelle la cinquième ?', ['marie']],
+  ['🪤 Combien de mois ont 28 jours ?', ['12', 'douze', 'tous']], ['🪤 Dans une course, tu doubles le 2e. À quelle place es-tu ?', ['2', '2e', '2eme', 'deuxieme', 'second', 'seconde']],
+  ['🪤 Un fermier a 17 moutons. Tous meurent sauf 9. Combien en reste-t-il ?', ['9', 'neuf']], ['🪤 Il y a 3 pommes, tu en prends 2. Combien en as-tu ?', ['2', 'deux']],
+  ['🪤 Combien de fois peut-on soustraire 5 de 25 ?', ['1', 'une', 'une fois', 'une seule fois', '1 fois']],
+  ['🪤 Combien d\'animaux de chaque espèce Moïse a-t-il pris dans l\'arche ?', ['0', 'zero', 'aucun', 'noe', 'c est noe']],
+  ['🪤 Deux pères et deux fils vont pêcher. Ils attrapent 3 poissons et chacun en a un. Combien sont-ils ?', ['3', 'trois']],
+  ['🪤 Tu entres dans une pièce noire avec une allumette, une bougie et une lampe à pétrole. Qu\'allumes-tu en premier ?', ['allumette', 'l allumette']],
+  ['🪤 Plus on m\'enlève de terre, plus je deviens grand. Qui suis-je ?', ['trou', 'un trou', 'le trou']],
+];
