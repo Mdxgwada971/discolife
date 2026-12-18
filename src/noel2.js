@@ -157,11 +157,28 @@ export function installNoel2(House) {
         txt('-# Joyeuses fêtes à toute La Maison 🎄')]));
     },
 
+    async announceQuizCerveau() { // grosse annonce de la mise à jour des quiz cerveau (demande de Warren, 18/12/2026), une seule fois
+      const X = this.X(); if (X.annCerveau === 1 || Date.now() > Date.UTC(2026, 11, 31)) return;
+      const ch = await this.chanId(/annonce/i, 0) || this.env.ANNOUNCE_CHANNEL_ID; if (!ch) return; X.annCerveau = 1; this.save();
+      const mj = await this.chanId(/mini-jeux/i, 0);
+      const r0 = await this.discord('POST', `/channels/${ch}/messages`, { content: '@everyone 🧠 **GROSSE MISE À JOUR DES QUIZ !** Musclez vos cerveaux…', allowed_mentions: { parse: ['everyone'] } });
+      if (!r0) { X.annCerveau = 0; this.save(); return; }
+      await this.discord('POST', `/channels/${ch}/messages`, card(0xa66bff, [gal(GIF.annonce), txt('# 🧠 Les quiz cerveau débarquent à La Maison'),
+        txt('Les quiz, c\'est le cœur du serveur. Alors on a vu les choses en grand : **plus de 230 nouvelles questions** façon **test de QI**, plus des questions **créées à l\'infini** qui ne se répètent jamais.'),
+        txt('### 🆕 6 nouveaux thèmes\n🧠 **Logique & QI** · suites, intrus, analogies, pièges de raisonnement (129 questions)\n🕵️ **Énigmes et charades** · « qu\'est-ce qui a des dents mais ne mord jamais ? »\n✅ **Vrai ou faux** · les idées reçues qu\'on croit toutes vraies…\n😀 **Rébus en emojis** · devine le film, le manga ou l\'expression : 🦁👑 = ?\n🧮 **Calcul mental et suites** · générés à l\'infini\n🔀 **Anagrammes** · remets les lettres dans l\'ordre, à l\'infini aussi'),
+        txt('### 🟢🟡🔴 Trois niveaux de difficulté\nChaque question cerveau a son niveau : **facile**, **moyen** ou **difficile**.\nUne question 🔴 difficile rapporte **+1 point** en quiz et **40 🪙 au lieu de 25** au quiz express. À vous de prouver qui a le plus gros cerveau 😏'),
+        txt(`### 🧠 La pause cerveau\nDans **tous les quiz à thème** (sport, ciné, Antilles, Noël…), une question cerveau s\'invite par surprise : une dans le quiz spécial, **deux** dans le méga quiz. Même les experts en foot vont devoir réfléchir 😂`),
+        txt(`### 🎮 Comment jouer\n⚡ **Quiz express** surprise 2 fois par jour${mj ? ` dans <#${mj}>` : ''} : il pioche maintenant aussi dans les questions cerveau\n🎯 \`/quiz-special\` et 🧠 \`/mega-quiz\` : nouveaux thèmes + option **niveau** (lancés par le boss et les 🎲 maîtres du jeu)\n📅 Le **méga quiz du mercredi** continue, avec ses pauses cerveau\nLe bot te dit toujours si tu chauffes 🔥 ou refroidis 🥶, et propose un indice si ça bloque.`),
+        sep(), txt('### 👀 Et ce n\'est que le début…\nLa prochaine mise à jour amène les quiz **directement dans Discolife** : une vraie **salle Quiz** avec buzzer, à jouer ensemble en vocal. Restez connectés 🚀'),
+        txt('-# Une question fausse ou une idée de question ? Dites-le dans 🐛・bugs-et-idées')]));
+    },
+
     async noel2Tick() {
       try { await this.psnTick(); } catch (e) { console.log('psn', e); }
       try { await this.raidTick(); } catch (e) { console.log('raid', e); }
       try { await this.ensureOpenServer(); } catch (e) { console.log('serveur ouvert', e); }
       try { await this.announceNoel2(); } catch (e) { console.log('annonce noel2', e); }
+      try { await this.announceQuizCerveau(); } catch (e) { console.log('annonce cerveau', e); }
     },
   });
 }
