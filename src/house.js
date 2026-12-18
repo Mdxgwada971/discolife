@@ -13,7 +13,7 @@ export const SHOP = {
   plate: { p: 40, n: 'Plaque perso', e: '🔤', kind: 'up' },
   tint: { p: 50, n: 'Vitres teintées', e: '🕶️', kind: 'up' }, hlneon: { p: 60, n: 'Phares néon', e: '💡', kind: 'up' }, rims: { p: 80, n: 'Jantes custom', e: '⚙️', kind: 'up' },
 };
-const CARS = { citadine: ['citadine', 0], berline: ['berline', 0], van: ['van utilitaire', 120], suv: ['SUV', 150], pickup: ['pick-up', 250], offroad: ['4x4 tout-terrain', 300],
+export const CARS = { citadine: ['citadine', 0], berline: ['berline', 0], van: ['van utilitaire', 120], suv: ['SUV', 150], pickup: ['pick-up', 250], offroad: ['4x4 tout-terrain', 300],
   classique: ['classique des années 60', 350], muscle: ['muscle car', 450], sportive: ['sportive GT', 500], jdm: ['drift JDM', 550], supercar: ['supercar', 1000],
   electrique: ['coupé électrique', 400], cabriolet: ['cabriolet', 420], rallye: ['voiture de rallye', 650], limousine: ['limousine', 800], hypercar: ['hypercar', 1500] };
 for (const [k, [n, p]] of Object.entries(CARS)) if (p) SHOP['car_' + k] = { p, n: n.charAt(0).toUpperCase() + n.slice(1), e: '🚗', kind: 'car' };
@@ -24,7 +24,7 @@ export const carCombo = (p, model) => model === 'sportive' && p.car && p.car.mod
 const carBonus = (p, model) => { if (carCombo(p, model)) return 0.5; const ups = ['spoiler', 'smoke', 'rims', 'neon'].filter(u => p.owned.includes(u) && (p.upOn || {})[u] !== false).length; return Math.min(0.45, CARS[model][1] / 1000 * 0.3 + ups * 0.03); };
 const MODEL_LABEL = Object.fromEntries(Object.entries(CARS).map(([k, v]) => [k, v[0]]));
 const SPOTS = 6;
-const BADGES = {
+export const BADGES = {
   first_park: '🅿️ Première caisse', race_win: '🏁 Pilote victorieux', duel_win: '⚔️ Duelliste', click_fast: '⚡ Réflexes de chat',
   voice_1h: '⏱️ 1 h en vocal', voice_10h: '🕰️ 10 h en vocal', crown: '👑 Couronné', dj: '🎧 DJ du serveur',
   chatty: '💬 Bavard', lvl5: '⭐ Niveau 5', streak7: '🔥 7 jours d\'affilée', star: '🌟 Starboard',
@@ -64,6 +64,7 @@ import { installMuseum } from './museum.js';
 import { installNoel } from './noel.js';
 import { installNoel2 } from './noel2.js';
 import { installNoel3 } from './noel3.js';
+import { installDisco2 } from './disco2.js';
 export class House extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -1198,3 +1199,4 @@ installMuseum(House);
 installNoel(House);
 installNoel2(House);
 installNoel3(House);
+installDisco2(House);

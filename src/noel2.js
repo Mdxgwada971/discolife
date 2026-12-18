@@ -173,12 +173,25 @@ export function installNoel2(House) {
         txt('-# Une question fausse ou une idée de question ? Dites-le dans 🐛・bugs-et-idées')]));
     },
 
+    async announceDisco2() { // annonce des nouveautés du jeu Discolife (salle Quiz, défi du jour, album, réflexe…), une seule fois, après celle des quiz
+      const X = this.X(); if (X.annDisco2 === 1 || X.annCerveau !== 1 || Date.now() > Date.UTC(2026, 11, 31)) return;
+      if (!X.annCerveauT) { X.annCerveauT = Date.now(); this.save(); return; } if (Date.now() - X.annCerveauT < 20 * 60e3) return; // 20 min après l'annonce des quiz
+      const ch = await this.chanId(/annonce/i, 0) || this.env.ANNOUNCE_CHANNEL_ID; if (!ch) return; X.annDisco2 = 1; this.save();
+      const r = await this.discord('POST', `/channels/${ch}/messages`, card(0x4fe3ff, [gal(GIF.nouveau), txt('# 🚀 Surprise : les quiz sont DÉJÀ dans Discolife !'),
+        txt('On avait dit « prochaine mise à jour »… elle est là 😎 Ouvre Discolife (fusée 🚀 dans un salon vocal) et file en **🎮 salle gaming** :'),
+        txt('### 🧠 Salle Quiz\n8 questions, 20 s chacune, **le plus rapide marque**. 16 thèmes au choix (cerveau, logique, rébus, musique, ciné, Antilles…) et 3 niveaux. Seul ou à plusieurs, en vocal c\'est encore mieux.\n### 📅 Défi cerveau du jour\n5 questions, **les mêmes pour tout le monde**, une seule tentative. Classement du jour, **+30 🪙** pour un sans-faute.\n### ⚡ Tournoi réflexe\nAttends le vert… et tape ! 5 manches, faux départ interdit.'),
+        txt('### 📖 Ton album\nVoitures, animaux, meubles, badges : remplis les pages pour gagner **jusqu\'à 300 🪙 par page** (dans ta chambre ou à l\'arcade).\n### 🎤 Studio\nQuiz musique et Devine la mélodie, directement au studio.\n### 🏙️ La ville s\'agrandit\n12 nouveaux bâtiments : gare, hôpital, théâtre, aéroport… jusqu\'à l\'🌌 observatoire.\n### ☃️ Boules de neige\nOuvre le profil d\'un membre dans le jeu et bombarde-le ! Ça compte pour la grande bataille de `/boule-de-neige`.'),
+        sep(), txt('-# Un bug ou une idée ? 🐛・bugs-et-idées')]));
+      if (!r) { X.annDisco2 = 0; this.save(); }
+    },
+
     async noel2Tick() {
       try { await this.psnTick(); } catch (e) { console.log('psn', e); }
       try { await this.raidTick(); } catch (e) { console.log('raid', e); }
       try { await this.ensureOpenServer(); } catch (e) { console.log('serveur ouvert', e); }
       try { await this.announceNoel2(); } catch (e) { console.log('annonce noel2', e); }
       try { await this.announceQuizCerveau(); } catch (e) { console.log('annonce cerveau', e); }
+      try { await this.announceDisco2(); } catch (e) { console.log('annonce disco2', e); }
     },
   });
 }

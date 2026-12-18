@@ -1395,6 +1395,99 @@ fix(document.body);new MutationObserver(ms=>{for(const m of ms){if(m.type==='cha
    if(on&&!document.hidden){cx.fillStyle='rgba(255,255,255,.85)';for(const f of fl){f.y+=f.v*dt;f.p+=dt;if(f.y>1.02){f.y=-.02;f.x=Math.random()}const x=(f.x+Math.sin(f.p)*.01)*w;cx.beginPath();cx.arc(x,f.y*h,f.r,0,6.283);cx.fill()}}
    requestAnimationFrame(tick)};requestAnimationFrame(tick);
   const hb=document.querySelector('header .stats');if(hb){const b=document.createElement('button');b.className='btn';b.id='snowB';b.title='Neige de Noël';b.textContent=on?'❄️':'☀️';b.onclick=()=>{on=!on;window.XMAS_HAT=on;b.textContent=on?'❄️':'☀️';try{localStorage.setItem('dl_snow',on?'1':'0')}catch(e){}};hb.appendChild(b)}}}}
+// ================================================================ mise à jour « cerveau » : salle Quiz, défi du jour, album, tournoi réflexe, quiz musique, boules de neige
+{const st=document.createElement('style');st.textContent=`.qzth{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:8px 0}.qzth .btn{font-size:13px;padding:8px 6px}
+.qzq{font-size:19px;font-weight:800;text-align:center;margin:12px 4px;line-height:1.35}.qzlv{display:inline-block;font-size:12px;border-radius:8px;padding:2px 8px;background:#ffffff14;margin-left:6px}
+.alb{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px;margin:8px 0}.alb div{background:#ffffff0e;border-radius:10px;padding:6px 4px;text-align:center;font-size:11px;line-height:1.2}.alb div b{display:block;font-size:26px}.alb .no{opacity:.35;filter:grayscale(1)}
+.rxpad{height:180px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;cursor:pointer;user-select:none;margin:8px 0;transition:background .1s}.rxpad.wait{background:#5a1f2e}.rxpad.go{background:#1f8a4c}.rxpad.idle{background:#ffffff10;font-size:18px}
+.dfdots{display:flex;gap:6px;justify-content:center;margin:6px 0}.dfdots i{width:14px;height:14px;border-radius:50%;background:#ffffff22}.dfdots i.ok{background:#3ddc84}.dfdots i.ko{background:#ff5d6c}.dfdots i.cur{outline:2px solid #ffd84a}`;document.head.appendChild(st)}
+const QZ_TH=[['cerveau','🧠 Cerveau'],['mix','🎲 Un peu de tout'],['easy','😄 Facile'],['logique','🧩 Logique & QI'],['enigmes','🕵️ Énigmes'],['emoji','😀 Rébus emojis'],['vraifaux','✅ Vrai ou faux'],['calcul','🧮 Calcul mental'],['anagramme','🔀 Anagrammes'],['musique','🎵 Musique'],['cine','🎬 Ciné & mangas'],['jv','🎮 Jeux vidéo'],['sport','⚽ Sport'],['geo','🌍 Géographie'],['antilles','🌴 Antilles'],['noel','🎄 Noël']];
+const QZ_LV={1:'🟢 facile',2:'🟡 moyen',3:'🔴 difficile'};
+let defiCur=null,defiLast=null,defiEnd=null,albumData=null,albumTab='cars';
+// ---------------------------------------------------------------- 🧠 salle Quiz
+function openQuizRoom(theme){const s=MG.quiz;const live=s&&s.st!=='end';
+  if(!live&&!theme){openM(`<h2>🧠 Salle Quiz${isSoir('quiz')?' · pièces ×2':''}</h2><div class="mut">8 questions, 20 s chacune. Le premier qui tape la bonne réponse marque (plus tu es rapide, plus tu gagnes ; +2 si c'est 🔴 difficile). Choisis le thème :</div>
+    <div class="qzth">${QZ_TH.map(([k,n])=>`<button class="btn ${k==='cerveau'?'pri':''}" data-qz="${k}">${n}</button>`).join('')}</div>
+    <div class="row"><span class="mut">Niveau des questions cerveau :</span><select id="qzLv"><option value="0">mélangé</option><option value="1">🟢 facile</option><option value="2">🟡 moyen</option><option value="3">🔴 difficile</option></select></div>`,'qzpick');
+    mbox.querySelectorAll('[data-qz]').forEach(b=>b.onclick=()=>{send({t:'mg',g:'quiz',a:'join',theme:b.dataset.qz,lvl:+$('#qzLv').value});openQuizRoom(b.dataset.qz)});return}
+  if(live&&!s.players.includes(ME))send({t:'mg',g:'quiz',a:'join'});
+  openM(`<h2>🧠 Salle Quiz${isSoir('quiz')?' · pièces ×2':''}</h2><div id="qzS"></div><div class="row" style="margin-top:8px"><input id="qzIn" maxlength="60" placeholder="Ta réponse…" style="flex:1" autocomplete="off"><button class="btn pri" id="qzOk">OK</button></div>`,'quiz');
+  const go=()=>{const v=$('#qzIn').value.trim();if(v){send({t:'mg',g:'quiz',a:'guess',v});$('#qzIn').value=''}};$('#qzOk').onclick=go;$('#qzIn').onkeydown=e=>{if(e.key==='Enter')go()};drawQuizRoom()}
+function drawQuizRoom(){if(modalKind!=='quiz')return;const s=MG.quiz;let h='';const el=$('#qzS');if(!el)return;
+  if(!s)h='<div class="mgbig">Ouverture…</div>';else{const inIt=s.players.includes(ME);
+    if(s.st==='lobby')h=`<div class="mgbig">🟡 Départ dans ${mgLeft(s.t)} s</div>${mgBar(s.t,15000)}<div class="mut">Thème : <b>${esc(s.label)}</b> · ouvert par ${esc(s.by||'?')} · ${s.players.length} joueur(s)${inIt?' · tu es inscrit ✓':''}</div>`;
+    else if(s.st==='play')h=`<div class="mut">Question ${s.round}/${s.rounds} · ${esc(s.label)}${s.lvl?`<span class="qzlv">${QZ_LV[s.lvl]}</span>`:''} · ⏱️ ${mgLeft(s.t)} s</div>${mgBar(s.t,20000)}<div class="qzq">${esc(s.q||'')}</div>${s.players.length===1&&inIt?'<button class="btn" id="qzSkip">⏭ Passer</button>':''}`;
+    else if(s.st==='reveal')h=`<div class="qzq">${esc(s.q||'')}</div><div class="mgbig">✅ ${esc(s.ans||'')}</div><div class="mut" style="text-align:center">${s.found?`Trouvé par <b>${esc(s.names[s.found])}</b>`:'⌛ Personne n\'a trouvé'}</div>`;
+    else h=`<div class="mgbig">${s.cancel?esc(s.cancel):'🏆 Partie terminée'}</div>${s.ans?`<div class="mut">Dernière réponse : ${esc(s.ans)}</div>`:''}<button class="btn pri" id="qzAgain" style="margin-top:6px">Nouvelle partie</button>`;
+    h+=mgScores(s)}
+  el.innerHTML=h;const ag=$('#qzAgain');if(ag)ag.onclick=()=>openQuizRoom();const sk=$('#qzSkip');if(sk)sk.onclick=()=>send({t:'mg',g:'quiz',a:'skip'});
+  const inp=$('#qzIn');if(inp&&s&&s.st==='play'&&document.activeElement!==inp&&!('ontouchstart' in window))inp.focus()}
+// ---------------------------------------------------------------- 📅 défi cerveau du jour
+function openDefi(){const d=MG.defi;const done=d&&d.doneIds.includes(ME);
+  openM(`<h2>📅 Défi cerveau du jour</h2><div class="mut">5 questions, les mêmes pour tout le monde aujourd'hui (2 🟢, 2 🟡, 1 🔴), 30 s chacune, <b>une seule tentative</b>. 10 🪙 par bonne réponse, +30 🪙 si tu fais 5/5. Classement : bonnes réponses, puis temps total.</div><div id="dfS"></div><div class="mut" style="margin:10px 0 4px">🏆 CLASSEMENT DU JOUR${d?` · ${d.players} joueur(s)`:''}</div><div id="dfTop"></div>`,'defi');
+  drawDefi();if(!done&&!defiEnd)$('#dfS').innerHTML='<button class="btn pri" id="dfGo" style="width:100%">▶️ Commencer le défi</button>';const g=$('#dfGo');if(g)g.onclick=()=>{defiEnd=null;defiLast=null;send({t:'mg',g:'defi',a:'start'})}}
+function drawDefiTop(){const t=$('#dfTop');if(!t)return;const d=MG.defi;const md=['🥇','🥈','🥉'];t.innerHTML=d&&d.top.length?d.top.map((x,i)=>`<div${x.id===ME?' style="color:#ffd84a"':''}>${md[i]||(i+1)+'.'} ${esc(x.n)} · <b>${x.ok}/${d.n}</b> · ${(x.ms/1000).toFixed(1)} s</div>`).join(''):'<div class="mut">Personne encore : sois le premier !</div>'}
+function drawDefi(){if(modalKind!=='defi')return;drawDefiTop();const el=$('#dfS');if(!el)return;
+  if(defiEnd){el.innerHTML=`<div class="mgbig">${defiEnd.ok}/${defiEnd.n} ${defiEnd.ok===defiEnd.n?'🧠🔥':defiEnd.ok>=3?'👏':'💪'}</div><div class="mut" style="text-align:center">${defiEnd.already?'Tu as déjà fait le défi aujourd\'hui. ':''}Temps : ${(defiEnd.ms/1000).toFixed(1)} s${defiEnd.gain?` · +${defiEnd.gain} 🪙`:''}${defiEnd.rank?` · ${defiEnd.rank}e du jour`:''}<br>Nouveau défi demain !</div>`;return}
+  if(!defiCur)return;const q=defiCur;const dots=Array.from({length:q.n},(_,i)=>`<i class="${i<q.hist.length?(q.hist[i]?'ok':'ko'):i===q.i?'cur':''}"></i>`).join('');
+  el.innerHTML=`<div class="dfdots">${dots}</div><div class="mut">Question ${q.i+1}/${q.n}<span class="qzlv">${QZ_LV[q.lvl]||''}</span> · ⏱️ <span id="dfT">${mgLeft(q.dl)}</span> s</div>${mgBar(q.dl,30000)}<div class="qzq">${esc(q.q)}</div>
+    ${defiLast?`<div class="mut" style="text-align:center">${defiLast.ok?'✅ Bonne réponse !':`❌ ${defiLast.late?'Trop tard':'Raté'} · c'était <b>${esc(defiLast.show)}</b>`}</div>`:''}
+    <div class="row" style="margin-top:8px"><input id="dfIn" maxlength="60" placeholder="Ta réponse…" style="flex:1" autocomplete="off" ${defiLast&&defiLast.i===q.i?'disabled':''}><button class="btn pri" id="dfOk">OK</button><button class="btn" id="dfPass">Passer</button></div>`;
+  const go=()=>{const v=$('#dfIn').value.trim();if(!v||defiLast&&defiLast.i===q.i)return;send({t:'mg',g:'defi',a:'ans',v})};$('#dfOk').onclick=go;$('#dfIn').onkeydown=e=>{if(e.key==='Enter')go()};$('#dfPass').onclick=()=>{if(!(defiLast&&defiLast.i===q.i))send({t:'mg',g:'defi',a:'pass'})};
+  if(!(defiLast&&defiLast.i===q.i)&&!('ontouchstart' in window))$('#dfIn').focus()}
+// ---------------------------------------------------------------- 📖 album
+function openAlbum(){albumData=null;openM(`<h2>📖 Mon album</h2><div class="mut">Collectionne voitures, animaux, meubles et badges. Récompense à la moitié de chaque page, et une grosse à la page complète !</div><div id="albS"><div class="mgbig">Ouverture…</div></div>`,'album');send({t:'mg',g:'album',a:'get'})}
+function drawAlbum(){if(modalKind!=='album'||!albumData)return;const el=$('#albS');if(!el)return;const pg=albumData.pages.find(x=>x.k===albumTab)||albumData.pages[0];
+  el.innerHTML=`<div class="tabs2" style="flex-wrap:wrap">${albumData.pages.map(x=>`<button class="btn ${x.k===pg.k?'on':''}" data-at="${x.k}">${x.e} ${esc(x.n)} ${x.have}/${x.tot}</button>`).join('')}</div>
+    <div class="mgtimer"><i style="width:${pg.have/pg.tot*100}%"></i></div>
+    <div class="row" style="gap:6px;margin:6px 0">${pg.half?'<span class="mut">✓ Moitié réclamée</span>':`<button class="btn ${pg.have*2>=pg.tot?'gold':''}" data-cl="h" ${pg.have*2>=pg.tot?'':'disabled'}>½ page : +${albumData.r.half} 🪙</button>`}${pg.full?'<span class="mut">✓ Page complète réclamée</span>':`<button class="btn ${pg.have>=pg.tot?'gold':''}" data-cl="f" ${pg.have>=pg.tot?'':'disabled'}>Page complète : +${albumData.r.full} 🪙</button>`}</div>
+    <div class="alb">${pg.items.map(([e,n,h])=>`<div class="${h?'':'no'}" title="${esc(n)}"><b>${h?e:'❔'}</b>${esc(n)}</div>`).join('')}</div>`;
+  el.querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{albumTab=b.dataset.at;drawAlbum()});el.querySelectorAll('[data-cl]').forEach(b=>b.onclick=()=>send({t:'mg',g:'album',a:'claim',k:pg.k,lv:b.dataset.cl}))}
+// ---------------------------------------------------------------- ⚡ tournoi réflexe
+function openReflex(){const s=MG.reflex;if(!s||s.st==='end'||!s.players.includes(ME))send({t:'mg',g:'reflex',a:'join'});
+  openM(`<h2>⚡ Tournoi réflexe</h2><div class="mut">5 manches. Attends que le pavé devienne <b style="color:#3ddc84">VERT</b> puis tape le plus vite possible (ou espace). Trop tôt = faux départ. Le plus rapide de chaque manche marque le plus de points.</div><div id="rxS"></div>`,'reflex');drawReflex()}
+function rxTap(){const s=MG.reflex;if(s&&(s.st==='ready'||s.st==='go')&&s.players.includes(ME)){send({t:'mg',g:'reflex',a:'tap'});const p=$('#rxPad');if(p){p.className='rxpad idle';p.textContent=s.st==='go'?'✅ Envoyé !':'🚫 Trop tôt…'}}}
+function drawReflex(){if(modalKind!=='reflex')return;const s=MG.reflex,el=$('#rxS');if(!el)return;let h='';
+  if(!s)h='<div class="mgbig">Ouverture…</div>';
+  else if(s.st==='lobby')h=`<div class="mgbig">🟡 Départ dans ${mgLeft(s.t)} s</div>${mgBar(s.t,20000)}<div class="mut">${s.players.length} joueur(s) · 2 minimum</div>`;
+  else if(s.st==='ready'||s.st==='go')h=`<div class="mut">Manche ${s.round}/${s.rounds}</div><div class="rxpad ${s.st==='go'?'go':'wait'}" id="rxPad">${s.st==='go'?'TAPE !':'Attends le vert…'}</div>`;
+  else if(s.st==='reveal')h=`<div class="mut">Manche ${s.round}/${s.rounds}</div><div class="rxpad idle">${s.last&&s.last.length?s.last.map((x,i)=>`${['🥇','🥈','🥉'][i]||''} ${esc(x.n)} · ${x.ms} ms`).join('<br>'):'Personne n\'a tapé à temps 😴'}</div>`;
+  else h=`<div class="mgbig">${s.cancel?esc(s.cancel):'🏆 Tournoi terminé'}</div><button class="btn pri" id="rxAgain">Nouveau tournoi</button>`;
+  if(s)h+=mgScores(s);el.innerHTML=h;const pad=$('#rxPad');if(pad)pad.onpointerdown=e=>{e.preventDefault();rxTap()};const ag=$('#rxAgain');if(ag)ag.onclick=()=>send({t:'mg',g:'reflex',a:'join'});
+  if(s&&s.st==='go')sfx&&sfx('coin')}
+document.addEventListener('keydown',e=>{if(modalKind==='reflex'&&e.code==='Space'){e.preventDefault();rxTap()}});
+// ---------------------------------------------------------------- branchements
+{const _mgOn=mgOn;mgOn=function(m){if(m.t==='mg'&&['quiz','defi','reflex'].includes(m.g)){const prev=MG[m.g];MG[m.g]=m.s;
+    if(m.g==='quiz'){if(modalKind==='quiz')drawQuizRoom();else if(m.s&&m.s.st==='lobby'&&!(prev&&prev.id===m.s.id)&&!m.s.players.includes(ME)&&['gaming','arcade','studio'].includes(cur))actionBar(`🧠 Salle Quiz (${m.s.label}) : une partie commence !`,'Jouer',()=>openQuizRoom())}
+    if(m.g==='defi'){if(modalKind==='defi')drawDefiTop()}
+    if(m.g==='reflex'){if(modalKind==='reflex')drawReflex();else if(m.s&&m.s.st==='lobby'&&!(prev&&prev.id===m.s.id)&&!m.s.players.includes(ME)&&cur==='gaming')actionBar('⚡ Un tournoi réflexe commence !','Jouer',openReflex)}
+    const ph=s=>s?(s.st==='end'?'e':'l'):'n';if(cur==='gaming'&&(ph(prev)!==ph(m.s)||m.g==='defi'))renderPanel();return}
+  if(m.t==='defiQ'){defiCur={...m,hist:(defiCur&&defiCur.hist&&m.i>0)?defiCur.hist:[]};defiEnd=null;if(defiLast&&defiLast.i!==m.i)defiLast=null;if(modalKind!=='defi')openDefi();else drawDefi();return}
+  if(m.t==='defiR'){if(defiCur){defiLast={...m,i:defiCur.i};defiCur.hist.push(m.ok?1:0)}sfx&&sfx(m.ok?'coin':'pop');drawDefi();return}
+  if(m.t==='defiEnd'){defiEnd=m;defiCur=null;defiLast=null;if(m.ok===m.n)try{boom()}catch(e){}if(modalKind!=='defi')openDefi();else drawDefi();return}
+  if(m.t==='album'){albumData=m;drawAlbum();return}
+  return _mgOn(m)}}
+{const _gc=gamesCards;gamesCards=function(p,k){_gc(p,k);const b=(id,f)=>{const e=p.querySelector('#'+id);if(e)e.onclick=f};
+  if(k==='gaming'){const q=MG.quiz,d=MG.defi,r=MG.reflex;const qLive=q&&q.st!=='end',done=d&&d.doneIds.includes(ME);
+    p.insertAdjacentHTML('afterbegin',`<div class="card mgc"><h3>🧠 Salle Quiz${isSoir('quiz')?' · ×2':''} <span class="r mut">le jeu phare de La Maison</span></h3>
+      <div class="mut" style="margin-bottom:8px">${qLive?`Partie en cours : <b>${esc(q.label)}</b> · ${q.players.length} joueur(s)`:'Logique, énigmes, rébus, calcul, culture… 8 questions, le plus rapide marque. Seul ou à plusieurs.'}</div>
+      <div class="games"><button class="btn pri" id="dzQuiz"><b>🧠</b>${qLive?'Rejoindre':'Lancer un quiz'}</button><button class="btn ${done?'':'gold'}" id="dzDefi"><b>📅</b>Défi du jour${done?' ✓':''}</button><button class="btn pri" id="dzRx"><b>⚡</b>Tournoi réflexe</button></div>
+      <div class="mut" style="margin-top:8px">📅 Défi du jour : ${d?`${d.players} joueur(s)${d.top[0]?` · en tête : ${esc(d.top[0].n)} (${d.top[0].ok}/${d.n})`:''}`:'…'} · ⚡ Réflexe : 2 joueurs minimum</div></div>`);
+    b('dzQuiz',()=>{if(myRoom()!=='gaming')goRoom('gaming');openQuizRoom()});b('dzDefi',openDefi);b('dzRx',()=>{if(myRoom()!=='gaming')goRoom('gaming');openReflex()})}
+  if(k==='studio'){p.insertAdjacentHTML('beforeend',`<div class="card mgc"><h3>🎤 Jeux musicaux du studio</h3><div class="games" style="grid-template-columns:1fr 1fr"><button class="btn pri" id="dzMus"><b>🎤</b>Quiz musique</button><button class="btn pri" id="dzMel"><b>🎵</b>Devine la mélodie</button></div><div class="mut" style="margin-top:8px">Quiz musique : artistes, titres, paroles célèbres… dans la salle Quiz. Mélodie : reconnais l'air joué note par note.</div></div>`);
+    b('dzMus',()=>{const q=MG.quiz;if(q&&q.st!=='end')return openQuizRoom();send({t:'mg',g:'quiz',a:'join',theme:'musique'});openQuizRoom('musique')});b('dzMel',()=>{send({t:'mg',g:'melodie',a:'join'});openMel()})}
+  if(k==='arcade'){p.insertAdjacentHTML('beforeend',`<div class="card"><h3>🧠 Envie de quiz ?</h3><div class="row"><button class="btn pri" id="dzQuiz2">🧠 Salle Quiz</button><button class="btn" id="dzDefi2">📅 Défi du jour</button><button class="btn" id="dzAlb2">📖 Mon album</button></div></div>`);b('dzQuiz2',()=>openQuizRoom());b('dzDefi2',openDefi);b('dzAlb2',openAlbum)}
+  if(k&&k.startsWith('home:')&&k==='home:'+ME){p.insertAdjacentHTML('afterbegin',`<div class="card"><h3>📖 Mon album <span class="r mut">collection</span></h3><div class="mut" style="margin-bottom:8px">Voitures, animaux, meubles, badges : remplis les pages pour gagner des pièces.</div><button class="btn gold" id="dzAlb" style="width:100%">📖 Ouvrir mon album</button></div>`);b('dzAlb',openAlbum)}}}
+{const _pf=profile;profile=function(id){_pf(id);if(id===ME||!PROF[id]||!(new Date().getMonth()===11||new Date().getMonth()===0&&new Date().getDate()<=6))return;
+  const row=mbox.querySelector('#pw');if(!row)return;row.parentNode.insertAdjacentHTML('beforeend','<button class="btn" id="psnow">☃️ Boule de neige</button>');$('#psnow').onclick=()=>send({t:'mg',g:'neige',id})}}
+setInterval(()=>{if(modalKind==='quiz'){const s=MG.quiz;if(s&&(s.st==='lobby'||s.st==='play')){const i=document.querySelector('#qzS .mgtimer i');if(i)i.style.width=Math.max(0,Math.min(100,(s.t-Date.now()-clockSkew)/(s.st==='lobby'?15000:20000)*100))+'%';drawQuizRoomTime(s)}}
+  if(modalKind==='reflex'){const s=MG.reflex;if(s&&s.st==='lobby')drawReflex()}
+  if(modalKind==='defi'&&defiCur){const t=$('#dfT');if(t)t.textContent=mgLeft(defiCur.dl);const i=document.querySelector('#dfS .mgtimer i');if(i)i.style.width=Math.max(0,Math.min(100,(defiCur.dl-Date.now()-clockSkew)/30000*100))+'%';
+    if(defiCur.dl-Date.now()-clockSkew<-500&&!(defiLast&&defiLast.i===defiCur.i)){defiLast={ok:false,late:true,show:'…',i:defiCur.i};send({t:'mg',g:'defi',a:'pass'})}}},500);
+{const _om=onMsg;onMsg=function(m){if(m&&['defiQ','defiR','defiEnd','album'].includes(m.t))return mgOn(m);return _om(m)}}
+if(window.__dl)window.__dl.ev=code=>eval(code); // tests locaux uniquement (localhost)
+function drawQuizRoomTime(s){const el=$('#qzS');if(!el)return;const big=el.querySelector('.mgbig');if(s.st==='lobby'&&big)big.textContent=`🟡 Départ dans ${mgLeft(s.t)} s`;const m=el.querySelector('.mut');if(s.st==='play'&&m)m.innerHTML=m.innerHTML.replace(/⏱️ \d+ s/,`⏱️ ${mgLeft(s.t)} s`)}
+
 frame();start();
 
 })();
