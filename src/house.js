@@ -925,6 +925,7 @@ export class House extends DurableObject {
         if (await this.plusButton(k, to, me, follow)) return;
         if (await this.vague1Button(k, to, me, follow)) return;
         if (await this.vague4Button(k, to, me, follow)) return;
+        if (await this.villeButton(k, to, me, follow)) return;
         if (k === 'ev') {
           const e = (this.world.events || {})[to]; if (!e) return follow({ content: '⌛ Cette soirée est terminée.', flags: 64 });
           e.yes = e.yes.filter(x => x !== me.id); e.maybe = e.maybe.filter(x => x !== me.id);

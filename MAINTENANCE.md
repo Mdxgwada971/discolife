@@ -16,3 +16,5 @@
 - Monde ouvert 3D dans `public/ville3d.js` (module chargé à la demande), moteur `public/vendor/three.module.min.js` (Three.js r170, ne pas modifier).
 - Logique serveur dans `src/ville.js` (métiers, services sur place, livraisons, braquages en direct, PNJ). Les lieux `SPOTS`, `HEIST`, `HOUSES` doivent rester identiques dans les deux fichiers.
 - Test local : `window.__v3d._dbg()` (setPos, setHour, setYaw, setD) ; Playwright avec `--use-angle=swiftshader --enable-unsafe-swiftshader` pour le WebGL.
+- Économie de la ville (pièces Discolife, les mêmes partout) : tenues (Mode Caraïbes), terrains à bâtir et 10 niveaux de maison (HLEVELS), stands (revenus quand le propriétaire est en ville, plafond par jour), véhicules (trottinette, scooter, moto + voiture du garage, essence), projets collectifs financés par dons (PROJ). Résumé visible dans /profil (section « En ville »).
+- `devcoins` (100 000 pièces) ne marche qu'en local avec `--var DEV:1` : ne jamais ajouter DEV dans wrangler.toml.
