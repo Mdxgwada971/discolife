@@ -11,3 +11,8 @@
 4. Idées : ajouter seulement si c'est simple et sans risque, sinon status "info" pour dire que c'est noté pour plus tard.
    Jamais de monétisation. Ne jamais toucher aux secrets (BOT_TOKEN, HENRIK_KEY…). Le combo secret de la Sportive GT reste secret.
 5. Commit + push sur main (déploiement automatique Cloudflare), vérifier `gh api repos/Mdxgwada971/discolife/commits/<sha>/check-runs`.
+
+## Ville 3D (salon 🌴 ville)
+- Monde ouvert 3D dans `public/ville3d.js` (module chargé à la demande), moteur `public/vendor/three.module.min.js` (Three.js r170, ne pas modifier).
+- Logique serveur dans `src/ville.js` (métiers, services sur place, livraisons, braquages en direct, PNJ). Les lieux `SPOTS`, `HEIST`, `HOUSES` doivent rester identiques dans les deux fichiers.
+- Test local : `window.__v3d._dbg()` (setPos, setHour, setYaw, setD) ; Playwright avec `--use-angle=swiftshader --enable-unsafe-swiftshader` pour le WebGL.

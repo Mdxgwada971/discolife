@@ -1604,6 +1604,7 @@ function villePanel(){const p=$('#panel');const V=VILLE;
   let st;if(M.jail)st=`🚔 En cellule encore <b>${vMin(M.jail)} min</b>`;else if(M.n>=M.max)st=`😴 ${M.max} services faits aujourd'hui : repos jusqu'à demain`;else if(M.next>now_)st=`⏳ Prochain service dans <b>${vMin(M.next)} min</b> · ${M.n}/${M.max} aujourd'hui`;else st=`✅ Prêt pour un service · ${M.n}/${M.max} aujourd'hui`;
   const canWork=!M.jail&&M.n<M.max&&M.next<=now_;const hon=V.bonus&&J[V.bonus];
   p.innerHTML=`<div class="card"><h3>🌴 La Ville</h3>
+    <button class="btn pri" id="v3dGo" style="width:100%;padding:14px;font-size:17px;margin:4px 0 10px">🎮 Entrer dans la ville (monde 3D)</button>
     <div style="font-size:15px;margin:4px 0 8px">${mine?`Ton métier : <b>${mine.e} ${esc(mine.n)}</b>`:'Tu es <b>sans emploi</b> : choisis un métier ci-dessous (ou fais des petits boulots à 15 🪙).'}</div>
     <div class="mut">${st}</div>
     <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn pri" id="vWork" ${canWork?'':'disabled'}>${M.job==='casseur'?'🦹 Préparer un coup':mine?'💼 Commencer mon service':'🧹 Petit boulot'}</button>${mine?'<button class="btn" id="vQuit">Démissionner</button>':''}</div>
@@ -1614,7 +1615,7 @@ function villePanel(){const p=$('#panel');const V=VILLE;
     <div class="vjobs">${V.jobs.map(j=>{const full=j.names.length>=j.places;return `<button class="vjob ${M.job===j.k?'mine':''} ${full&&M.job!==j.k?'full':''} ${V.bonus===j.k?'hon':''}" data-vj="${j.k}"><span class="e">${j.e}</span><b>${esc(j.n)}</b>${j.names.length}/${j.places} place${j.places>1?'s':''} · ${j.pay?j.pay+' 🪙':'butin ?'}<div class="who">${esc(j.names.join(', ')||'libre')}</div></button>`}).join('')}</div></div>
   <div class="card mut">💬 Dans la rue, touche un habitant pour lui parler : <b>Jorel</b>, <b>Mamie Colette</b>, <b>Tonton Max</b> ou <b>Odette</b>. Ils ont toujours quelque chose à dire… (une fois toutes les 30 min chacun)</div>`;
   const b=(id,f)=>{const e=p.querySelector('#'+id);if(e)e.onclick=f};
-  b('vWork',()=>{villeTalkN=null;send({t:'mg',g:'ville',a:'work'})});b('vQuit',()=>villeAsk('Démissionner ?',`Tu vas quitter ton poste de ${mine.e} ${mine.n}. Ta place sera libre pour quelqu'un d'autre.`,['Oui, je démissionne','Non'],i=>{if(i===0)send({t:'mg',g:'ville',a:'quit'})}));
+  b('v3dGo',openVille3D);b('vWork',()=>{villeTalkN=null;send({t:'mg',g:'ville',a:'work'})});b('vQuit',()=>villeAsk('Démissionner ?',`Tu vas quitter ton poste de ${mine.e} ${mine.n}. Ta place sera libre pour quelqu'un d'autre.`,['Oui, je démissionne','Non'],i=>{if(i===0)send({t:'mg',g:'ville',a:'quit'})}));
   b('vBonus',()=>send({t:'mg',g:'ville',a:'bonus',job:$('#vBonusSel').value}));
   p.querySelectorAll('[data-vj]').forEach(e=>e.onclick=()=>{const j=J[e.dataset.vj];if(M.job===j.k)return toast(`Tu es déjà ${j.n.toLowerCase()} 😉`);if(j.names.length>=j.places)return toast(`Plus de place comme ${j.n.toLowerCase()} pour l'instant`);
     const info=j.k==='maire'?'Tu choisis chaque jour un métier à l\'honneur (paie ×1,5). Mandat de 3 jours.':j.k==='policier'?'Après chaque service, tu es de garde 1 h : tu arrêtes les casseurs et touches leur amende.':j.k==='casseur'?'Tu tentes des coups à l\'épicerie ou à la banque. Si un policier est de garde, tu risques l\'amende et 1 h de cellule !':`Un service toutes les 30 min, ${j.pay} 🪙 environ (plus si tu fais le bon choix).`;
@@ -1626,7 +1627,14 @@ function villeDlg(d){const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
   openM(`<h2>${esc(d.who)}</h2><div class="vdlg">${md(d.text)}</div>${d.opts?`<div class="vopts">${d.opts.map((o,i)=>`<button class="btn ${i===0?'pri':''}" data-vo="${i}">${esc(o)}</button>`).join('')}</div>`:''}`,'vdlg');
   const talkN=villeTalkN;mbox.querySelectorAll('[data-vo]').forEach(e=>e.onclick=()=>{const o=+e.dataset.vo;if(talkN)send({t:'mg',g:'ville',a:'talk',n:talkN,o});else send({t:'mg',g:'ville',a:'ans',o})});villeTalkN=null}
 {const _rp=renderPanel;renderPanel=function(){if(cur==='ville')return villePanel();return _rp()}}
-{const _om=onMsg;onMsg=function(m){if(m&&m.t==='ville'){VILLE=m.s;if(m.dlg)villeDlg(m.dlg);if(cur==='ville')villePanel();return}return _om(m)}}
+// ---- la ville en 3D (monde ouvert) : chargée à la demande
+let V3D=null,v3dLoading=false;
+function openVille3D(){if(V3D){V3D.open();return}if(v3dLoading)return;v3dLoading=true;toast('🌴 Chargement de la ville…');
+  import('./ville3d.js').then(mod=>{V3D=mod.createVille({send,me:()=>ME,prof:id=>PROF[id],avatar:id=>{const p=PROF[id];return p?avatarSrc(p):null},amb:()=>ambState(now()),
+    seen:()=>{const s=store.get('v3dSeen',0);store.set('v3dSeen',1);return s},onClose:()=>{if(cur==='ville')villePanel()}});window.__v3d=V3D;V3D.open()}).catch(e=>{toast('Impossible de charger la ville 3D : '+e.message);repErr('ville3d '+e.message,'import')}).finally(()=>v3dLoading=false)}
+{const _om=onMsg;onMsg=function(m){if(m&&['vp','vall','vleave','vsay','valarm'].includes(m.t)){if(V3D&&V3D.isOpen())V3D.onMsg(m);return}
+  if(m&&m.t==='ville'){VILLE=m.s;if(V3D&&V3D.isOpen()){V3D.onMsg(m);return}if(m.dlg)villeDlg(m.dlg);if(cur==='ville')villePanel();return}return _om(m)}}
+{const _sv=switchView;switchView=function(k){_sv(k);if(k==='ville')setTimeout(openVille3D,350)}}
 setInterval(()=>{if(cur==='ville'&&VILLE&&document.visibilityState==='visible'&&!document.activeElement?.closest?.('#panel select'))villePanel()},20000);
 if(window.__dl)window.__dl.ville=()=>({hit:VPNJ_HIT,V:VILLE,cur});
 cv.addEventListener('click',e=>{if(cur!=='ville')return;const [sx,sy]=cvXY(e);let best=null,bd=46;for(const h of VPNJ_HIT){const d=Math.hypot(h.x-sx,h.y-sy);if(d<bd){bd=d;best=h}}

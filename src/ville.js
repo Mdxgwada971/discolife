@@ -101,6 +101,18 @@ const DEVINETTES = [
 ];
 export const PNJ = { jorel: 'Jorel', colette: 'Mamie Colette', max: 'Tonton Max', odette: 'Odette' };
 
+// ------------------------------------------------------------------ plan de la ville 3D (le même que dans public/ville3d.js, en mètres)
+export const SPOTS = { mairie: [-20, -16.5, '🏛️ la mairie'], commissariat: [28, -18.5, '👮 le commissariat'], hopital: [-20, 23.5, '🏥 l\'hôpital'], banque: [13, -18.5, '🏦 la banque'],
+  epicerie: [-66, -19.5, '🛒 l\'épicerie'], garage: [13, -57.5, '🔧 le garage'], concession: [28, -57.5, '🚗 la concession'], ponton: [121, -20, '🎣 le bout du ponton'],
+  port: [54, -17.5, '📦 l\'entrepôt du port'], kafe: [-53, -19.5, '🍹 le Ti Kafé'] };
+const JOBSPOT = { maire: 'mairie', policier: 'commissariat', medecin: 'hopital', infirmier: 'hopital', banquier: 'banque', epicier: 'epicerie', mecanicien: 'garage',
+  pecheur: 'ponton', docker: 'port', serveur: 'kafe', vendeur: 'concession' };
+const HEIST = { banque: [13, -31.5, 'la banque', 1], epicerie: [-66, -30.5, 'l\'épicerie', 0] };
+const RES = [[0, 0, 'rue des Flamboyants'], [1, 0, 'rue des Hibiscus'], [3, 0, 'chemin du Morne'], [0, 2, 'rue des Cannes'], [0, 3, 'allée des Manguiers'], [1, 3, 'rue de l\'École'], [2, 3, 'rue du Lagon'], [3, 3, 'boulevard de la Plage']];
+export const HOUSES = []; RES.forEach(([i, j, rue]) => { const cx = -60 + 40 * i, cz = -60 + 40 * j; [[-7, -6], [7, -6], [-7, 6], [7, 6]].forEach(([dx, dz], k) => HOUSES.push({ x: cx + dx, z: cz + dz + 5, addr: `${2 + k * 2 + i * 10} ${rue}` })); });
+const NEAR = 7, HEIST_T = 20000;
+const dist = (a, x, z) => Math.hypot(a.x - x, a.z - z);
+
 export function installVille(House) {
   const origMsg = House.prototype.mgMsg, origSync = House.prototype.mgSync;
   House.prototype.mgMsg = async function (ws, a, p, m) {
@@ -135,14 +147,66 @@ export function installVille(House) {
       });
       const bonus = v.bonus && v.bonus.day === day ? v.bonus.k : null;
       return { jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5),
-        me: { job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, canBonus: !!mine && mine.k === 'maire' && !bonus } };
+        me: { job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
     },
     villeBcast() { for (const ws of this.sockets()) { const id = this.att(ws).id; if (id && this.profiles[id]) this.send(ws, { t: 'ville', s: this.villeView(this.profiles[id]) }); } },
     villeTo(ws, p, dlg) { this.send(ws, { t: 'ville', s: this.villeView(p), ...(dlg ? { dlg } : {}) }); },
     villePay(p, base) { const v = this.V(), mine = v.jobs[p.id], day = parisDay(); const k = mine ? mine.k : null;
       return Math.round(base * (k && v.bonus && v.bonus.day === day && v.bonus.k === k ? 1.5 : 1)); },
 
+    // ---------------------------------------------------------------- présence dans la ville 3D (positions en mémoire seulement)
+    vPos() { return this._vpos = this._vpos || {}; },
+    vIn(id) { const q = this.vPos()[id]; return q && Date.now() - q.t < 12000 ? q : null; },
+    vTown() { const out = []; for (const ws of this.sockets()) { const id = this.att(ws).id; if (id && this.vIn(id)) out.push(ws); } return out; },
+    vBcastTown(m, exceptId) { const s = JSON.stringify(m); for (const ws of this.vTown()) if (this.att(ws).id !== exceptId) { try { ws.send(s); } catch { } } },
+    vNear(id, spot, r = NEAR) { const q = this.vIn(id); return q && dist(q, spot[0], spot[1]) <= r; },
+    vPosMsg(a, p, m) {
+      const P = this.vPos(), now = Date.now(), prev = P[a.id]; if (prev && now - prev.t < 90 && !m.f) return;
+      const x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z) || Math.abs(x) > 140 || Math.abs(z) > 140) return;
+      const r = +m.r || 0, mv = [0, 1, 2].includes(m.m) ? m.m : 0, enter = !prev || now - prev.t > 12000;
+      P[a.id] = { x, z, r, m: mv, t: now };
+      this.vBcastTown({ t: 'vp', id: a.id, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, r: Math.round(r * 100) / 100, m: mv, j: (this.V().jobs[a.id] || {}).k || '' }, a.id);
+      if (enter) { const all = []; for (const [id, q] of Object.entries(P)) if (id !== a.id && now - q.t < 12000) all.push([id, q.x, q.z, q.r, (this.V().jobs[id] || {}).k || '']); this.toUser(a.id, { t: 'vall', l: all }); }
+      this.vHeistCheck(a.id);
+    },
+    vHeistCheck(moverId) {
+      const H = this._vheist; if (!H) return; const v = this.V();
+      for (const [cid, h] of Object.entries(H)) {
+        if (h.done) continue; const cq = this.vIn(cid); if (!cq) continue;
+        for (const id of Object.keys(v.duty)) { if (id === cid) continue; const q = this.vIn(id); if (q && dist(q, cq.x, cq.z) < 5) { this.vHeistEnd(cid, id); break; } }
+      }
+    },
+    vHeistStart(ws, p, key) {
+      const v = this.V(), s = this.vilP(p), now = Date.now(), hs = HEIST[key];
+      const copsIn = Object.keys(v.duty).filter(id => id !== p.id && this.vIn(id));
+      if (!copsIn.length) return this.villeHeist(ws, p, hs[3]); // pas de policier dans la ville : on joue au hasard (policiers de garde absents)
+      s.n++; s.next = now + SHIFT; const mine = v.jobs[p.id]; if (mine) mine.w = now; this.save();
+      const H = this._vheist = this._vheist || {}; H[p.id] = { key, t0: now, done: false };
+      for (const id of copsIn) this.toUser(id, { t: 'valarm', x: hs[0], z: hs[1], where: hs[2], id: p.id, end: now + HEIST_T });
+      setTimeout(() => this.vHeistEnd(p.id, null), HEIST_T + 200);
+      this.villeTo(ws, p, { who: '🦹 Le coup commence !', text: `Reste près de la porte de ${hs[2]} pendant **20 secondes**… 👮 ${copsIn.length} policier(s) en ville ont reçu l'alarme. Si l'un d'eux te touche, c'est la cellule !`, heist: now + HEIST_T });
+    },
+    vHeistEnd(cid, copId) {
+      const H = this._vheist || {}, h = H[cid]; if (!h || h.done) return; h.done = true; delete H[cid];
+      const p = this.profiles[cid]; if (!p) return; const hs = HEIST[h.key], s = this.vilP(p), now = Date.now(), bank = hs[3] === 1;
+      const ws = this.sockets().find(w => this.att(w).id === cid); const say = d => { if (ws) this.villeTo(ws, p, d); };
+      for (const w of this.vTown()) this.send(w, { t: 'valarm', off: 1, id: cid });
+      if (copId) {
+        const cop = this.profiles[copId]; const fine = Math.min(p.coins, bank ? 80 : 40); p.coins -= fine; s.jail = now + JAIL; const prime = fine + 30; cop.coins += prime; this.addXP(cop, 10);
+        this.toast(copId, `👮 Tu as attrapé ${p.name} ! Prime : +${prime} 🪙`); this.villeNews(`👮 ${cop.name} attrape ${p.name} en plein braquage devant ${hs[2]} !`);
+        this.log('info', 'La ville', `👮 ${cop.name} attrape ${p.name} en plein braquage devant ${hs[2]} !`); this.pushProf(cop); this.pushProf(p); this.save(); this.villeBcast();
+        return say({ who: '🚔 Attrapé !', text: `${cop.name} t'a mis la main dessus ! Amende : ${fine} 🪙 et **1 h de cellule**.` });
+      }
+      if (!this.vNear(cid, hs, 9)) { this.villeNews(`🚨 Braquage raté devant ${hs[2]} : le casseur a pris la fuite.`); this.villeBcast(); return say({ who: '💨 Tu as fui', text: 'Tu t\'es trop éloigné de la porte : le coup est raté, mais personne ne t\'a attrapé.' }); }
+      const gain = this.villePay(p, bank ? 120 + rnd(81) : 50 + rnd(31)); p.coins += gain; this.addXP(p, 6);
+      this.villeNews(`🚨 Braquage réussi à ${hs[2]} ! Le casseur court toujours…`); this.pushProf(p); this.save(); this.villeBcast();
+      return say({ who: '💰 Coup réussi', text: `Les policiers sont arrivés trop tard : tu repars avec **${gain} 🪙** !` });
+    },
+
     async villeMsg(ws, a, p, m) {
+      if (m.a === 'pos') return this.vPosMsg(a, p, m);
+      if (m.a === 'leave') { delete this.vPos()[a.id]; this.vBcastTown({ t: 'vleave', id: a.id }); return; }
+      if (m.a === 'say') { const text = String(m.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); if (!text || this.limited(a.id, 'vsay', 1500) || !this.vIn(a.id)) return; this.vBcastTown({ t: 'vsay', id: a.id, text }); return; }
       if (this.limited(a.id, 'vil', 400)) return;
       const v = this.V(), s = this.vilP(p), now = Date.now(), mine = v.jobs[p.id];
       switch (m.a) {
@@ -169,7 +233,16 @@ export function installVille(House) {
           if (s.n >= MAX_DAY) return this.villeTo(ws, p, { who: '😴 Fin de journée', text: `Tu as déjà fait ${MAX_DAY} services aujourd'hui. Repos ! Reviens demain.` });
           if (now < s.next) return this.villeTo(ws, p, { who: '⏳ Pause', text: `Prochain service dans ${Math.ceil((s.next - now) / 60e3)} min.` });
           const k = mine ? mine.k : 'odd';
-          if (k === 'casseur') { s.sc = { k: 'casseur' }; this.save(); return this.villeTo(ws, p, { who: '🦹 Ton plan', text: `Ce soir, tu tentes un coup ? ${Object.keys(v.duty).length ? `👮 ${Object.keys(v.duty).length} policier(s) de garde en ville…` : 'Aucun policier de garde pour l\'instant.'}`, opts: ['🛒 L\'épicerie (facile, petit butin)', '🏦 La banque (risqué, gros butin)', '🙅 Laisser tomber'] }); }
+          if (!this.vIn(a.id)) return this.villeTo(ws, p, { who: '🌴 La ville', text: 'Les services se font **dans la ville** : entre dans la ville, puis va à ton lieu de travail (il est marqué sur la carte).' });
+          if (k === 'casseur') {
+            const key = Object.keys(HEIST).find(h => this.vNear(a.id, HEIST[h], 6));
+            if (!key) return this.villeTo(ws, p, { who: '🦹 Ton plan', text: 'Va derrière **la banque** (gros butin) ou derrière **l\'épicerie** (petit butin) pour tenter un coup. Les portes arrière sont marquées sur ta carte.' });
+            return this.vHeistStart(ws, p, key);
+          }
+          if (k !== 'odd' && !this.vNear(a.id, SPOTS[JOBSPOT[k]])) return this.villeTo(ws, p, { who: `${J[k].e} ${J[k].n}`, text: `Ton service se passe à **${SPOTS[JOBSPOT[k]][2]}**. Vas-y (c'est marqué sur ta carte) et appuie sur E devant la porte.` });
+          if (k === 'docker') { const h = pickA(HOUSES); s.mis = { x: h.x, z: h.z, addr: h.addr, t0: now }; this.save();
+            return this.villeTo(ws, p, { who: '📦 Livraison', text: `Un colis pour le **${h.addr}** ! Suis le marqueur jaune sur ta carte. Livré en moins de 90 secondes = prime.`, mis: s.mis }); }
+          if (false) { s.sc = { k: 'casseur' }; this.save(); return this.villeTo(ws, p, { who: '🦹 Ton plan', text: `Ce soir, tu tentes un coup ? ${Object.keys(v.duty).length ? `👮 ${Object.keys(v.duty).length} policier(s) de garde en ville…` : 'Aucun policier de garde pour l\'instant.'}`, opts: ['🛒 L\'épicerie (facile, petit butin)', '🏦 La banque (risqué, gros butin)', '🙅 Laisser tomber'] }); }
           const i = rnd(SC[k].length); s.sc = { k, i }; this.save();
           const d = J[k]; return this.villeTo(ws, p, { who: d ? `${d.e} Service de ${d.n.toLowerCase()}` : '🧹 Petit boulot', text: SC[k][i][0], opts: SC[k][i][1] });
         }
@@ -187,6 +260,14 @@ export function installVille(House) {
           const extra = sc.k === 'policier' ? '\n👮 Tu es **de garde** pendant 1 h : si un casseur tente un coup, tu peux l\'arrêter.' : '';
           this.villeTo(ws, p, { who: good ? '✅ Bien joué' : '👌 Service fait', text: `${good ? row[3] : row[4]}\n+${gain} 🪙${tip} · service ${s.n}/${MAX_DAY}${extra}` });
           if (sc.k === 'policier') this.villeBcast(); return;
+        }
+        case 'deliver': {
+          const M = s.mis; if (!M) return this.villeTo(ws, p);
+          if (!this.vNear(a.id, [M.x, M.z], 5)) return this.villeTo(ws, p, { who: '📦 Livraison', text: `Ce n'est pas ici ! Le colis va au **${M.addr}**.`, mis: M });
+          if (now < s.next || s.n >= MAX_DAY) { delete s.mis; return this.villeTo(ws, p); }
+          delete s.mis; const fast = now - M.t0 < 90000; const gain = this.villePay(p, Math.round(J.docker.pay * (fast ? 1.4 : 1)));
+          p.coins += gain; this.addXP(p, fast ? 7 : 4); s.n++; s.next = now + SHIFT; if (mine) mine.w = now; this.played && this.played('ville'); this.pushProf(p); this.save();
+          return this.villeTo(ws, p, { who: '📦 Colis livré', text: `${fast ? 'Super rapide ! ' : ''}Le client signe le bon. +${gain} 🪙 · service ${s.n}/${MAX_DAY}`, mis: null });
         }
         case 'talk': return this.villeTalk(ws, p, String(m.n || ''), m.o);
       }
