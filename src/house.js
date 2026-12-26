@@ -1,8 +1,8 @@
 // La Maison — état partagé du jeu (un seul Durable Object pour tout le serveur)
 import { DurableObject } from 'cloudflare:workers';
 
-export const ROOMS = ['garage', 'gaming', 'chill', 'studio', 'arcade', 'afk'];
-const ROOM_NAME = { garage: 'garage', gaming: 'salle-gaming', chill: 'salon-chill', studio: 'studio', arcade: 'arcade', afk: 'afk' };
+export const ROOMS = ['garage', 'gaming', 'chill', 'studio', 'arcade', 'ville', 'afk'];
+const ROOM_NAME = { garage: 'garage', gaming: 'salle-gaming', chill: 'salon-chill', studio: 'studio', arcade: 'arcade', ville: 'ville', afk: 'afk' };
 export const SHOP = {
   glasses: { p: 40, n: 'Lunettes noires', e: '🕶️', kind: 'acc' }, cap: { p: 50, n: 'Casquette néon', e: '🧢', kind: 'acc' },
   phones: { p: 70, n: 'Casque DJ', e: '🎧', kind: 'acc' }, crown: { p: 150, n: 'Couronne', e: '👑', kind: 'acc' },
@@ -65,6 +65,7 @@ import { installNoel } from './noel.js';
 import { installNoel2 } from './noel2.js';
 import { installNoel3 } from './noel3.js';
 import { installDisco2 } from './disco2.js';
+import { installVille } from './ville.js';
 export class House extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -1200,3 +1201,4 @@ installNoel(House);
 installNoel2(House);
 installNoel3(House);
 installDisco2(House);
+installVille(House);

@@ -1488,6 +1488,149 @@ setInterval(()=>{if(modalKind==='quiz'){const s=MG.quiz;if(s&&(s.st==='lobby'||s
 if(window.__dl)window.__dl.ev=code=>eval(code); // tests locaux uniquement (localhost)
 function drawQuizRoomTime(s){const el=$('#qzS');if(!el)return;const big=el.querySelector('.mgbig');if(s.st==='lobby'&&big)big.textContent=`🟡 Départ dans ${mgLeft(s.t)} s`;const m=el.querySelector('.mut');if(s.st==='play'&&m)m.innerHTML=m.innerHTML.replace(/⏱️ \d+ s/,`⏱️ ${mgLeft(s.t)} s`)}
 
+// ================================================================ 🌴 la Ville : métiers, PNJ, maire, policiers et casseurs (idée VXB City)
+{const st=document.createElement('style');st.textContent=`.vjobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;margin-top:8px}
+.vjob{background:#ffffff0d;border:1px solid #ffffff1a;border-radius:12px;padding:7px 6px;text-align:center;cursor:pointer;font-size:12px;line-height:1.25;color:inherit;font-family:inherit}
+.vjob b{display:block;font-size:13px}.vjob .e{font-size:26px;display:block}.vjob.full{opacity:.5}.vjob.mine{outline:2px solid #ffd84a;background:#ffd84a1a}.vjob.hon{border-color:#3bd16f}
+.vjob .who{color:#c9d2ff;font-size:11px;min-height:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vnews{font-size:13px;line-height:1.6;margin-top:6px}
+.vdlg{font-size:16px;line-height:1.45;margin:10px 2px;white-space:pre-line}.vopts{display:flex;flex-direction:column;gap:7px}.vopts .btn{width:100%;padding:11px}`;document.head.appendChild(st)}
+let VILLE=null,villeSel=null;const VPNJ_HIT=[];
+ROOMS.ville={name:'ville',emo:'🌴',bg:'#0b4a5e',floor:'#5fbf6a',wl:'#3a8f4a',wr:'#3a8f4a',top:'#4fe3ff',neon:['#ffd84a','#4fe3ff','#3bd16f'],
+  spots:[[3.55,3.55,1.35],[5.45,3.6,1.35],[3.6,5.45,1.35],[5.45,5.45,1.35],[6.4,6.7,1.35],[7.9,6.3,1.35],[6.7,7.95,1.35],[2.1,3.6,1.35],[3.6,2.0,1.35]]};
+THEMES.push('ville');
+{const i=ORDER.indexOf('afk');if(i>=0&&!ORDER.includes('ville'))ORDER.splice(i,0,'ville')}
+// ---- petits dessins de la ville
+function vRoof(x,y,z,lx,ly,h,c){const x1=x+lx,y1=y+ly,ym=y+ly/2;
+  poly([[x,y,z],[x1,y,z],[x1,ym,z+h],[x,ym,z+h]],shade(c,.75));poly([[x,y1,z],[x1,y1,z],[x1,ym,z+h],[x,ym,z+h]],shade(c,1.05));poly([[x1,y,z],[x1,y1,z],[x1,ym,z+h]],shade(c,.6))}
+function vHouse(x,y,lx,ly,wall,roof){box(x,y,0,lx,ly,.75,wall);vRoof(x-.08,y-.08,.75,lx+.16,ly+.16,.5,roof);
+  qy(x+.2,x+.45,.05,.5,'#6b3e23',y+ly+.01);poly([[x+lx*.55,y+ly+.01,.35],[x+lx*.85,y+ly+.01,.35],[x+lx*.85,y+ly+.01,.6],[x+lx*.55,y+ly+.01,.6]],'#bfe9ff')}
+function vPalm(x,y,h){const base=P(x,y,0),top=P(x+.15,y-.15,h);if(true){ctx.save();ctx.globalAlpha=.3;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(base[0]+8,base[1]+2,26,9,0,0,7);ctx.fill();ctx.restore()}
+  ctx.save();ctx.strokeStyle='#8a5a2b';ctx.lineWidth=9;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(base[0],base[1]);ctx.quadraticCurveTo(base[0]-10,(base[1]+top[1])/2,top[0],top[1]);ctx.stroke();
+  ctx.strokeStyle='#6b4420';ctx.lineWidth=2;for(let k=.15;k<1;k+=.14){const yy=base[1]+(top[1]-base[1])*k,xx=base[0]+(top[0]-base[0])*k*k-10*k*(1-k)*2;ctx.beginPath();ctx.moveTo(xx-5,yy);ctx.lineTo(xx+5,yy+2);ctx.stroke()}
+  for(let i=0;i<7;i++){const a=i/7*Math.PI*2,dx=Math.cos(a)*48,dy=Math.sin(a)*18-6;ctx.fillStyle=i%2?'#2f9e4f':'#3cbf5f';ctx.beginPath();ctx.moveTo(top[0],top[1]);ctx.quadraticCurveTo(top[0]+dx*.5,top[1]+dy-22,top[0]+dx,top[1]+dy+14);ctx.quadraticCurveTo(top[0]+dx*.5,top[1]+dy-6,top[0],top[1]);ctx.fill()}
+  ctx.fillStyle='#7a4a1c';ctx.beginPath();ctx.arc(top[0]-4,top[1]+6,5,0,7);ctx.arc(top[0]+5,top[1]+7,5,0,7);ctx.fill();ctx.restore()}
+function vSign(txt,x,y,z,col,size,plane){const p=P(x,y,z);ctx.save();ctx.setTransform(.866,plane==='x'?-.5:.5,0,1,p[0],p[1]);ctx.textAlign='center';ctx.font=`900 ${size||20}px system-ui`;ctx.fillStyle=col||'#1b1b2e';ctx.fillText(txt,0,0);ctx.restore()}
+function vLamp(x,y){cyl(x,y,0,1.3,.04,'#2b2f3a');const p=P(x,y,1.35);ctx.fillStyle='#ffe9a8';ctx.beginPath();ctx.arc(p[0],p[1],6,0,7);ctx.fill()}
+const VLAMPS=[[3.75,1.2],[5.25,2.4],[3.75,6.6],[5.25,7.9],[1.2,3.75],[7.6,3.75],[2.4,5.25],[6.8,5.25]];
+STATIC.ville=function(){
+  // mer et ciel
+  const g=ctx.createLinearGradient(0,0,0,1000);g.addColorStop(0,'#8fd8ff');g.addColorStop(.22,'#3fb6d9');g.addColorStop(1,'#0d6f93');ctx.fillStyle=g;ctx.fillRect(0,0,1000,1000);
+  for(let i=0;i<40;i++){ctx.fillStyle='rgba(255,255,255,.18)';const x=(i*173)%1000,y=200+(i*97)%800;ctx.fillRect(x,y,18+(i%3)*10,2)}
+  // île : sable puis herbe
+  poly([[-.7,-.7,0],[9.7,-.7,0],[9.7,9.7,0],[-.7,9.7,0]],'#f2d9a0');poly([[9.7,-.7,0],[9.7,9.7,0],[9.7,9.7,-.35],[9.7,-.7,-.35]],'#c9ab6c');poly([[-.7,9.7,0],[9.7,9.7,0],[9.7,9.7,-.35],[-.7,9.7,-.35]],'#d8bb7c');
+  poly([[0,0,0],[9,0,0],[9,9,0],[0,9,0]],'#63c46c');
+  ctx.save();path([[0,0,0],[9,0,0],[9,9,0],[0,9,0]]);ctx.clip();for(let i=0;i<260;i++){const x=(i*7.31)%9,y=(i*3.77)%9,q=P(x,y,0);ctx.fillStyle=i%2?'rgba(40,120,50,.25)':'rgba(170,240,150,.25)';ctx.fillRect(q[0],q[1],3,2)}ctx.restore();
+  // ponton et bateau
+  box(9.2,6.2,0,1.6,.5,.12,'#a8743f');box(10.1,7,0,.9,.45,.18,'#ffffff','#e8eef5');poly([[10.5,7.2,.18],[10.5,7.2,.8],[10.9,7.2,.25]],'#ff6b6b');
+  // routes en croix + trottoirs
+  poly([[0,3.75,.005],[9,3.75,.005],[9,5.25,.005],[0,5.25,.005]],'#d9dbe3');poly([[3.75,0,.005],[5.25,0,.005],[5.25,9,.005],[3.75,9,.005]],'#d9dbe3');
+  poly([[0,4,.01],[9,4,.01],[9,5,.01],[0,5,.01]],'#3d4250');poly([[4,0,.01],[5,0,.01],[5,9,.01],[4,9,.01]],'#3d4250');
+  for(let i=0;i<9;i+=.7){if(i>3.6&&i<5.2)continue;line([[i,4.5,.02],[Math.min(9,i+.35),4.5,.02]],'#ffd84a',3);line([[4.5,i,.02],[4.5,Math.min(9,i+.35),.02]],'#ffd84a',3)}
+  for(let k=0;k<5;k++){poly([[4.08+k*.18,3.78,.015],[4.18+k*.18,3.78,.015],[4.18+k*.18,3.98,.015],[4.08+k*.18,3.98,.015]],'#fff')}
+  // parc (devant à droite)
+  poly([[5.5,5.5,.012],[8.8,5.5,.012],[8.8,8.8,.012],[5.5,8.8,.012]],'#7fd67f');line([[5.5,7.1,.02],[8.8,7.1,.02]],'#e8d6a8',10);line([[7.1,5.5,.02],[7.1,8.8,.02]],'#e8d6a8',10);
+  // bâtiments du fond vers l'avant
+  vPalm(.35,.4,1.9);vPalm(8.6,.35,1.8);
+  // MAIRIE
+  box(.5,.6,0,2.9,2.2,1.55,'#f3ead8','#e7dcc4');box(.4,.5,1.55,3.1,2.4,.18,'#d8c9a8');
+  poly([[.5,2.9,1.73],[3.5,2.9,1.73],[2,2.9,2.25]],'#efe4cc');vSign('MAIRIE',2,2.92,1.84,'#3a2a1a',22);
+  for(let i=0;i<5;i++)cyl(.8+i*.62,3.0,0,1.55,.09,'#ffffff');box(.4,2.9,0,3.1,.35,.08,'#cfc3a8');
+  cyl(2,1.6,1.73,1.1,.025,'#555');poly([[2,1.6,2.83],[2.7,1.6,2.7],[2,1.6,2.55]],'#3b7bff');poly([[2.23,1.6,2.79],[2.46,1.6,2.74],[2.46,1.6,2.6],[2.23,1.6,2.65]],'#fff');
+  // BANQUE + ÉPICERIE
+  box(5.6,.4,0,2.6,1.5,1.6,'#d9c7a0','#c8b48a');vSign('BANQUE',6.9,1.92,1.2,'#5a3e12',22);qy(6.6,7.2,.02,.85,'#6b4a1a',1.91);
+  box(5.6,2.4,0,2.6,1.05,.95,'#8ad9c2','#6fc4ab');for(let i=0;i<6;i++)poly([[5.6+i*.43,3.45,.95],[5.6+(i+1)*.43,3.45,.95],[5.6+(i+1)*.43,3.75,.72],[5.6+i*.43,3.75,.72]],i%2?'#ffffff':'#ff5c6c');
+  vSign('ÉPICERIE',6.9,3.46,.6,'#0d3b30',18);box(8.45,2.6,0,.4,.8,.35,'#c77a4a','#f0a030');
+  // HÔPITAL + maisons (devant à gauche)
+  box(.5,5.6,0,2.4,1.7,1.4,'#f5f7fa','#e3e7ee');{const p=P(2.91,6.45,1.0);ctx.save();ctx.setTransform(.866,-.5,0,1,p[0],p[1]);ctx.fillStyle='#e53945';ctx.fillRect(-9,-26,18,52);ctx.fillRect(-26,-9,52,18);ctx.restore()}
+  vSign('HÔPITAL',1.7,7.31,1.05,'#c0283a',20);qy(1.2,1.9,.02,.8,'#9ad7ff',7.31);
+  vHouse(.6,7.9,1.2,.9,'#ffe1a8','#d9534f');vHouse(2.25,7.9,1.2,.9,'#b8e6ff','#c2453f');
+  // garage du mécano au fond à droite
+  box(8.4,.4,0,.5,1.7,1.0,'#7d8597','#5f6677');
+  // parc : fontaine, bancs, palmiers
+  cyl(7.1,7.1,0,.22,.65,'#bfc6d6');cyl(7.1,7.1,.22,.02,.55,'#4fc3ff');cyl(7.1,7.1,.2,.6,.08,'#dfe6f2');
+  box(5.8,6.3,0,.7,.22,.25,'#a8743f');box(8.1,7.6,0,.22,.7,.25,'#a8743f');
+  vPalm(5.8,8.5,1.7);vPalm(8.6,5.8,1.9);vPalm(8.55,8.6,1.6);vPalm(3.3,8.7,1.6);vPalm(.4,4.4,0.01+1.5);
+  VLAMPS.forEach(([x,y])=>vLamp(x,y));
+};
+// ---- habitants (PNJ) : ils marchent sur les trottoirs ; on les touche pour leur parler
+const VNPC=[{n:'jorel',name:'Jorel',body:'#ff8a3d',leg:'#3b4a8a',skin:'#6b3e23',hat:null,path:[[5.4,3.65],[8.4,3.65]],sp:.28},
+  {n:'colette',name:'Mamie Colette',body:'#f0f0f0',leg:'#c9b8a0',skin:'#8a5a3a',hat:'#d9d9d9',path:[[3.65,5.5],[3.65,8.5]],sp:.16},
+  {n:'max',name:'Tonton Max',body:'#ffe14f',leg:'#2b2b2b',skin:'#5a3420',hat:'#ff9a2e',path:[[5.4,5.35],[8.6,5.35],[8.6,8.7],[5.35,8.7]],sp:.3},
+  {n:'odette',name:'Odette',body:'#b07cff',leg:'#3a2a5a',skin:'#a86a40',hat:null,path:[[.4,3.65],[3.5,3.65]],sp:.22}];
+function vNpcPos(o,t){const pts=o.path.length===2?[o.path[0],o.path[1]]:o.path.concat([o.path[0]]);const segs=[];let L=0;for(let i=0;i<pts.length-1;i++){const d=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]);segs.push(d);L+=d}
+  let u=(t*o.sp)%(o.path.length===2?2*L:L),back=false;if(o.path.length===2&&u>L){u=2*L-u;back=true}
+  for(let i=0;i<segs.length;i++){if(u<=segs[i]){const k=u/segs[i];return {x:pts[i][0]+(pts[i+1][0]-pts[i][0])*k,y:pts[i][1]+(pts[i+1][1]-pts[i][1])*k,dir:(pts[i+1][0]-pts[i][0]-(pts[i+1][1]-pts[i][1]))*(back?-1:1)>=0?1:-1}}u-=segs[i]}return {x:pts[0][0],y:pts[0][1],dir:1}}
+function vDrawNpc(o,t){const q=vNpcPos(o,t+o.n.length*3);const [fx,fy]=P(q.x,q.y,0);const sw=Math.sin(t*8+o.n.length)*6;
+  ctx.save();ctx.globalAlpha=.3;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(fx,fy,13,5,0,0,7);ctx.fill();ctx.globalAlpha=1;
+  ctx.strokeStyle=o.leg;ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(fx-3,fy-22);ctx.lineTo(fx-3+sw,fy-2);ctx.moveTo(fx+3,fy-22);ctx.lineTo(fx+3-sw,fy-2);ctx.stroke();
+  ctx.fillStyle=o.body;rr(fx-11,fy-48,22,28,7);ctx.fill();ctx.strokeStyle=o.skin;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(fx-11,fy-42);ctx.lineTo(fx-14-sw*.5,fy-26);ctx.moveTo(fx+11,fy-42);ctx.lineTo(fx+14+sw*.5,fy-26);ctx.stroke();
+  ctx.fillStyle=o.skin;ctx.beginPath();ctx.arc(fx,fy-58,10,0,7);ctx.fill();if(o.hat){ctx.fillStyle=o.hat;ctx.beginPath();ctx.ellipse(fx,fy-66,11,6,0,Math.PI,0);ctx.fill();ctx.fillRect(fx-2+q.dir*4,fy-67,q.dir*10,3)}
+  ctx.fillStyle='#fff';ctx.fillRect(fx+q.dir*3-2,fy-60,3,3);
+  ctx.font='800 13px system-ui';ctx.textAlign='center';const w=ctx.measureText(o.name).width;ctx.fillStyle='rgba(20,20,40,.75)';rr(fx-w/2-6,fy-92,w+12,18,9);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(o.name,fx,fy-79);
+  const b=Math.abs(Math.sin(t*3+o.n.length))*4;ctx.font='18px system-ui';ctx.fillText('💬',fx+w/2+12,fy-82-b);ctx.restore();
+  VPNJ_HIT.push({n:o.n,x:fx,y:fy-45,d:q.x+q.y})}
+function vCar(t){const L=11,u=(t*1.1)%(2*L),x=u<L?u-1:2*L-u-1,y=u<L?4.15:4.55,col=u<L?'#ff4f6b':'#3b8bff';if(x<-.9||x>9.2)return;
+  box(x,y-.0,0,.9,.32,.22,col);box(x+.2,y+.02,.22,.45,.28,.16,shade(col,1.2),'#bfe9ff');[[x+.18,y+.33],[x+.7,y+.33]].forEach(([wx,wy])=>{const p=P(wx,wy,.06);ctx.fillStyle='#111';ctx.beginPath();ctx.arc(p[0],p[1],5,0,7);ctx.fill()})}
+const VJOURS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+DYN.ville=function(t){VPNJ_HIT.length=0;
+  // reflets sur la mer
+  ctx.save();for(let i=0;i<14;i++){const ph=(t*.25+i*.37)%1,x=(i*211)%1000,y=(i<7?120+i*25:640+(i-7)*48);if(y>330&&y<620&&x>40&&x<960)continue;ctx.globalAlpha=Math.sin(ph*Math.PI)*.6;ctx.fillStyle='#fff';ctx.fillRect(x+ph*30,y,26,2)}ctx.restore();
+  // jet d'eau
+  {const p=P(7.1,7.1,.8);for(let i=0;i<6;i++){const ph=(t*1.2+i/6)%1;ctx.fillStyle=`rgba(180,230,255,${1-ph})`;ctx.beginPath();ctx.arc(p[0]+Math.cos(i)*ph*22,p[1]+ph*ph*30-ph*14,3,0,7);ctx.fill()}}
+  // voitures et habitants, triés par profondeur
+  const items=VNPC.map(o=>({d:vNpcPos(o,t+o.n.length*3),f:()=>vDrawNpc(o,t)}));items.push({d:{x:4.5,y:4.3},f:()=>vCar(t)});
+  items.sort((a,b)=>(a.d.x+a.d.y)-(b.d.x+b.d.y)).forEach(i=>i.f());
+  // horloge (heure de Paris) et mini-carte
+  const d=parisNow(),A=ambState(t);const hh=String(d.getHours()).padStart(2,'0'),mm=String(d.getMinutes()).padStart(2,'0');const lbl=`${VJOURS[d.getDay()]} ${hh}:${mm}  ${A.rain?'🌧️':A.snow?'❄️':A.night>.2?'🌙':'☀️'}`;
+  ctx.save();ctx.font='900 24px system-ui';const w=ctx.measureText(lbl).width;ctx.fillStyle='rgba(15,20,40,.82)';rr(960-w-28,920,w+28,46,14);ctx.fill();ctx.strokeStyle='#ffffff33';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='left';ctx.fillText(lbl,960-w-14,952);
+  const cx=95,cy=905,R=62;ctx.beginPath();ctx.arc(cx,cy,R,0,7);ctx.fillStyle='#3fb6d9';ctx.fill();ctx.lineWidth=5;ctx.strokeStyle='#0f1428';ctx.stroke();ctx.save();ctx.clip();
+  const mp=(x,y)=>[cx+(x-y)*4.3,cy-26+(x+y)*2.9];const isl=[[-.7,-.7],[9.7,-.7],[9.7,9.7],[-.7,9.7]].map(a=>mp(...a));ctx.beginPath();isl.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fillStyle='#7fd07f';ctx.fill();
+  ctx.strokeStyle='#e9eef5';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(...mp(0,4.5));ctx.lineTo(...mp(9,4.5));ctx.moveTo(...mp(4.5,0));ctx.lineTo(...mp(4.5,9));ctx.stroke();
+  [[2,1.8,'#fff'],[6.9,1.2,'#d9c7a0'],[1.7,6.4,'#ff5c6c']].forEach(([x,y,c])=>{const p=mp(x,y);ctx.fillStyle=c;ctx.fillRect(p[0]-4,p[1]-4,8,8)});
+  VNPC.forEach(o=>{const q=vNpcPos(o,t+o.n.length*3),p=mp(q.x,q.y);ctx.fillStyle=o.body;ctx.beginPath();ctx.arc(p[0],p[1],3,0,7);ctx.fill()});
+  ctx.restore();ctx.fillStyle='#fff';ctx.font='900 14px system-ui';ctx.textAlign='center';ctx.fillText('N',cx+R*.62,cy-R*.62);ctx.restore()};
+// le décor de la ville n'a pas de murs : on dessine seulement la scène
+{const _ri=roomImg;roomImg=function(k){if(k!=='ville')return _ri(k);const key='ville';if(CACHE[key])return CACHE[key];const c=document.createElement('canvas');c.width=c.height=1000;const save=ctx;ctx=c.getContext('2d');STATIC.ville();ctx=save;CACHE[key]=c;return c}}
+{const _da=drawAmbience;drawAmbience=function(V,t){if(V!=='ville')return _da(V,t);const A=ambState(t);
+  if(A.night>0){ctx.save();ctx.globalCompositeOperation='multiply';ctx.fillStyle=`rgba(${A.dusk?'150,110,170':'90,100,170'},1)`;ctx.globalAlpha=A.night*1.4;ctx.fillRect(0,0,1000,1000);ctx.restore();
+    ctx.save();ctx.globalCompositeOperation='lighter';VLAMPS.forEach(([x,y])=>{const p=P(x,y,1.35);const g=ctx.createRadialGradient(p[0],p[1],2,p[0],p[1]+40,90);g.addColorStop(0,`rgba(255,220,140,${A.night*1.6})`);g.addColorStop(1,'rgba(255,220,140,0)');ctx.fillStyle=g;ctx.fillRect(p[0]-90,p[1]-60,180,200)});ctx.restore()}
+  if(A.xmas){VLAMPS.forEach(([x,y],i)=>{const p=P(x,y,1.35);ctx.font='16px system-ui';ctx.textAlign='center';ctx.fillText(i%2?'🎀':'⭐',p[0],p[1]-8)})}}}
+{const _tl=tabsList;tabsList=function(){const l=_tl();if(!l.includes('ville')){const i=l.indexOf('afk');l.splice(i>=0?i:l.length,0,'ville')}return l}}
+// ---- panneau de la ville
+function vMin(ts){return Math.max(1,Math.ceil((ts-Date.now())/60e3))}
+function villePanel(){const p=$('#panel');const V=VILLE;
+  if(!V){p.innerHTML='<div class="card"><h3>🌴 La Ville</h3><div class="mut">Ouverture des portes de la mairie…</div></div>';send({t:'mg',g:'ville',a:'sync'});return}
+  const M=V.me,J=Object.fromEntries(V.jobs.map(j=>[j.k,j])),mine=M.job?J[M.job]:null,now_=Date.now();
+  let st;if(M.jail)st=`🚔 En cellule encore <b>${vMin(M.jail)} min</b>`;else if(M.n>=M.max)st=`😴 ${M.max} services faits aujourd'hui : repos jusqu'à demain`;else if(M.next>now_)st=`⏳ Prochain service dans <b>${vMin(M.next)} min</b> · ${M.n}/${M.max} aujourd'hui`;else st=`✅ Prêt pour un service · ${M.n}/${M.max} aujourd'hui`;
+  const canWork=!M.jail&&M.n<M.max&&M.next<=now_;const hon=V.bonus&&J[V.bonus];
+  p.innerHTML=`<div class="card"><h3>🌴 La Ville</h3>
+    <div style="font-size:15px;margin:4px 0 8px">${mine?`Ton métier : <b>${mine.e} ${esc(mine.n)}</b>`:'Tu es <b>sans emploi</b> : choisis un métier ci-dessous (ou fais des petits boulots à 15 🪙).'}</div>
+    <div class="mut">${st}</div>
+    <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn pri" id="vWork" ${canWork?'':'disabled'}>${M.job==='casseur'?'🦹 Préparer un coup':mine?'💼 Commencer mon service':'🧹 Petit boulot'}</button>${mine?'<button class="btn" id="vQuit">Démissionner</button>':''}</div>
+    ${M.canBonus?`<div style="margin-top:10px"><b>🏛️ Tu es maire !</b> Choisis le métier à l'honneur aujourd'hui (paie ×1,5) :<div class="row" style="margin-top:6px;gap:6px"><select id="vBonusSel">${V.jobs.filter(j=>j.k!=='maire'&&j.k!=='casseur').map(j=>`<option value="${j.k}">${j.e} ${esc(j.n)}</option>`).join('')}</select><button class="btn pri" id="vBonus">Valider</button></div></div>`:''}
+    <div class="mut" style="margin-top:10px">${hon?`⭐ À l'honneur aujourd'hui : <b>${hon.e} ${esc(hon.n)}</b> (paie ×1,5)`:'⭐ Pas encore de métier à l\'honneur aujourd\'hui (c\'est le maire qui choisit).'}<br>👮 Policiers de garde : <b>${V.police}</b>${M.job==='casseur'?' · plus il y en a, plus ton coup est risqué':''}</div>
+    ${V.news.length?`<div class="vnews">${V.news.map(n=>`<div>📰 ${esc(n[1])}</div>`).join('')}</div>`:''}</div>
+  <div class="card"><h3>📋 Tableau des métiers</h3><div class="mut">Touche un métier pour le prendre. Places limitées ; une place se libère si quelqu'un ne travaille pas pendant 3 jours (le maire a un mandat de 3 jours).</div>
+    <div class="vjobs">${V.jobs.map(j=>{const full=j.names.length>=j.places;return `<button class="vjob ${M.job===j.k?'mine':''} ${full&&M.job!==j.k?'full':''} ${V.bonus===j.k?'hon':''}" data-vj="${j.k}"><span class="e">${j.e}</span><b>${esc(j.n)}</b>${j.names.length}/${j.places} place${j.places>1?'s':''} · ${j.pay?j.pay+' 🪙':'butin ?'}<div class="who">${esc(j.names.join(', ')||'libre')}</div></button>`}).join('')}</div></div>
+  <div class="card mut">💬 Dans la rue, touche un habitant pour lui parler : <b>Jorel</b>, <b>Mamie Colette</b>, <b>Tonton Max</b> ou <b>Odette</b>. Ils ont toujours quelque chose à dire… (une fois toutes les 30 min chacun)</div>`;
+  const b=(id,f)=>{const e=p.querySelector('#'+id);if(e)e.onclick=f};
+  b('vWork',()=>{villeTalkN=null;send({t:'mg',g:'ville',a:'work'})});b('vQuit',()=>villeAsk('Démissionner ?',`Tu vas quitter ton poste de ${mine.e} ${mine.n}. Ta place sera libre pour quelqu'un d'autre.`,['Oui, je démissionne','Non'],i=>{if(i===0)send({t:'mg',g:'ville',a:'quit'})}));
+  b('vBonus',()=>send({t:'mg',g:'ville',a:'bonus',job:$('#vBonusSel').value}));
+  p.querySelectorAll('[data-vj]').forEach(e=>e.onclick=()=>{const j=J[e.dataset.vj];if(M.job===j.k)return toast(`Tu es déjà ${j.n.toLowerCase()} 😉`);if(j.names.length>=j.places)return toast(`Plus de place comme ${j.n.toLowerCase()} pour l'instant`);
+    const info=j.k==='maire'?'Tu choisis chaque jour un métier à l\'honneur (paie ×1,5). Mandat de 3 jours.':j.k==='policier'?'Après chaque service, tu es de garde 1 h : tu arrêtes les casseurs et touches leur amende.':j.k==='casseur'?'Tu tentes des coups à l\'épicerie ou à la banque. Si un policier est de garde, tu risques l\'amende et 1 h de cellule !':`Un service toutes les 30 min, ${j.pay} 🪙 environ (plus si tu fais le bon choix).`;
+    villeAsk(`${j.e} Devenir ${j.n.toLowerCase()} ?`,info+(M.job?`\n\nTu quitteras ton poste actuel (${J[M.job].e} ${J[M.job].n}).`:''),['Oui, je prends le poste','Non'],i=>{if(i===0)send({t:'mg',g:'ville',a:'take',job:j.k})})})}
+function villeAsk(who,text,opts,cb){openM(`<h2>${esc(who)}</h2><div class="vdlg">${esc(text)}</div><div class="vopts">${(opts||[]).map((o,i)=>`<button class="btn ${i===0?'pri':''}" data-vo="${i}">${esc(o)}</button>`).join('')}</div>`,'vdlg');
+  mbox.querySelectorAll('[data-vo]').forEach(e=>e.onclick=()=>{closeM();cb&&cb(+e.dataset.vo)})}
+let villeTalkN=null;
+function villeDlg(d){const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  openM(`<h2>${esc(d.who)}</h2><div class="vdlg">${md(d.text)}</div>${d.opts?`<div class="vopts">${d.opts.map((o,i)=>`<button class="btn ${i===0?'pri':''}" data-vo="${i}">${esc(o)}</button>`).join('')}</div>`:''}`,'vdlg');
+  const talkN=villeTalkN;mbox.querySelectorAll('[data-vo]').forEach(e=>e.onclick=()=>{const o=+e.dataset.vo;if(talkN)send({t:'mg',g:'ville',a:'talk',n:talkN,o});else send({t:'mg',g:'ville',a:'ans',o})});villeTalkN=null}
+{const _rp=renderPanel;renderPanel=function(){if(cur==='ville')return villePanel();return _rp()}}
+{const _om=onMsg;onMsg=function(m){if(m&&m.t==='ville'){VILLE=m.s;if(m.dlg)villeDlg(m.dlg);if(cur==='ville')villePanel();return}return _om(m)}}
+setInterval(()=>{if(cur==='ville'&&VILLE&&document.visibilityState==='visible'&&!document.activeElement?.closest?.('#panel select'))villePanel()},20000);
+if(window.__dl)window.__dl.ville=()=>({hit:VPNJ_HIT,V:VILLE,cur});
+cv.addEventListener('click',e=>{if(cur!=='ville')return;const [sx,sy]=cvXY(e);let best=null,bd=46;for(const h of VPNJ_HIT){const d=Math.hypot(h.x-sx,h.y-sy);if(d<bd){bd=d;best=h}}
+  if(best){villeTalkN=best.n;send({t:'mg',g:'ville',a:'talk',n:best.n})}});
 frame();start();
 
 })();
