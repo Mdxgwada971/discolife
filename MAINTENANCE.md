@@ -25,3 +25,11 @@
 - **Villas** (niveau ≥ 6, terrains en ville) : parking des invités (2 places). Pendant une fête : voitures des invités garées, 30 invités max, +25 🪙 par invité et +15 🪙 pour l'hôte.
 - **Circuit des Alizés** : île au nord, reliée par une digue (x = 0). Tours chronométrés côté client (3 points de passage), vérifiés côté serveur (`case 'lap'`, tour ≥ 10 s, véhicule possédé, joueur sur l'île). Top 10 dans `world.ville.circuit`. Récompenses : +20 🪙 au premier tour du jour, +10 🪙 par record perso battu, +100 🪙 pour un record du circuit.
 - Warren a validé que ce circuit dans la ville est une exception à la règle « la course reste en ligne droite simple, sans nitro ni circuit » : cette règle vaut toujours pour la course Discolife existante (ne pas y toucher, pas de nitro).
+
+## Économie (rééquilibrage de décembre 2026) : objectif ≈ 500 🪙/h en jouant normalement, même seul
+- Revenu « appli ouverte » : 1 🪙 / 30 s + 1 si actif, +15 toutes les 10 min (≈ 330 🪙/h quand on joue). Jouer à la ville compte comme une activité (`vMark` dans src/ville.js).
+- Mini-jeux : 15 parties payées par jeu et par jour (`mgPay`, Grand Prix, test de clic) ; duels 10/jour (inchangé).
+- Coffres vocaux : le temps de vocal n'est plus compté deux fois (live.js).
+- Habitants de la ville : 12 conversations récompensées par jour.
+- Essence : plein à 20 🪙 (0,2 🪙 par %), réservoirs ≈ 6 fois plus grands : rouler coûte ≈ 15 à 70 🪙/h selon la voiture.
+- Stands : 4 / 6 / 8 🪙 par minute, plafonds 200 / 300 / 400 🪙 par jour.

@@ -66,7 +66,7 @@ export function installMinigames(House) {
     dayKeyMG() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()); },
     eveningGame() { const d = this.dayKeyMG(); let h = 0; for (const c of d) h = (h * 31 + c.charCodeAt(0)) >>> 0; return EVENING[h % EVENING.length]; },
     mgMult(g) { return this.eveningGame()[0] === g ? 2 : 1; },
-    mgPay(p, n, g, why) { const k = n * this.mgMult(g); p.coins += k; this.addXP(p, Math.round(k / 2)); this.pushProf(p); return k; },
+    mgPay(p, n, g, why) { const k = this.capped(p, 'mg_' + g, 15) ? 0 : n * this.mgMult(g); /* 15 parties payées par jeu et par jour (ensuite : pour le plaisir) */ p.coins += k; this.addXP(p, Math.round(k / 2)); this.pushProf(p); return k; },
     mgView(g) {
       const M = this.MG();
       if (g === 'melodie') { const s = M.melodie; if (!s) return null; return { id: s.id, st: s.st, round: s.round, rounds: s.rounds, t: s.t, notes: s.st === 'play' ? s.tune[2] : null, ans: s.st === 'reveal' || s.st === 'end' ? s.tune[0] : null, found: s.found, sc: s.sc, names: s.names, players: Object.keys(s.sc) }; }

@@ -335,7 +335,7 @@ export class House extends DurableObject {
       const p = this.profiles[a.id]; if (!p) continue;
       if (Date.now() - (a.lastAct || a.since || 0) > 10 * 60e3) continue; // inactif : pas de gain passif
       const before = p.voiceSec; p.voiceSec += 30;
-      const gain = (2 + (a.active ? 1 : 0)) * (this.boosted() ? 2 : 1); p.coins += gain; this.addXP(p, 3); this.progress(p, 'time');
+      const gain = (1 + (a.active ? 1 : 0)) * (this.boosted() ? 2 : 1); /* ≈ 330 🪙/h quand on joue (1 + 1 par 30 s, +15 toutes les 10 min) */ p.coins += gain; this.addXP(p, 3); this.progress(p, 'time');
       for (const w of this.sockets()) if (this.att(w).id === a.id) { const b = this.att(w); b.active = false; w.serializeAttachment(b); }
       this.toUser(p.id, { t: 'earn', n: gain });
       if (Math.floor(before / 600) !== Math.floor(p.voiceSec / 600)) { p.coins += 15; this.log('voice', p.name, `est sur Discolife depuis ${Math.round((Date.now() - a.since) / 60000)} min · +15 🪙 bonus`); }
@@ -1058,7 +1058,7 @@ export class House extends DurableObject {
     if (x.p >= 1) { r.order.push(x.id); this.progress(p, 'race'); x.ms = t - (r.startAt || t);
       { this.challengeCheck(p.id, 'course', x.ms).catch(() => {}); const old = p.stats.raceBest; if (!old || x.ms < old) { p.stats.raceBest = x.ms; x.pb = true; } const rec = this.world.records.race; if (!rec || x.ms < rec.ms) this.newRecord('race', p, x.ms, `${(x.ms / 1000).toFixed(2)} s au Grand Prix`); this.pushProf(p); this.mgB('podium'); }
       if (r.solo) { this.raceEnd(r); return; }
-      if (r.order.length === 1) { const k = 30 * this.mgMult('course'); p.coins += k; p.stats.races++; this.addXP(p, 40); this.badge(p, 'race_win'); this.log('race', p.name, `gagne le Grand Prix ! +${k} 🪙`, 'garage'); this.announce(`🏁 **${p.name}** gagne la course dans Discolife !`); this.pushProf(p); } }
+      if (r.order.length === 1) { const k = this.capped(p, 'race', 15) ? 0 : 30 * this.mgMult('course'); p.coins += k; p.stats.races++; this.addXP(p, 40); this.badge(p, 'race_win'); this.log('race', p.name, `gagne le Grand Prix ! +${k} 🪙`, 'garage'); this.announce(`🏁 **${p.name}** gagne la course dans Discolife !`); this.pushProf(p); } }
     if (r.order.length >= Math.min(3, Object.keys(r.players).length)) this.raceEnd(r);
   }
   raceEnd(r, timeout) { if (r.state === 'done') return; r.state = 'done'; clearInterval(r.iv); Object.values(r.players).sort((a, b) => b.p - a.p).forEach(x => { if (!r.order.includes(x.id)) r.order.push(x.id); }); try { this.raceSettle(r); } catch (e) { console.log('bets', e); } this.bcast({ t: 'race', r: this.raceView() }); }
@@ -1103,7 +1103,7 @@ export class House extends DurableObject {
       if (!rec || ranked[0].ms < rec.ms) this.newRecord('click', w, ranked[0].ms, `${ranked[0].ms} ms au test de clic`); else if (ranked[0].pb) this.log('click', w.name, `améliore son record perso au test de clic : ${ranked[0].ms} ms`, 'arcade');
       this.pushProf(w); this.bcast({ t: 'click', c: this.clickView() }); this.mgB('podium'); return; }
     if (ranked.length) {
-      const w = this.profiles[ranked[0].id]; w.coins += 20; this.addXP(w, 30);
+      const w = this.profiles[ranked[0].id]; if (!this.capped(w, 'click', 15)) w.coins += 20; this.addXP(w, 30);
       w.stats.clickBest = Math.min(w.stats.clickBest || 9999, ranked[0].ms); if (ranked[0].ms < 250) this.badge(w, 'click_fast');
       const rec = this.world.records.click; if (!rec || ranked[0].ms < rec.ms) this.newRecord('click', w, ranked[0].ms, `${ranked[0].ms} ms au test de clic`);
       else this.log('click', w.name, `gagne le test de clic en ${ranked[0].ms} ms · +20 🪙`, 'arcade');

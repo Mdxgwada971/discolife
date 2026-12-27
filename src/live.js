@@ -128,7 +128,7 @@ export function installLive(House) {
     async liveTick() {
       if (!this.env.BOT_TOKEN) return; const L = this.L(), now = Date.now(), d = parisNow(), h = d.getHours() + d.getMinutes() / 60, today = dayKey();
       // temps de vocal
-      const S = this.srv(); for (const [u, v] of Object.entries(S.voice)) { if (!v.acc) v.acc = now; const sec = Math.floor((now - v.acc) / 1000); if (sec >= 30) { v.acc = now; if (v.ch !== L.createVc && !(L.stat && Object.values(L.stat).includes(v.ch))) this.liveStat(u, 'v', sec); const p = this.profiles[u]; if (p && !this.online()[u]) p.vocSec = (p.vocSec || 0) + sec; } }
+      const S = this.srv(); for (const [u, v] of Object.entries(S.voice)) { if (!v.acc) v.acc = now; const sec = Math.floor((now - v.acc) / 1000); if (sec >= 30) { v.acc = now; if (v.ch !== L.createVc && !(L.stat && Object.values(L.stat).includes(v.ch))) this.liveStat(u, 'v', sec);  } } // le temps de vocal (coffres) est compté une seule fois, dans vocTick
       // temps de jeu (présences Discord)
       for (const [u, pr] of Object.entries(S.pres)) if (pr && pr.since) { const sec = Math.floor((now - pr.since) / 1000); if (sec >= 60) { this.addGameTime(pr.g, u, sec); pr.since = now; } }
       // suivi Valorant (RR)

@@ -138,7 +138,7 @@ export const SHOPS = { mode: [-28, -46.5, '👕 Mode Caraïbes'], agence: [-13, 
 // 3) 🥟 stands : 3 au marché, 3 food trucks sur la plage
 export const STANDS = [['accras', '🥟', 'Stand d\'accras', -68, -7.6], ['canne', '🥤', 'Jus de canne', -61, -7.6], ['bokit', '🥪', 'Bokits', -54, -7.6],
   ['coco', '🍨', 'Glaces coco', -62, 90], ['sorbet', '🍧', 'Sorbets', -42, 90], ['poisson', '🐟', 'Poisson grillé', -22, 90]];
-const STAND_PRICE = 3000, STAND_UP = [0, 2500, 4000], STAND_RATE = [0, 2, 3, 4], STAND_CAP = [0, 100, 150, 200];
+const STAND_PRICE = 3000, STAND_UP = [0, 2500, 4000], STAND_RATE = [0, 4, 6, 8], STAND_CAP = [0, 200, 300, 400];
 // 5) 🏛️ projets de la ville, financés par les dons de tous
 // 🏛️ Pouvoirs du maire : l'influence se gagne en jouant (services de maire, présence en ville) et se perd si le maire ne joue plus.
 // Plus le maire a gagné d'influence pendant son mandat, plus son rang est haut et plus ses pouvoirs sont grands.
@@ -311,8 +311,12 @@ export function installVille(House) {
       return say({ who: '💰 Coup réussi', text: `Les policiers sont arrivés trop tard : tu repars avec **${gain} 🪙** !` });
     },
 
+    vMark(a, moving) { // jouer à la ville compte comme une activité : le revenu « appli ouverte » continue (≈ 330 🪙/h)
+      const T = this._vmark = this._vmark || {}, now = Date.now(); if (now - (T[a.id] || 0) < 20000) return; T[a.id] = now;
+      for (const w of this.sockets()) if (this.att(w).id === a.id) { const b = this.att(w); b.active = true; b.lastAct = now; w.serializeAttachment(b); } },
     async villeMsg(ws, a, p, m) {
-      if (m.a === 'pos') return this.vPosMsg(a, p, m);
+      if (m.a === 'pos') { if (!m.f) this.vMark(a); return this.vPosMsg(a, p, m); }
+      if (!['sync', 'leave'].includes(m.a)) this.vMark(a);
       if (m.a === 'devinf' && this.env.DEV) { this.mGain(300); this.save(); return this.villeTo(ws, p); } // test local uniquement
       if (m.a === 'devcoins' && this.env.DEV) { p.coins += 100000; this.pushProf(p); return this.villeTo(ws, p); } // test local uniquement
       if (m.a === 'leave') { delete this.vPos()[a.id]; this.vBcastTown({ t: 'vleave', id: a.id }); return; }
@@ -480,7 +484,7 @@ export function installVille(House) {
         // ---------------------------------------------------------------- ⛽ essence
         case 'fuel': { const u = +m.u; if (!(u > 0 && u <= 30) || this.limited(a.id, 'fuel', 1500)) return; s.fuel = Math.max(0, (s.fuel ?? 100) - u); return; }
         case 'refuel': { if (!this.vNear(a.id, SHOPS.station, 9)) return this.villeTo(ws, p, { who: '⛽ Station-service', text: 'Va à la station-service (au nord, derrière la boutique de vêtements).' });
-          const miss = 100 - (s.fuel ?? 100), cost = Math.ceil(miss * .4); if (cost <= 0) return this.villeTo(ws, p, { who: '⛽ Station-service', text: 'Ton réservoir est déjà plein !' });
+          const miss = 100 - (s.fuel ?? 100), cost = Math.ceil(miss * .2); if (cost <= 0) return this.villeTo(ws, p, { who: '⛽ Station-service', text: 'Ton réservoir est déjà plein !' });
           if (p.coins < cost) return this.villeTo(ws, p, { who: '⛽ Station-service', text: `Le plein coûte ${cost} 🪙.` });
           p.coins -= cost; s.fuel = 100; this.pushProf(p); this.save(); return this.villeTo(ws, p, { who: '⛽ Plein fait', text: `Réservoir plein ! -${cost} 🪙. Bonne route 🚗` }); }
       }
@@ -556,6 +560,7 @@ ${mine ? `${J[mine.k].e} ${J[mine.k].n}` : '🧹 Sans emploi'}${h ? ` · ${HL[1]
       if (!PNJ[n]) return; const s = this.vilP(p), now = Date.now(), who = PNJ[n];
       const answering = o !== undefined && o !== null && s.talkQ && s.talkQ.n === n;
       if (!answering) {
+        { const d = parisDay(); if (s.talkD !== d) { s.talkD = d; s.talkN = 0; } if (s.talkN >= 12 && now - (s.talk[n] || 0) >= TALK_CD) return this.villeTo(ws, p, { who, text: 'On a déjà bien discuté aujourd\'hui ! Reviens me voir demain 😊' }); }
         if (now - (s.talk[n] || 0) < TALK_CD) return this.villeTo(ws, p, { who, text: pickA(['On s\'est déjà parlé tout à l\'heure, repasse plus tard !', 'Ah, re ! Je n\'ai rien de neuf pour l\'instant.', 'Toujours là ? Va travailler un peu 😄']) });
         if (n === 'jorel') { s.talkQ = { n }; return this.villeTo(ws, p, { who, text: 'Eh, toi. 20 🪙. Maintenant.', opts: ['Donner 20 🪙', 'Refuser'] }); }
         if (n === 'colette') { const i = rnd(PROVERBES.length); s.talkQ = { n, i }; return this.villeTo(ws, p, { who, text: `Viens là, mon enfant. Tu connais celui-là ?\n« ${PROVERBES[i][0]} »`, opts: ['Non, ça veut dire quoi ?', 'Oui Mamie !'] }); }
@@ -563,7 +568,7 @@ ${mine ? `${J[mine.k].e} ${J[mine.k].n}` : '🧹 Sans emploi'}${h ? ` · ${HL[1]
         if (n === 'odette') { s.talkQ = { n, good: rnd(2) }; return this.villeTo(ws, p, { who, text: 'Tu n\'aurais pas vu Ti-Mine, mon chat ? Il a encore disparu…', opts: ['Chercher dans le parc', 'Chercher près du port'] }); }
         return;
       }
-      const q = s.talkQ; delete s.talkQ; s.talk[n] = now; o = +o; let text = ''; this.vTuto(p, 'talk');
+      const q = s.talkQ; delete s.talkQ; s.talk[n] = now; s.talkN = (s.talkN || 0) + 1; o = +o; let text = ''; this.vTuto(p, 'talk');
       if (n === 'jorel') {
         if (o !== 0) text = '« Pas deux fois, lui. » Jorel hausse les épaules et s\'en va.';
         else if (p.coins < 20) text = 'T\'as même pas 20 🪙 ? Laisse tomber…';
