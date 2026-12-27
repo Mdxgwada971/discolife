@@ -34,11 +34,15 @@
 - Essence : plein à 20 🪙 (0,2 🪙 par %), réservoirs ≈ 6 fois plus grands : rouler coûte ≈ 15 à 70 🪙/h selon la voiture.
 - Stands : 4 / 6 / 8 🪙 par minute, plafonds 200 / 300 / 400 🪙 par jour.
 
-## Carte en îles (décembre 2026)
-- Plan partagé serveur/client : `public/ville_map.js` (formes des îles lissées, ponts, terrains `LOTS`, rues de l'île des Flamboyants, `onLand`).
-- Île du Centre (travail, plage du sud), île des Flamboyants à l'ouest (tous les terrains à bâtir, pont sur z = 0), île du Circuit au nord (digue sur x = 0).
-- Les terrains gardent leur numéro (les maisons achetées sont enregistrées par numéro) : seules leurs positions ont changé. 0-5 rue des Flamboyants (1500), 6-13 boulevard du Lagon (3000), 14-19 plage (4500).
-- Inspiration réelle (mélange) : île du Centre façon Grande-Terre (damier près du port, plages au sud, longue pointe à l'est avec une croix comme la Pointe des Châteaux), île des Flamboyants façon Basse-Terre (volcan « La Soufrière » au milieu, `VOLCAN` dans ville_map.js, route en boucle autour), bras de mer étroit façon Rivière Salée qui s'ouvre au nord sur une baie (Grand Cul-de-Sac). Routes courbes : `CURVES` (boucle, bretelle du pont, corniche, route de la Pointe). Les terrains sont générés le long de la boucle et tournés vers la route (`rot`).
+## Carte : île longue (décembre 2026)
+- Plan partagé serveur/client : `public/ville_map.js` (forme de l'île `ISLANDS.ile`, `VOLCAN`, `TOUR_VOLCAN`, routes `CURVES`, terrains `LOTS`, `CIRCUIT_OFF`, `onLand`).
+- Une grande île longue ouest-est (façon Basse-Terre) : à l'ouest le gros volcan La Soufrière et la route du Tour du Volcan ; le quartier des Flamboyants (rues qui tournent : route des Flamboyants, rue des Flamboyants, boulevard du Lagon + lagon et récif au sud) ; le centre-ville historique en petit quadrillage (x, z entre -80 et 80) avec la darse du port ; le circuit sur la pointe est.
+- Circuit : dessiné autour de son origine historique puis décalé de `CIRCUIT_OFF` (client et serveur : points de passage et zone de départ).
+- Terrains : gardent leur numéro (maisons enregistrées par numéro). 0-5 rue des Flamboyants (1500), 6-13 boulevard du Lagon côté lagon (3000), 14-19 plage des Raisins-Clairs au pied du volcan (4500). Générés le long des rues, tournés vers la route.
+- Le volcan se gravit à pied (relief pris en compte par `groundY`, plus de collision) ; sentier en lacets jusqu'au sommet ; serveur : `vClimb` donne +20 🪙 une fois par jour au sommet si le joueur a été vu au pied du volcan entre 40 s et 30 min avant (anti-téléportation).
+- Routes : un seul réseau (`ROADNET`) avec carrefours détectés automatiquement (bitume, passages piétons en ville, cédez-le-passage), marquages blancs. Le GPS (carte M : clic = destination) calcule l'itinéraire par les routes (Dijkstra) et le trace en violet sur la mini-carte.
+- Maisons : `tools/blender/houses.py` → `public/models/houses.glb` (ti-case, bungalow, cabane et bungalow de plage, case créole, case à galerie, maison à étage, villas). Le jeu teinte les matériaux nommés `wall`, `roof`, `shut` (et `conc` si mur choisi). Maisons des voisins le long des rues sur PC, regroupées par zones de 80 m.
+- Radio de voiture (touche R) : musique générée (zouk lent, biguine), pas de fichier ni de droits.
 
 ## Réalisme et PC d'abord (décembre 2026)
 - Le jeu vise d'abord le PC : modèles détaillés `human_hd.glb` et `trees_hd.glb` (versions allégées `human.glb` / `trees.glb` pour les téléphones, choisies au chargement), ombres 4096 px, résolution native jusqu'à ×2, végétation bien plus dense.

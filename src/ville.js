@@ -5,7 +5,7 @@
 // Pièces Discolife uniquement (aucun vrai argent). Messages : { t: 'mg', g: 'ville', a, ... } → réponse { t: 'ville', s, dlg }.
 
 import { card, txt, sep, row, btn } from './plus.js';
-import { LOTS, lotPrice, onLand, CIRCUIT_OFF } from '../public/ville_map.js';
+import { LOTS, lotPrice, onLand, CIRCUIT_OFF, VOLCAN } from '../public/ville_map.js';
 
 const SHIFT = 30 * 60e3, DUTY = 60 * 60e3, JAIL = 60 * 60e3, MAX_DAY = 6, IDLE = 3 * 864e5, MANDAT = 3 * 864e5, TALK_CD = 30 * 60e3;
 const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
@@ -267,12 +267,21 @@ export function installVille(House) {
       const x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z) || ((x < -500 || x > 375 || z > 150 || z < -150) && !(x > 380 && x < 1300 && z > 380 && z < 460))) return;
       const r = +m.r || 0, mv = [0, 1, 2, 3, 4].includes(m.m) ? m.m : 0, vk = (m.v === 'car' ? !!p.car && this.vVip(p) : (this.vilP(p).veh || []).includes(m.v)) ? m.v : '', enter = !prev || now - prev.t > 12000;
       const em = ['wave', 'dance', 'sit', 'clap', 'cheer'].includes(m.e) ? m.e : ''; P[a.id] = { x, z, r, m: mv, v: vk, e: em, t: now };
-      this.vLap(a, p, x, z, vk, now);
+      this.vLap(a, p, x, z, vk, now); this.vClimb(a, p, x, z, now);
       { const V0 = this.V(); if (V0.jobs[a.id] && V0.jobs[a.id].k === 'maire') { const M = this.mairie(), d = parisDay(); if (M.pres.day !== d) M.pres = { day: d, n: 0, t: now }; if (now - M.pres.t > 5 * 60e3 && M.pres.n < 24) { M.pres.t = now; M.pres.n++; this.mGain(1); } } }
       { const M = this.mairie(); if (M.ev && M.ev.k === 'concert' && Math.hypot(x - (-74), z - 103) < 18 && !M.ev.seen.includes(a.id) && M.ev.seen.length < 40) { M.ev.seen.push(a.id); p.coins += 20; this.pushProf(p); this.toast(a.id, '🎤 Tu assistes au concert sur la plage ! +20 🪙'); if (M.mayor && M.mayor !== a.id) this.mGain(2); } }
       this.vBcastTown({ t: 'vp', id: a.id, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, r: Math.round(r * 100) / 100, m: mv, v: vk, e: em, j: (this.V().jobs[a.id] || {}).k || '' }, a.id);
       if (enter) { const all = []; for (const [id, q] of Object.entries(P)) if (id !== a.id && now - q.t < 12000) all.push([id, q.x, q.z, q.r, (this.V().jobs[id] || {}).k || '']); this.toUser(a.id, { t: 'vall', l: all }); }
       this.vHeistCheck(a.id); if (!prev || now - (prev.st || 0) > 30000) { this.standTick(a.id); P[a.id].st = now; } else P[a.id].st = prev.st;
+    },
+    // 🥾 ascension de la Soufrière : +20 🪙 une fois par jour en arrivant au sommet, si on est vraiment monté
+    //    (vu au pied du volcan au moins 40 s avant, et pas plus de 30 min) : impossible en se téléportant
+    vClimb(a, p, x, z, now) {
+      const d = Math.hypot(x - VOLCAN.x, z - VOLCAN.z), C = this._vclimb = this._vclimb || {};
+      if (d > VOLCAN.r * .95 && d < VOLCAN.r * 1.6) { C[a.id] = now; return; }
+      if (d > 7 || !C[a.id] || now - C[a.id] < 40e3 || now - C[a.id] > 30 * 60e3) return;
+      const s = this.vilP(p), day = parisDay(); if (s.climbD === day) return;
+      s.climbD = day; delete C[a.id]; p.coins += 20; this.pushProf(p); this.save(); this.toast(a.id, '🥾 Tu es au sommet de la Soufrière ! +20 🪙 (une fois par jour)');
     },
     vHeistCheck(moverId) {
       const H = this._vheist; if (!H) return; const v = this.V();

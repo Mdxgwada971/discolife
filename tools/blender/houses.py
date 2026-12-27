@@ -331,9 +331,105 @@ def villa(M, big=False, pergola=True):
     for x in (w * .3 - 1.2, w * .3 + 1.2): box((x, -d / 2 - .5, pz + .25), (.6, .6, .5), M['dark']); box((x, -d / 2 - .03, pz + 2.2), (.15, .08, .25), M['metal'])
 
 
+def gable_roof(cx, cy, z0, w, d, h, M, over=.4, th=.1, tin=True):
+    """toit à deux pans (faîtage le long de x) en tôle, pignons fermés couleur mur."""
+    W, D = w / 2 + over, d / 2 + over; k = h / (d / 2); ze = z0 - over * k
+    for dz, mm, rev in ((0, M['roof'], False), (-th, M['trim'], True)):
+        for sg in (-1, 1):
+            f = [(cx - W, cy + sg * D, ze + dz), (cx + W, cy + sg * D, ze + dz), (cx + W, cy, z0 + h + dz), (cx - W, cy, z0 + h + dz)]
+            if (sg < 0) == rev: f = list(reversed(f))
+            poly(f, [(0, 1, 2, 3)], mm)
+    for sx in (-1, 1):  # pignons
+        poly([(cx + sx * w / 2, cy - d / 2, z0), (cx + sx * w / 2, cy + d / 2, z0), (cx + sx * w / 2, cy, z0 + h)], [(0, 1, 2), (2, 1, 0)], M['wall'])
+        box((cx + sx * (W - .02), cy, (ze + z0 + h) / 2), (.06, .12, .12), M['trim'])  # planche de rive (simplifiée)
+    box((cx, cy, z0 + h + .05), (2 * W, .2, .1), M['metal'])
+    if tin:
+        for sg in (-1, 1):
+            n = int(2 * W / .42)
+            for i in range(1, n):
+                x = cx - W + i * .42; rib((x, cy + sg * D, ze + .03), (x, cy, z0 + h + .03), M['roof'])
+    box((cx, cy - D - .06, ze - .05), (2 * W, .14, .12), M['gutter'])
+
+
+def ticase1(M):
+    """ti-case : toute petite case en bois sur plots de pierre, toit à deux pans, appentis cuisine, une porte et une fenêtre."""
+    w, d, pz, h = 4.6, 3.4, .5, 2.4
+    for sx in (-1, 0, 1):
+        for sy in (-1, 1): box((sx * (w / 2 - .25), sy * (d / 2 - .25), pz / 2), (.35, .35, pz), M['stone'])
+    box((0, 0, pz - .06), (w + .1, d + .1, .12), M['wood'])
+    body(w, d, pz, h, M)
+    gable_roof(0, 0, pz + h, w, d, 1.3, M, over=.35)
+    door(-.8, -d / 2, pz, .9, 2.0, M); steps(-.8, -d / 2 - .02, 3, 1.1, M, top=pz)
+    window(1.1, -d / 2, pz + .8, .9, 1.0, M); window(0, d / 2, pz + .8, .9, 1.0, M, '+y'); window(-w / 2, 0, pz + .8, .8, 1.0, M, '-x')
+    # appentis (petite cuisine) côté est, toit en tôle à une pente
+    box((w / 2 + .9, .3, pz + 1.0), (1.8, 2.2, 2.0), M['wall']); planks(-.8, 1.4, w / 2 + 1.8, pz, pz + 2.0, M, '+x')
+    poly([(w / 2, -.9, pz + 2.35), (w / 2 + 2.0, -.9, pz + 2.0), (w / 2 + 2.0, 1.5, pz + 2.0), (w / 2, 1.5, pz + 2.35)], [(0, 1, 2, 3), (3, 2, 1, 0)], M['roof'])
+    window(w / 2 + 1.8, .3, pz + .9, .7, .8, M, '+x', shut=True)
+    box((w / 2 + .5, -d / 2 - .4, .5), (.7, .7, 1.0), M['metal'])  # fût / citerne d'eau de pluie
+    cyl((-w / 2 - .5, d / 2 - .4, 0), .45, 1.1, M['shut'], 10)
+
+
+def bungalow2(M):
+    """petit bungalow créole peint, toit à deux pans, auvent en façade sur poteaux, persiennes."""
+    w, d, pz, h = 6.4, 4.8, .45, 2.6
+    plinth(w, d, pz, M); body(w, d, pz, h, M)
+    gable_roof(0, 0, pz + h, w, d, 1.6, M, over=.45)
+    # auvent de l'entrée
+    box((0, -d / 2 - .9, pz / 2), (2.8, 1.8, pz), M['stone'])
+    for x in (-1.25, 1.25): box((x, -d / 2 - 1.65, pz + 1.15), (.14, .14, 2.3), M['trim'])
+    poly([(-1.6, -d / 2, pz + 2.55), (1.6, -d / 2, pz + 2.55), (1.6, -d / 2 - 1.9, pz + 2.25), (-1.6, -d / 2 - 1.9, pz + 2.25)], [(0, 1, 2, 3), (3, 2, 1, 0)], M['roof'])
+    lambrequin(-1.6, 1.6, -d / 2 - 1.92, pz + 2.25, M, depth=.22)
+    door(0, -d / 2, pz, 1.0, 2.1, M); steps(0, -d / 2 - 1.8, 2, 1.4, M, top=pz)
+    for x in (-2.1, 2.1): window(x, -d / 2, pz + .8, .95, 1.15, M)
+    for x in (-1.6, 1.6): window(x, d / 2, pz + .8, .9, 1.1, M, '+y')
+    for sx, f in ((-1, '-x'), (1, '+x')): window(sx * w / 2, 0, pz + .8, .9, 1.1, M, f)
+    box((w / 2 + .3, d / 2 - .5, pz), (.4, .4, .9), M['metal'])
+
+
+def stilts(w, d, h, M, deck=None):
+    for sx in (-1, 1):
+        for sy in (-1, 1): cyl((sx * (w / 2 - .2), sy * (d / 2 - .2), 0), .13, h, M['wood'], 8)
+    if deck:
+        dw, dd, dy = deck
+        for sx in (-1, 1):
+            for sy in (-1, 1): cyl((sx * (dw / 2 - .15), dy + sy * (dd / 2 - .15), 0), .11, h, M['wood'], 8)
+        box((0, dy, h - .06), (dw, dd, .12), M['deck'])
+
+
+def cabane_b1(M):
+    """cabane de plage sur pilotis : bois brut, toit 4 pans en tôle, échelle-escalier, petite terrasse."""
+    w, d, ph, h = 3.4, 3.0, .9, 2.2
+    stilts(w, d, ph, M, deck=(3.8, 4.6, -.5))
+    box((0, .2, ph + h / 2), (w, d, h), M['wood'])
+    planks(-w / 2, w / 2, .2 - d / 2, ph, ph + h, M, '-y'); planks(-w / 2, w / 2, .2 + d / 2, ph, ph + h, M, '+y')
+    hip_roof(0, .2, ph + h, w, d, 1.2, M, over=.4)
+    door(-.6, .2 - d / 2, ph, .8, 1.9, M); window(.8, .2 - d / 2, ph + .8, .7, .7, M)
+    window(0, .2 + d / 2, ph + .8, .7, .7, M, '+y')
+    balustrade(-1.9, 1.9, -2.75, ph, M, h=.8, step=.3, gap=(-1.2, .0))
+    steps(-.6, -2.8, 3, .9, M, rise=.25, run=.32, top=ph)
+
+
+def bungalow_b2(M):
+    """bungalow de plage sur pilotis avec grande terrasse et garde-corps blanc, toit à deux pans."""
+    w, d, ph, h = 5.8, 4.0, .8, 2.6
+    stilts(w, d, ph, M, deck=(7.2, 6.4, -.9))
+    body(w, d, ph, h, M)
+    box((0, 0, ph + h / 2), (w - .02, d - .02, h), M['wall'])
+    gable_roof(0, 0, ph + h, w, d, 1.5, M, over=.5)
+    door(0, -d / 2, ph, 1.0, 2.1, M, glass=True)
+    for x in (-1.9, 1.9): window(x, -d / 2, ph + .8, 1.1, 1.0, M)
+    for x in (-1.6, 1.6): window(x, d / 2, ph + .8, .9, 1.0, M, '+y')
+    balustrade(-3.5, 3.5, -4.0, ph, M, h=.85, step=.3, gap=(-.6, .6))
+    balustrade(-4.0, -d / 2, -3.5, ph, M, h=.85, step=.3, face='x'); balustrade(-4.0, -d / 2, 3.5, ph, M, h=.85, step=.3, face='x')
+    steps(0, -4.05, 3, 1.2, M, rise=.24, run=.32, top=ph)
+    # parasol + transat sur la terrasse
+    cyl((2.4, -3.0, ph), .04, 2.0, M['trim'], 6)
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=1.1, radius2=.05, depth=.45); bmesh.ops.translate(bm, verts=bm.verts, vec=(2.4, -3.0, ph + 2.1)); P.append(obj_from_bm('p', bm, M['shut'], smooth=False))
+
+
 def build():
     reset(); M = materials(); objs = []; global P
-    for i, (name, fn) in enumerate([('case3', case3), ('case4', case4), ('maison5', maison5), ('villa6', lambda m: villa(m)), ('villa7', lambda m: villa(m, pergola=False)), ('villa8', lambda m: villa(m, big=True, pergola=False))]):
+    for i, (name, fn) in enumerate([('ticase1', ticase1), ('bungalow2', bungalow2), ('cabane_b1', cabane_b1), ('bungalow_b2', bungalow_b2), ('case3', case3), ('case4', case4), ('maison5', maison5), ('villa6', lambda m: villa(m)), ('villa7', lambda m: villa(m, pergola=False)), ('villa8', lambda m: villa(m, big=True, pergola=False))]):
         P = []; fn(M); o = join(P, name); o.location.x = i * 16
         while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
         print(name, len(o.data.polygons), 'faces')
