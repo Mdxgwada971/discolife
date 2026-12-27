@@ -146,6 +146,7 @@ export const M_RANKS = [[0, '🪑 Maire débutant'], [100, '🎖️ Maire appré
 export const M_BEACH = [['paillote', '🍹', 'Paillote-bar sur le sable', 40, 0], ['transats', '⛱️', 'Transats et parasols en plus', 60, 0], ['jetski', '🛶', 'Jet-skis et bouées', 100, 1], ['scene', '🎤', 'Scène de concert sur la plage', 150, 2]]; // [clé, emoji, nom, coût, rang min]
 export const M_EVENTS = [['feu', '🎆', 'Feu d\'artifice', 30, 0, 5], ['carnaval', '🎭', 'Carnaval : salaires +20 %', 60, 1, 15], ['happy', '💸', 'Happy hour : salaires ×2', 90, 1, 15], ['concert', '🎤', 'Concert sur la plage (+20 🪙 par spectateur)', 70, 2, 15]]; // [.., coût, rang, durée min]
 export const M_DECOR = [['palmiers', '🌴', 'Palmiers sur la grande avenue', 40, 0], ['fleurs', '🌺', 'Massifs fleuris dans les rues', 40, 0], ['lampes', '💡', 'Lampadaires sur le front de mer', 50, 1], ['guirlandes', '🎏', 'Guirlandes et fanions sur l\'avenue', 80, 2]];
+const CIRCUIT_MIN = 10000; // tour impossible en moins de 10 s (piste de 360 m : plus vite que la supercar à fond)
 const M_EV_CD = 2 * 3600e3, M_POLICY_CD = 6 * 3600e3, M_SAL_COST = { 0: 0, 5: 20, 10: 40 };
 export const PROJ = [['statue', '🗽', 'Statue dorée sur la place', 5000], ['feu', '🎆', 'Feu d\'artifice chaque soir', 6000], ['kiosque', '🎶', 'Kiosque à musique au parc', 7000],
   ['roue', '🎡', 'Grande roue sur la plage', 8000], ['piscine', '🏊', 'Piscine municipale', 10000]];
@@ -229,7 +230,8 @@ export function installVille(House) {
       const MM = this.mairie(), isMayor = !!mine && mine.k === 'maire';
       const mairie = { beach: MM.beach, decor: MM.decor, tax: MM.tax, sal: MM.sal, ev: MM.ev ? { k: MM.ev.k, end: MM.ev.end } : null, mayor: MM.mayor && this.profiles[MM.mayor] ? this.profiles[MM.mayor].name : null, rank: this.mRank(MM),
         ...(isMayor ? { inf: MM.inf, earned: MM.earned, cd: MM.evCd, policyT: MM.policyT || 0, defs: { ranks: M_RANKS, beach: M_BEACH, events: M_EVENTS, decor: M_DECOR, sal: M_SAL_COST } } : {}) };
-      return { mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: HLEVELS, hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)) },
+      const circuit = { top: ((v.circuit || {}).top || []).map(r => [r[0], r[1], r[2]]), me: s.lapBest || 0 };
+      return { circuit, mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: HLEVELS, hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)) },
         me: { tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car && this.vVip(p), vip: this.vVip(p), garageCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
     },
     villeBcast() { for (const ws of this.sockets()) { const id = this.att(ws).id; if (id && this.profiles[id]) this.send(ws, { t: 'ville', s: this.villeView(this.profiles[id]) }); } },
@@ -453,6 +455,16 @@ export function installVille(House) {
             this.villeNews(`⚖️ Budget du maire ${p.name} : salaires ${M.sal ? '+' + M.sal + ' %' : 'normaux'}${M.tax ? ` · impôt chantier ${M.tax} %` : ''}.`); }
           else return;
           this.log('info', p.name, `(maire) ${cat} ${k || ''}`); this.save(); this.villeBcast(); return; }
+        case 'lap': { // 🏁 tour chronométré sur le circuit de l'île
+          const ms = Math.round(+m.ms), k = String(m.k || ''); const q = this.vIn(a.id); if (!q || q.z > -110 || !(ms >= CIRCUIT_MIN && ms < 600000)) return;
+          if (!(k === 'car' ? !!p.car && this.vVip(p) : (s.veh || []).includes(k))) return; if (this.limited(a.id, 'lap', 15000)) return;
+          const C = v.circuit = v.circuit || { top: [] }, day = parisDay(); let gain = 0, txt = [];
+          if (s.lapDay !== day) { s.lapDay = day; gain += 20; txt.push('+20 🪙 (premier tour du jour)'); }
+          if (!s.lapBest || ms < s.lapBest) { if (s.lapBest) { gain += 10; txt.push('+10 🪙 (record perso battu)'); } s.lapBest = ms; }
+          const old = C.top[0]; C.top = C.top.filter(r => r[3] !== p.id || r[1] < ms); if (!C.top.some(r => r[3] === p.id)) C.top.push([p.name, ms, k, p.id]); C.top.sort((x, y) => x[1] - y[1]); C.top = C.top.slice(0, 10);
+          if (C.top[0][3] === p.id && (!old || ms < old[1])) { gain += 100; txt.push('+100 🪙 : NOUVEAU RECORD DU CIRCUIT 🏆'); const t = `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}.${Math.floor(ms % 1000 / 100)}`;
+            this.villeNews(`🏁 ${p.name} bat le record du circuit des Alizés : ${t} !`); this.villeAnnounce(`🏁 **${p.name}** bat le record du circuit des Alizés dans la 🌴 Ville : **${t}** ! Qui fera mieux ?`); }
+          if (gain) { p.coins += gain; this.pushProf(p); } this.save(); this.villeBcast(); if (txt.length) this.toast(p.id, '🏁 ' + txt.join(' · ')); return; }
         case 'partyJoin': { const P0 = v.party; const ow = this.profiles[P0 && P0.owner]; const park = !!P0 && !!ow && !!HOUSES[P0.i] && !HOUSES[P0.i].beach && ((ow.vil || {}).hl || 0) >= 6; // villa avec parking des invités : fête plus grande et mieux payée
           if (!P0 || P0.end < now || P0.owner === p.id || P0.guests.includes(p.id) || P0.guests.length >= (park ? 30 : 20)) return; if (+m.i !== P0.i) return;
           { const q = this.vIn(a.id), h = HOUSES[P0.i]; if (!q || !(dist(q, h.x, h.z) <= 12 || q.x >= 380)) return; } // il faut venir sur place
