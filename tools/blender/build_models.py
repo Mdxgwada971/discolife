@@ -112,7 +112,7 @@ def export(path, objs):
 def build_human():
     reset()
     M = {k: mat(k, hexc(c), r) for k, c, r in [('skin', '#a86a40', .6), ('shirt', '#3b7bff', .8), ('pants', '#2b3a67', .85), ('hair', '#1b1410', .9),
-                                                ('shoe', '#f2f2f2', .5), ('eye', '#111111', .3), ('mouth', '#6b2a20', .6)]}
+                                                ('shoe', '#f2f2f2', .5), ('eye', '#111111', .3), ('mouth', '#6b2a20', .6), ('brow', '#1b1410', .9)]}
     parts = []
     # jambes : pantalon arrondi + chaussure
     for side, nm in ((-1, 'LegL'), (1, 'LegR')):
@@ -147,14 +147,52 @@ def build_human():
     nose = ellipsoid('Head_n', (.035, .04, .04), M['skin'], loc=(0, -.23, 1.88))
     mouth = rounded_box('Head_m', (.05, .01, .01), .008, M['mouth'], segs=1, loc=(0, -.222, 1.8))
     ears = [ellipsoid('Head_o%d' % i, (.03, .05, .06), M['skin'], loc=(s * .245, 0, 1.9)) for i, s in enumerate((-1, 1))]
-    hair = ellipsoid('Head_c', (.255, .235, .17), M['hair'], loc=(0, .01, 2.05), segs=(18, 10))
-    # on coupe le bas des cheveux (garder une calotte + nuque)
-    bm = bmesh.new(); bm.from_mesh(hair.data)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < 1.99 and v.co.y < .05], context='VERTS')
-    bm.to_mesh(hair.data); bm.free()
-    o = join([head, *eyes, *brows, nose, mouth, *ears, hair], 'Head')
+    for b in brows:
+        b.data.materials[0] = M['brow']
+    o = join([head, *eyes, *brows, nose, mouth, *ears], 'Head')
     set_origin(o, (0, 0, 1.9))
     parts.append(o)
+    # coiffures (une seule est affichée par le jeu) et barbes : pivot au centre de la tête
+    def cut(obj, test):
+        bm = bmesh.new(); bm.from_mesh(obj.data)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if test(v.co)], context='VERTS')
+        bm.to_mesh(obj.data); bm.free()
+        return obj
+    def cap(name):
+        return cut(ellipsoid(name, (.255, .235, .17), M['hair'], loc=(0, .01, 2.05), segs=(18, 10)), lambda c: c.z < 1.99 and c.y < .05)
+    styles = {}
+    styles['Hair_court'] = [cap('hc')]
+    styles['Hair_afro'] = [cut(ellipsoid('ha', (.36, .34, .3), M['hair'], loc=(0, .04, 2.1), segs=(20, 12)), lambda c: c.z < 1.97 and c.y < -.02)]
+    lk = [cap('hl')]
+    # locks : deux rangées de mèches épaisses tout autour (sauf le visage), qui tombent sur les épaules, + mèches sur le dessus
+    for row, (rad, top, n) in enumerate(((.25, 2.08, 18), (.2, 2.16, 12))):
+        for i in range(n):
+            a = math.pi * (-.12 + 1.24 * i / (n - 1))  # de l'oreille gauche à l'oreille droite par l'arrière
+            x, y = math.cos(a) * rad, .03 + math.sin(a) * rad * .95
+            ln = 1.42 + random.uniform(-.08, .08) + (.06 if row else 0)
+            c = capsule('hl%d_%d' % (row, i), top, ln, .048, M['hair'], segs=6)
+            c.data.transform(Matrix.Translation((x, y, 0)))
+            # légère inclinaison vers l'extérieur
+            c.data.transform(Matrix.Translation((x * .0, 0, 0)))
+            lk.append(c)
+    for i in range(6):
+        e = ellipsoid('hlt%d' % i, (.05, .05, .05), M['hair'], loc=(-.15 + i * .06, -.05 + (i % 2) * .08, 2.2), segs=(8, 6))
+        lk.append(e)
+    styles['Hair_locks'] = lk
+    tr = [cap('ht')]
+    for i in range(5):
+        x = -.16 + i * .08
+        e = ellipsoid('ht%d' % i, (.028, .25, .04), M['hair'], loc=(x, .02, 2.13 - abs(x) * .5), segs=(8, 6))
+        tr.append(e)
+    styles['Hair_tresses'] = tr
+    styles['Hair_chignon'] = [cap('hb'), ellipsoid('hb2', (.13, .12, .12), M['hair'], loc=(0, .2, 2.16))]
+    styles['Beard_barbe'] = [cut(ellipsoid('bb', (.235, .16, .16), M['hair'], loc=(0, -.08, 1.78), segs=(16, 10)), lambda c: c.z > 1.83 or c.y > .02)]
+    styles['Beard_bouc'] = [ellipsoid('bc', (.07, .05, .07), M['hair'], loc=(0, -.215, 1.72))]
+    for nm, objs in styles.items():
+        o = join(objs, nm) if len(objs) > 1 else objs[0]
+        o.name = nm
+        set_origin(o, (0, 0, 1.9))
+        parts.append(o)
     root = bpy.data.objects.new('Human', None)
     bpy.context.collection.objects.link(root)
     for p in parts:
@@ -252,7 +290,80 @@ def build_car():
     export(os.path.join(OUT, 'car.glb'), [car])
 
 
+# =====================================================================================
+# Véhicules de la concession (recolorés par le jeu via le matériau « paint »)
+# =====================================================================================
+def wheel(name, x, y, r, w, tire, rim):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=18, radius1=r, radius2=r, depth=w)
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=r * .12, segments=2, affect='EDGES')
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'Y'))
+    bmesh.ops.translate(bm, verts=bm.verts, vec=(x, y, r))
+    return [obj_from_bm(name, bm, tire), ellipsoid(name + 'r', (w * .2, r * .6, r * .6), rim, loc=(x * 1.08, y, r), segs=(14, 8))]
+
+
+def vmats():
+    return dict(paint=mat('paint', hexc('#3b7bff'), .3, .2), glass=mat('glass', hexc('#1b2a3a'), .1), tire=mat('tire', hexc('#151515'), .9), rim=mat('rim', hexc('#c9ccd4'), .3, .8),
+                trim=mat('trim', hexc('#2b2b2b'), .6), lightF=mat('lightF', hexc('#fff6c8'), .2, emit=hexc('#fff6c8')), lightR=mat('lightR', hexc('#e53945'), .3, emit=hexc('#e53945')), seat=mat('seat', hexc('#1b1b1b'), .8))
+
+
+def car_body(V, L, W, H, z0, cab, wr, extra=None):
+    """L,W,H : longueur, largeur, hauteur de caisse ; cab = (centre y, demi-longueur, hauteur, rétrécissement) ; wr = rayon des roues."""
+    o = [rounded_box('body', (W / 2, L / 2, H / 2), min(.2, H * .4), V['paint'], segs=4, loc=(0, 0, z0 + H / 2))]
+    cy, cl, ch, tp = cab
+    o.append(rounded_box('cab', (W / 2 * .86, cl, ch / 2), .18, V['glass'], segs=4, taper_top=tp, loc=(0, cy, z0 + H + ch / 2 - .05)))
+    o.append(rounded_box('roof', (W / 2 * .78 * tp, cl * .8, .04), .04, V['paint'], loc=(0, cy + .02, z0 + H + ch - .04)))
+    for y in (-L / 2, L / 2):
+        o.append(rounded_box('bump', (W / 2 + .02, .1, .1), .05, V['trim'], loc=(0, y, z0 + .15)))
+    for sx in (-1, 1):
+        o.append(rounded_box('lf', (.16, .03, .06), .03, V['lightF'], segs=2, loc=(sx * (W / 2 - .3), -L / 2 - .01, z0 + H * .7)))
+        o.append(rounded_box('lr', (.16, .03, .06), .03, V['lightR'], segs=2, loc=(sx * (W / 2 - .3), L / 2 + .01, z0 + H * .7)))
+    for i, (sx, sy) in enumerate([(-1, -1), (1, -1), (-1, 1), (1, 1)]):
+        o += wheel('w%d' % i, sx * (W / 2 - .05), sy * (L / 2 - wr * 1.5), wr, .3, V['tire'], V['rim'])
+    if extra:
+        o += extra
+    return o
+
+
+def build_vehicles():
+    specs = {
+        'citadine': lambda V: car_body(V, 3.6, 1.7, .62, .3, (.15, .85, .72, .88), .33),
+        'berline': lambda V: car_body(V, 4.3, 1.85, .6, .32, (.25, 1.05, .64, .86), .36),
+        'suv': lambda V: car_body(V, 4.5, 2.0, .85, .45, (.35, 1.4, .75, .92), .45, [rounded_box('rail%d' % i, (.03, 1.1, .03), .02, V['trim'], loc=(s * .7, .35, 2.06)) for i, s in enumerate((-1, 1))]),
+        'pickup': lambda V: car_body(V, 4.9, 1.95, .75, .45, (-.65, .75, .72, .9), .44, [rounded_box('bed', (.95, .95, .3), .05, V['trim'], loc=(0, 1.35, 1.48)), rounded_box('bedw', (.98, 1.0, .05), .03, V['paint'], loc=(0, 1.35, 1.78))]),
+        'van': lambda V: car_body(V, 4.8, 1.95, 1.3, .35, (-.2, 2.0, .55, .97), .38),
+        'sportive': lambda V: car_body(V, 4.4, 1.95, .42, .25, (.45, .85, .5, .72), .36, [rounded_box('spoil', (.8, .12, .03), .02, V['trim'], loc=(0, 2.05, 1.08)), rounded_box('spl%d' % 0, (.03, .05, .12), .02, V['trim'], loc=(-.6, 2.05, .96)), rounded_box('spl1', (.03, .05, .12), .02, V['trim'], loc=(.6, 2.05, .96))]),
+    }
+    for name, f in specs.items():
+        reset()
+        V = vmats()
+        o = join(f(V), 'Veh')
+        export(os.path.join(OUT, 'veh_%s.glb' % name), [o])
+    # deux-roues
+    reset(); V = vmats()
+    parts = [rounded_box('deck', (.16, .55, .04), .03, V['trim'], loc=(0, 0, .16)), capsule('pole', 1.2, .2, .03, V['rim']), rounded_box('bar', (.3, .03, .03), .02, V['trim'], loc=(0, -.5, 1.2))]
+    parts[1].data.transform(Matrix.Translation((0, -.5, 0)))
+    parts += [rounded_box('led', (.05, .02, .03), .01, V['lightF'], loc=(0, -.53, 1.0)), rounded_box('stem', (.04, .04, .1), .02, V['paint'], loc=(0, -.5, .3))]
+    for i, y in enumerate((-.5, .5)):
+        parts += wheel('w%d' % i, 0, y, .12, .07, V['tire'], V['rim'])
+    export(os.path.join(OUT, 'veh_trott.glb'), [join(parts, 'Veh')])
+    reset(); V = vmats()
+    parts = [rounded_box('body', (.25, .65, .18), .12, V['paint'], loc=(0, .05, .5)), rounded_box('seat', (.2, .35, .07), .06, V['seat'], loc=(0, .25, .78)), rounded_box('shield', (.26, .1, .45), .1, V['paint'], loc=(0, -.6, .85)),
+             rounded_box('floor', (.2, .3, .03), .02, V['trim'], loc=(0, -.2, .36)), rounded_box('bar', (.32, .03, .03), .02, V['trim'], loc=(0, -.68, 1.32)), rounded_box('led', (.08, .02, .05), .02, V['lightF'], loc=(0, -.71, 1.1))]
+    for i, y in enumerate((-.62, .62)):
+        parts += wheel('w%d' % i, 0, y, .25, .12, V['tire'], V['rim'])
+    export(os.path.join(OUT, 'veh_scoot.glb'), [join(parts, 'Veh')])
+    reset(); V = vmats()
+    parts = [rounded_box('tank', (.2, .35, .16), .12, V['paint'], loc=(0, -.15, .92)), rounded_box('seat', (.16, .35, .06), .05, V['seat'], loc=(0, .35, .9)), rounded_box('fair', (.22, .25, .25), .14, V['paint'], loc=(0, -.62, .95)),
+             rounded_box('eng', (.18, .3, .18), .06, V['trim'], loc=(0, 0, .5)), rounded_box('tail', (.12, .3, .08), .06, V['paint'], loc=(0, .65, .98)), rounded_box('bar', (.32, .03, .03), .02, V['trim'], loc=(0, -.55, 1.18)),
+             rounded_box('led', (.08, .02, .06), .02, V['lightF'], loc=(0, -.87, 1.0)), rounded_box('ledr', (.06, .02, .03), .01, V['lightR'], loc=(0, .95, 1.0))]
+    for i, y in enumerate((-.8, .78)):
+        parts += wheel('w%d' % i, 0, y, .34, .16, V['tire'], V['rim'])
+    export(os.path.join(OUT, 'veh_moto.glb'), [join(parts, 'Veh')])
+
+
 if __name__ == '__main__':
     build_human()
     build_palm()
     build_car()
+    build_vehicles()

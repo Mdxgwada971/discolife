@@ -137,7 +137,13 @@ const STAND_PRICE = 3000, STAND_UP = [0, 2500, 4000], STAND_RATE = [0, 2, 3, 4],
 export const PROJ = [['statue', '🗽', 'Statue dorée sur la place', 5000], ['feu', '🎆', 'Feu d\'artifice chaque soir', 6000], ['kiosque', '🎶', 'Kiosque à musique au parc', 7000],
   ['roue', '🎡', 'Grande roue sur la plage', 8000], ['piscine', '🏊', 'Piscine municipale', 10000]];
 // 4) 🛵 véhicules (vitesse en m/s ; la voiture vient du garage Discolife)
-export const VEH = [['trott', '🛴', 'Trottinette électrique', 300], ['scoot', '🛵', 'Scooter', 900], ['moto', '🏍️', 'Moto sportive', 2000]];
+export const VEH = [['trott', '🛴', 'Trottinette électrique', 300], ['scoot', '🛵', 'Scooter', 900], ['moto', '🏍️', 'Moto sportive', 2000],
+  ['citadine', '🚗', 'Citadine', 1500], ['berline', '🚘', 'Berline', 2500], ['van', '🚐', 'Van', 3500], ['suv', '🚙', 'SUV', 4000], ['pickup', '🛻', 'Pick-up', 4500], ['sportive', '🏎️', 'Sportive', 9000]];
+export const VCOL = ['#e53945', '#3b7bff', '#ffffff', '#1b1b2e', '#3bd16f', '#ffd84a', '#ff8a3d', '#ff5c8a', '#b07cff', '#9aa0aa', '#2bb5b0', '#7a4a1c'];
+// 🧍 personnalisation du personnage (gratuite)
+export const LOOK = { skin: 8, hair: ['court', 'afro', 'locks', 'tresses', 'chignon', 'rase'], hc: 8, beard: ['', 'barbe', 'bouc'], pants: 8, shoes: 6 };
+// 🐚 coquillages à ramasser sur la plage (mêmes positions dans ville3d.js)
+export const SHELLS = [[-80, 100], [-55, 103], [-30, 98], [-8, 104], [15, 101], [35, 105], [58, 99], [82, 103], [-101, 60], [-104, 20], [-100, -30], [102, 60], [104, 30], [-60, -101], [30, -103]];
 const HCOL = ['#ffe1a8', '#b8e6ff', '#ffc2d1', '#c9f2c2', '#fff3b0', '#e3d0ff', '#ffd6a5', '#ffffff'];
 const dist = (a, x, z) => Math.hypot(a.x - x, a.z - z);
 
@@ -145,7 +151,7 @@ export function installVille(House) {
   const origMsg = House.prototype.mgMsg, origSync = House.prototype.mgSync, origPub = House.prototype.pub;
   const origCard = House.prototype.profileCard;
   if (origCard) House.prototype.profileCard = function (t, T, roleOf) { const c = origCard.call(this, t, T, roleOf); try { const L = c.components[0].components; L.splice(Math.max(0, L.length - 2), 0, ...this.villeSection(t)); } catch (e) { console.log('profil ville', e); } return c; };
-  House.prototype.pub = function (p) { const o = origPub.call(this, p); if (p.vil) { o.vw = p.vil.wear || null; o.vh = p.vil.house ?? null; } return o; };
+  House.prototype.pub = function (p) { const o = origPub.call(this, p); if (p.vil) { o.vw = p.vil.wear || null; o.vh = p.vil.house ?? null; o.vl = p.vil.look || null; o.vc = p.vil.vc || null; } return o; };
   House.prototype.mgMsg = async function (ws, a, p, m) {
     if (m && m.g === 'ville') return this.villeMsg(ws, a, p, m);
     return origMsg.call(this, ws, a, p, m);
@@ -188,8 +194,8 @@ export function installVille(House) {
       const houses = {}; for (const [i, id] of Object.entries(E.houses)) if (this.profiles[id]) houses[i] = [this.profiles[id].name, (this.profiles[id].vil || {}).hc ?? null, (this.profiles[id].vil || {}).hl || 0];
       const stands = {}; for (const [k, st] of Object.entries(E.stands)) if (this.profiles[st.o]) stands[k] = { o: this.profiles[st.o].name, lvl: st.lvl, mine: st.o === p.id, bank: st.o === p.id ? Math.floor(st.bank) : undefined };
       const proj = PROJ.map(([k, e, n, goal]) => { const P = E.proj[k] || { got: 0, d: {} }; return { k, e, n, goal, got: P.got, done: P.got >= goal, top: Object.entries(P.d).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, c]) => [(this.profiles[id] || {}).name || '?', c]) }; });
-      return { jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, hl: HLEVELS },
-        me: { hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
+      return { jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: HLEVELS },
+        me: { look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
     },
     villeBcast() { for (const ws of this.sockets()) { const id = this.att(ws).id; if (id && this.profiles[id]) this.send(ws, { t: 'ville', s: this.villeView(this.profiles[id]) }); } },
     villeTo(ws, p, dlg) { this.send(ws, { t: 'ville', s: this.villeView(p), ...(dlg ? { dlg } : {}) }); },
@@ -205,7 +211,7 @@ export function installVille(House) {
     vPosMsg(a, p, m) {
       const P = this.vPos(), now = Date.now(), prev = P[a.id]; if (prev && now - prev.t < 90 && !m.f) return;
       const x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z) || Math.abs(x) > 140 || Math.abs(z) > 140) return;
-      const r = +m.r || 0, mv = [0, 1, 2, 3].includes(m.m) ? m.m : 0, vk = ['trott', 'scoot', 'moto', 'car'].includes(m.v) ? m.v : '', enter = !prev || now - prev.t > 12000;
+      const r = +m.r || 0, mv = [0, 1, 2, 3, 4].includes(m.m) ? m.m : 0, vk = (m.v === 'car' || VEH.some(x => x[0] === m.v)) ? m.v : '', enter = !prev || now - prev.t > 12000;
       P[a.id] = { x, z, r, m: mv, v: vk, t: now };
       this.vBcastTown({ t: 'vp', id: a.id, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, r: Math.round(r * 100) / 100, m: mv, v: vk, j: (this.V().jobs[a.id] || {}).k || '' }, a.id);
       if (enter) { const all = []; for (const [id, q] of Object.entries(P)) if (id !== a.id && now - q.t < 12000) all.push([id, q.x, q.z, q.r, (this.V().jobs[id] || {}).k || '']); this.toUser(a.id, { t: 'vall', l: all }); }
@@ -250,7 +256,7 @@ export function installVille(House) {
       if (m.a === 'devcoins' && this.env.DEV) { p.coins += 100000; this.pushProf(p); return this.villeTo(ws, p); } // test local uniquement
       if (m.a === 'leave') { delete this.vPos()[a.id]; this.vBcastTown({ t: 'vleave', id: a.id }); return; }
       if (m.a === 'say') { const text = String(m.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); if (!text || this.limited(a.id, 'vsay', 1500) || !this.vIn(a.id)) return; this.vBcastTown({ t: 'vsay', id: a.id, text }); return; }
-      if (this.limited(a.id, 'vil', 400)) return;
+      if (['look', 'wear', 'vcolor', 'sync'].includes(m.a) ? this.limited(a.id, 'vlk', 150) : this.limited(a.id, 'vil', 400)) return;
       const v = this.V(), s = this.vilP(p), now = Date.now(), mine = v.jobs[p.id];
       switch (m.a) {
         case 'sync': return this.villeTo(ws, p);
@@ -364,8 +370,19 @@ export function installVille(House) {
         case 'buyVeh': { const vh = VEH.find(x => x[0] === m.k); if (!vh) return; s.veh = s.veh || []; if (s.veh.includes(vh[0])) return this.villeTo(ws, p);
           if (!this.vNear(a.id, SPOTS.concession, 8)) return this.villeTo(ws, p, { who: '🚗 Auto Caraïbes', text: 'Les véhicules s\'achètent à la concession Auto Caraïbes (au nord, à côté du garage).' });
           if (p.coins < vh[3]) return this.villeTo(ws, p, { who: '🚗 Auto Caraïbes', text: `${vh[1]} ${vh[2]} : **${vh[3]} 🪙** (tu en as ${p.coins}).` });
-          p.coins -= vh[3]; s.veh.push(vh[0]); this.villeNews(`${vh[1]} ${p.name} roule maintenant en ${vh[2].toLowerCase()} !`); this.pushProf(p); this.save(); this.villeBcast();
+          p.coins -= vh[3]; s.veh.push(vh[0]); if (+m.c >= 0 && +m.c < VCOL.length) { s.vc = s.vc || {}; s.vc[vh[0]] = +m.c; } this.villeNews(`${vh[1]} ${p.name} roule maintenant en ${vh[2].toLowerCase()} !`); this.pushProf(p); this.save(); this.villeBcast();
           return this.villeTo(ws, p, { who: `${vh[1]} Félicitations !`, text: `Ta ${vh[2].toLowerCase()} t'attend. Appuie sur **F** (ou 🛵 sur téléphone) n'importe où en ville pour monter dessus.` }); }
+        case 'vcolor': { const vh = VEH.find(x => x[0] === m.k), c = +m.c; if (!vh || !(s.veh || []).includes(vh[0]) || !(c >= 0 && c < VCOL.length)) return; s.vc = s.vc || {}; s.vc[vh[0]] = c; this.pushProf(p); this.save(); return this.villeTo(ws, p); }
+        // ---------------------------------------------------------------- 🧍 look
+        case 'look': { const L = m.look || {}, o = {}; const num = (k, n) => { const v = +L[k]; o[k] = v >= 0 && v < n ? Math.floor(v) : 0; };
+          num('skin', LOOK.skin); num('hc', LOOK.hc); num('pants', LOOK.pants); num('shoes', LOOK.shoes); o.hair = LOOK.hair.includes(L.hair) ? L.hair : 'court'; o.beard = LOOK.beard.includes(L.beard) ? L.beard : '';
+          s.look = o; this.pushProf(p); this.save(); return this.villeTo(ws, p); }
+        // ---------------------------------------------------------------- 🐚 coquillages
+        case 'shell': { const i = +m.i, sh = SHELLS[i]; if (!sh) return; if (!this.vNear(a.id, sh, 4)) return; s.shell = s.shell || {}; const day = parisDay(); if (s.shellDay !== day) { s.shellDay = day; s.shellN = 0; }
+          if (now - (s.shell[i] || 0) < 15 * 60e3) return this.villeTo(ws, p, { who: '🐚 Coquillage', text: 'Tu as déjà ramassé celui-là, la mer en ramènera un autre plus tard.' });
+          if (s.shellN >= 20) return this.villeTo(ws, p, { who: '🐚 Coquillage', text: 'Ta poche est pleine pour aujourd\'hui (20 coquillages). Reviens demain !' });
+          s.shell[i] = now; s.shellN++; const rare = Math.random() < .08, g = rare ? 25 : 3; p.coins += g; this.addXP(p, 1); this.pushProf(p); this.save();
+          return this.villeTo(ws, p, { who: rare ? '🐚✨ Lambi rare !' : '🐚 Coquillage', text: rare ? `Un magnifique lambi rose ! +${g} 🪙` : `Joli coquillage, +${g} 🪙 (${s.shellN}/20 aujourd'hui)`, shellT: i }); }
         // ---------------------------------------------------------------- ⛽ essence
         case 'fuel': { const u = +m.u; if (!(u > 0 && u <= 30) || this.limited(a.id, 'fuel', 1500)) return; s.fuel = Math.max(0, (s.fuel ?? 100) - u); return; }
         case 'refuel': { if (!this.vNear(a.id, SHOPS.station, 9)) return this.villeTo(ws, p, { who: '⛽ Station-service', text: 'Va à la station-service (au nord, derrière la boutique de vêtements).' });
