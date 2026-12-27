@@ -4,11 +4,11 @@
 // Les lieux (SPOTS, HEIST, HOUSES) doivent rester identiques à ceux de src/ville.js.
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/addons/GLTFLoader.js';
-import { ISLANDS, BRIDGES, onLand, LOTS, CURVES, VOLCAN, lotPrice } from './ville_map.js';
+import { ISLANDS, BRIDGES, onLand, inPoly, LOTS, CURVES, VOLCAN, lotPrice } from './ville_map.js';
 
 // modèles fabriqués avec Blender (tools/blender/build_models.py) ; si l'un manque, le jeu garde ses formes simples
 async function loadModels() { const L = new GLTFLoader(), out = {}; const one = k => new Promise(res => { const t = setTimeout(() => res(null), 8000); L.load(`./models/${k}.glb`, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
-  const keys = ['human', 'palm', 'car']; const res = await Promise.all(keys.map(one)); keys.forEach((k, i) => out[k] = res[i]);
+  const keys = ['human', 'palm', 'car', 'trees']; const res = await Promise.all(keys.map(one)); keys.forEach((k, i) => out[k] = res[i]);
   // les véhicules se chargent ensuite en arrière-plan (la ville s'ouvre plus vite, surtout sur téléphone)
   out.vehReady = Promise.all(VKINDS.map(k => one('veh_' + k).then(g => { out['veh_' + k] = g; }))); return out; }
 const VKINDS = ['trott', 'scoot', 'moto', 'citadine', 'berline', 'van', 'suv', 'pickup', 'sportive', 'supercar'];
@@ -207,7 +207,9 @@ export async function createVille(api) {
           add('op', UNIT.box, lx2, ly2, lz2, ll * .9, .025, .22, col, -ya2, sd * .25, -drop * .9); } } }
     for (let i = 0; i < 5; i++) ball(px + Math.cos(i * 1.3) * .3, py - .35 - (i % 2) * .15, pz + Math.sin(i * 1.3) * .3, .2, i % 2 ? '#5a6b2a' : '#6b4a22');
   }
-  function tree(x, z, s = 1) { cyl(x, 0, z, .25 * s, 2.2 * s, '#6b4420'); ball(x, 3 * s, z, 1.6 * s, R() < .5 ? '#3f9e45' : '#4fb04f', .85); ball(x + .7 * s, 2.6 * s, z + .3 * s, 1 * s, '#3a8f40'); solid(x, z, .6, .6); }
+  const TREES = []; // arbres Blender instanciés (manguier, flamboyant, arbre à pain, buissons) ; formes simples si le modèle manque
+  function tree(x, z, s = 1, kind) { const r = R(); TREES.push([x, z, s, kind || (r < .5 ? 'mango' : r < .75 ? 'flamboyant' : 'breadfruit'), R() * 6.28]); solid(x, z, .6, .6); }
+  function treeOld(x, z, s = 1) { cyl(x, 0, z, .25 * s, 2.2 * s, '#6b4420'); ball(x, 3 * s, z, 1.6 * s, R() < .5 ? '#3f9e45' : '#4fb04f', .85); ball(x + .7 * s, 2.6 * s, z + .3 * s, 1 * s, '#3a8f40'); }
   function lamp(x, z) { cyl(x, 0, z, .09, 4.2, '#2b2f3a', 1); box(x, 4.1, z, .9, .12, .2, '#2b2f3a'); glowBox(x + .35, 3.9, z, .4, .2, .3, '#fff1c2'); LAMPS.push([x + .35, z]); solid(x, z, .3, .3); }
   const shadeHex = (h, f) => '#' + new THREE.Color(h).multiplyScalar(f).getHexString();
   const LAMPS = []; const CAR_PARK = ['#e53945', '#3b7bff', '#ffffff', '#3bd16f', '#ffd84a', '#1b1b2e', '#c0c0c0', '#ff8a3d'];
@@ -401,7 +403,7 @@ export async function createVille(api) {
   for (const [k, e, n, x, z] of STANDS.slice(3)) { box(x, 0, z + 2.6, 5, 2.6, 2.4, ['#ffffff', '#ffd84a', '#7fd6ff'][STANDS.findIndex(q => q[0] === k) - 3]); box(x, 2.6, z + 2.6, 5.1, .6, 2.5, '#e53945');
     add('op', UNIT.box, x, 2.2, z + 1.2, 5, .08, 1.3, '#ff5c8a', 0, .3); glowBox(x, 1, z + 1.39, 3.4, 1.2, .05, '#ffe9a8'); for (const dx of [-1.6, 1.6]) add('op', UNIT.cyl, x + dx, .4, z + 3.6, .8, .3, .8, '#151515', 0, 0, Math.PI / 2); solid(x, z + 2.6, 5, 2.4); }
   // ---------------------------------------------------------------- végétation tropicale : hibiscus, bougainvilliers, bananiers
-  function hibiscus(x, z, s2 = 1) { const fl = ['#ff3b5c', '#ff8a3d', '#ffd84a', '#ff5cc8', '#ffffff'][Math.floor(R() * 5)]; ball(x, .5 * s2, z, .7 * s2, '#2f8f3a', .8); ball(x + .45 * s2, .55 * s2, z + .2, .5 * s2, '#3a9e42', .8); ball(x - .4 * s2, .45 * s2, z - .2, .45 * s2, '#2a7f34', .8);
+  function hibiscus(x, z, s2 = 1) { if (MODELS.trees) { TREES.push([x, z, s2 * 1.1, R() < .7 ? 'bushF' : 'bush', R() * 6.28]); solid(x, z, 1.2 * s2, 1.2 * s2); return; } const fl = ['#ff3b5c', '#ff8a3d', '#ffd84a', '#ff5cc8', '#ffffff'][Math.floor(R() * 5)]; ball(x, .5 * s2, z, .7 * s2, '#2f8f3a', .8); ball(x + .45 * s2, .55 * s2, z + .2, .5 * s2, '#3a9e42', .8); ball(x - .4 * s2, .45 * s2, z - .2, .45 * s2, '#2a7f34', .8);
     for (let i = 0; i < 7; i++) { const a = i * 2.4, rr = .55 * s2; ball(x + Math.cos(a) * rr, .45 * s2 + (i % 3) * .2 * s2, z + Math.sin(a) * rr, .13 * s2, fl); } solid(x, z, 1.2 * s2, 1.2 * s2); }
   function banana(x, z, h = 3.2) { for (let i = 0; i < 4; i++) add('op', UNIT.cyl6, x, h / 4 * (i + .5), z, .36 - i * .05, h / 4 + .02, .36 - i * .05, i % 2 ? '#7a8a3a' : '#6b7a30');
     for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + R() * .4, L = 2.6 + R() * .7, n = 6; for (let k = 0; k < n; k++) { const t = (k + .5) / n, cx = x + Math.cos(a) * L * t, cz = z + Math.sin(a) * L * t, cy = h + .9 * t - 1.5 * t * t;
@@ -458,11 +460,19 @@ export async function createVille(api) {
       if (Math.abs(x) > 72 || z < -218 || z > -122) continue; for (let r = 0; r < 2; r++) cyl(x, r * .32, z, .42, .32, r % 2 ? '#e53945' : '#1b1b1b'); }
     for (let t = -70; t <= 70; t += 14) palm(t + R() * 3, -217 - R() * 2, 5 + R() * 2);
     LABELS.push([0, -178, '🏁 Circuit']); }
+  // 🌳 végétation : forêt autour du volcan, bosquets et buissons dans les grands espaces vides des Flamboyants
+  { const V = VOLCAN, okSpot = (x, z, m) => onLand(x, z) && inPoly(GRASSP.flamboyants, x, z) && !nearRoad(x, z, m) && !HOUSES.some(h => Math.hypot(h.cx - x, h.cz - z) < 10) && !COLL.some(c => x > c[0] - 1 && x < c[2] + 1 && z > c[1] - 1 && z < c[3] + 1);
+    for (let k = 0; k < 900 && TREES.length < 420; k++) { const x = -290 + R() * 160, z = -115 + R() * 250; const dv = Math.hypot(x - V.x, z - V.z); const dense = dv < V.r + 18 ? .9 : .28; if (R() > dense || !okSpot(x, z, 3)) continue;
+      const r = R(); TREES.push([x, z, .8 + R() * .5, r < .45 ? 'mango' : r < .6 ? 'breadfruit' : r < .7 ? 'flamboyant' : r < .88 ? 'bush' : 'bushF', R() * 6.28]); if (r < .7) solid(x, z, .7, .7); } }
   // ---------------------------------------------------------------- assemblage
+  if (!MODELS.trees) for (const [x, z, sc] of TREES) treeOld(x, z, sc);
   function merge(list) { let n = 0; for (const g of list) n += g.attributes.position.count; const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let o = 0;
     for (const g of list) { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); }
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('color', new THREE.BufferAttribute(C, 3)); G.computeBoundingSphere(); return G; }
   const city = new THREE.Mesh(merge(PARTS.op), new THREE.MeshLambertMaterial({ vertexColors: true })); city.castShadow = city.receiveShadow = true; scene.add(city);
+  if (MODELS.trees && TREES.length) { const byK = {}; for (const t of TREES) (byK[t[3]] = byK[t[3]] || []).push(t);
+    for (const [k, list] of Object.entries(byK)) { const node = MODELS.trees.scene.getObjectByName(k); if (!node) continue; const meshes = []; node.traverse(o => { if (o.isMesh) meshes.push(o); });
+      for (const o of meshes) { const im = new THREE.InstancedMesh(o.geometry, new THREE.MeshLambertMaterial({ color: o.material.color }), list.length); list.forEach(([x, z, sc, , ry], i) => { _q.setFromEuler(_e.set(0, ry, 0)); _m.compose(new THREE.Vector3(x, groundY(x, z), z), _q, new THREE.Vector3(sc, sc, sc)); im.setMatrixAt(i, _m); }); im.castShadow = true; im.receiveShadow = true; scene.add(im); } } }
   if (MODELS.palm) { const parts = []; MODELS.palm.scene.updateMatrixWorld(true); MODELS.palm.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone().applyMatrix4(o.matrixWorld); parts.push([g, new THREE.MeshLambertMaterial({ color: o.material.color, side: THREE.DoubleSide })]); } });
     for (const [g, m] of parts) { const im = new THREE.InstancedMesh(g, m, PALMS.length); PALMS.forEach(([x, z, h], i) => { const sc = h / 7.5 * (.9 + R() * .2); _q.setFromEuler(_e.set(0, R() * 6.28, 0)); _m.compose(new THREE.Vector3(x, groundY(x, z), z), _q, new THREE.Vector3(sc, sc, sc)); im.setMatrixAt(i, _m); }); im.castShadow = true; im.receiveShadow = true; scene.add(im); } }
   else { const saved = PARTS.op; const variants = [[7.5, .14], [7.5, .3], [7.5, .45], [7.5, .22]].map(([h, l]) => { PARTS.op = []; palmGeo(h, l); return merge(PARTS.op); }); PARTS.op = saved;
