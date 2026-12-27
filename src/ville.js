@@ -453,10 +453,11 @@ export function installVille(House) {
             this.villeNews(`⚖️ Budget du maire ${p.name} : salaires ${M.sal ? '+' + M.sal + ' %' : 'normaux'}${M.tax ? ` · impôt chantier ${M.tax} %` : ''}.`); }
           else return;
           this.log('info', p.name, `(maire) ${cat} ${k || ''}`); this.save(); this.villeBcast(); return; }
-        case 'partyJoin': { const P0 = v.party; if (!P0 || P0.end < now || P0.owner === p.id || P0.guests.includes(p.id) || P0.guests.length >= 20) return; if (+m.i !== P0.i) return;
+        case 'partyJoin': { const P0 = v.party; const ow = this.profiles[P0 && P0.owner]; const park = !!P0 && !!ow && !!HOUSES[P0.i] && !HOUSES[P0.i].beach && ((ow.vil || {}).hl || 0) >= 6; // villa avec parking des invités : fête plus grande et mieux payée
+          if (!P0 || P0.end < now || P0.owner === p.id || P0.guests.includes(p.id) || P0.guests.length >= (park ? 30 : 20)) return; if (+m.i !== P0.i) return;
           { const q = this.vIn(a.id), h = HOUSES[P0.i]; if (!q || !(dist(q, h.x, h.z) <= 12 || q.x >= 380)) return; } // il faut venir sur place
-          P0.guests.push(p.id); p.coins += 15; this.addXP(p, 3); const o = this.profiles[P0.owner]; if (o) { o.coins += 10; this.pushProf(o); this.toast(P0.owner, `🎉 ${p.name} arrive à ta fête ! +10 🪙`); } this.pushProf(p); this.save();
-          return this.villeTo(ws, p, { who: '🎉 Bienvenue à la fête !', text: `+15 🪙 pour être venu ! Danse avec les touches 1 à 5 💃` }); }
+          const gg = park ? 25 : 15, go = park ? 15 : 10; P0.guests.push(p.id); p.coins += gg; this.addXP(p, 3); const o = this.profiles[P0.owner]; if (o) { o.coins += go; this.pushProf(o); this.toast(P0.owner, `🎉 ${p.name} arrive à ta fête ! +${go} 🪙`); } this.pushProf(p); this.save();
+          return this.villeTo(ws, p, { who: '🎉 Bienvenue à la fête !', text: `+${gg} 🪙 pour être venu${park ? ' (villa avec parking des invités 🅿️)' : ''} ! Danse avec les touches 1 à 5 💃` }); }
         // ---------------------------------------------------------------- ⛽ essence
         case 'fuel': { const u = +m.u; if (!(u > 0 && u <= 30) || this.limited(a.id, 'fuel', 1500)) return; s.fuel = Math.max(0, (s.fuel ?? 100) - u); return; }
         case 'refuel': { if (!this.vNear(a.id, SHOPS.station, 9)) return this.villeTo(ws, p, { who: '⛽ Station-service', text: 'Va à la station-service (au nord, derrière la boutique de vêtements).' });
