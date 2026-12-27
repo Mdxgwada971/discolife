@@ -167,23 +167,39 @@ export async function createVille(api) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m;
   }
   // fenêtres sur une façade (z = face avant si dir = 1)
-  function windows(cx, cz, w, d, h, floors, side = 'all') {
-    const fh = h / floors;
+  // fenêtres façon Antilles : vitre sombre, encadrement blanc, appui, persiennes colorées de chaque côté
+  const SHUT = ['#2f7d8c', '#3f8f4a', '#1f4e8c', '#7a4a1c', '#b8443a', '#4a6b8a'];
+  function windows(cx, cz, w, d, h, floors, side = 'all', shut = SHUT[0], g0 = 0) {
+    const fh = h / floors; const has = c => side === 'all' || side.includes(c);
+    const win = (x, y, z, ax, wh) => { // ax : 'z' = façade nord/sud, 'x' = façade est/ouest ; wh : hauteur de la vitre
+      const W = 1, sx = ax === 'z', sgn = Math.sign(sx ? z - cz : x - cx), o = (q, t) => sx ? [x + q, z + sgn * t] : [x + sgn * t, z + q];
+      { const [a, b2] = o(0, .03); glowBox(a, y, b2, sx ? W : .06, wh, sx ? .06 : W, '#5d7f99'); }
+      { const [a, b2] = o(0, .07); box(a, y + wh, b2, sx ? W + .3 : .1, .12, sx ? .1 : W + .3, '#f4f1ea'); }
+      { const [a, b2] = o(0, .12); box(a, y - .12, b2, sx ? W + .35 : .22, .12, sx ? .22 : W + .35, '#f4f1ea'); }
+      for (const q of [-1, 1]) { const [a, b2] = o(q * (W / 2 + .3), .08); box(a, y, b2, sx ? .5 : .06, wh, sx ? .06 : .5, shut); } };
     for (let f = 0; f < floors; f++) {
-      const y = f * fh + fh * .42; const n = Math.max(1, Math.floor(w / 2.6));
-      if (side === 'all' || side.includes('s')) for (let i = 0; i < n; i++) { const x = cx - w / 2 + (i + .5) * w / n; if (f === 0 && Math.abs(x - cx) < 1.4) continue; glowBox(x, y, cz + d / 2 + .03, 1.1, fh * .42, .08, '#9ccbe8'); box(x, y - .12, cz + d / 2 + .1, 1.35, .12, .22, '#f4f1ea'); box(x, y + fh * .42, cz + d / 2 + .06, 1.3, .1, .14, '#f4f1ea'); }
-      if (side === 'all' || side.includes('n')) for (let i = 0; i < n; i++) { const x = cx - w / 2 + (i + .5) * w / n; glowBox(x, y, cz - d / 2 - .03, 1.1, fh * .42, .08, '#9ccbe8'); }
-      const m = Math.max(1, Math.floor(d / 2.8));
-      if (side === 'all' || side.includes('e')) for (let i = 0; i < m; i++) { glowBox(cx + w / 2 + .03, y, cz - d / 2 + (i + .5) * d / m, .08, fh * .42, 1.1, '#9ccbe8'); box(cx + w / 2 + .1, y - .12, cz - d / 2 + (i + .5) * d / m, .22, .12, 1.35, '#f4f1ea'); }
-      if (side === 'all' || side.includes('w')) for (let i = 0; i < m; i++) glowBox(cx - w / 2 - .03, y, cz - d / 2 + (i + .5) * d / m, .08, fh * .42, 1.1, '#9ccbe8');
+      const y = f * fh + fh * .28, wh = fh * .5; const n = Math.max(1, Math.floor(w / 2.9));
+      if (has('s')) for (let i = 0; i < n; i++) { const x = cx - w / 2 + (i + .5) * w / n; if (f === 0 && (Math.abs(x - cx) < 1.6 || g0)) continue; win(x, y, cz + d / 2, 'z', wh); }
+      if (has('n')) for (let i = 0; i < n; i++) win(cx - w / 2 + (i + .5) * w / n, y, cz - d / 2, 'z', wh);
+      const m = Math.max(1, Math.floor(d / 3));
+      if (has('e')) for (let i = 0; i < m; i++) win(cx + w / 2, y, cz - d / 2 + (i + .5) * d / m, 'x', wh);
+      if (has('w')) for (let i = 0; i < m; i++) win(cx - w / 2, y, cz - d / 2 + (i + .5) * d / m, 'x', wh);
     }
   }
   function building(o) { // {x,z,w,d,h,col,floors,roof:'flat'|'gable'|'hip',roofCol,label,mapCol}
     const { x, z, w, d, h, col } = o; box(x, 0, z, w, h, d, col); solid(x, z, w, d); mapR(x, z, w, d, o.mapCol || '#cfd6e6');
+    const fl = o.floors || Math.max(1, Math.round(h / 3.2)), shut = SHUT[Math.abs(Math.round(x * 7 + z * 3)) % SHUT.length];
+    box(x, 0, z, w + .12, .55, d + .12, shadeHex(col, .78)); // soubassement
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(x + sx * (w / 2 - .12), 0, z + sz * (d / 2 - .12), .42, h, .42, shadeHex(col, 1.06)); // chaînages d'angle
+    box(x, h - .45, z, w + .3, .22, d + .3, '#f4f1ea'); // corniche
+    for (let f = 1; f < fl; f++) box(x, f * h / fl - .06, z, w + .08, .14, d + .08, shadeHex(col, .9)); // bandeaux entre étages
+    const gal = o.gallery ?? (fl >= 2 && w >= 9); // galerie à arcades + balcon en fer forgé (comme à Pointe-à-Pitre)
+    if (gal) { const gh = h / fl, gz = z + d / 2 + 1.25; box(x, gh - .2, gz, w, .2, 2.5, '#f4f1ea'); for (let q = -w / 2 + .3; q <= w / 2 - .2; q += 2.6) box(x + q, 0, gz + 1.1, .32, gh - .2, .32, '#f4f1ea');
+      for (let q = -w / 2 + .1; q <= w / 2; q += .28) box(x + q, gh, gz + 1.2, .04, .95, .04, '#2b2b2b'); box(x, gh + .95, gz + 1.2, w, .07, .09, '#2b2b2b'); for (const sx of [-1, 1]) box(x + sx * w / 2, gh, gz, .07, .95, 2.4, '#2b2b2b'); solid(x, gz, w, 2.6); }
     if (o.roof === 'gable') gable(x, h, z, w + .6, d + .6, o.rh || 2.2, o.roofCol || '#c0453f'); else if (o.roof === 'hip') roof4(x, h, z, w + .8, d + .8, o.rh || 2.4, o.roofCol || '#c0453f');
     else { box(x, h, z, w + .3, .35, d + .3, o.roofCol || '#e9e4d8'); box(x, h + .35, z, w - .6, .25, d - .6, '#b8b2a6'); }
-    windows(x, z, w, d, h, o.floors || Math.max(1, Math.round(h / 3.2)), o.win || 'all');
-    box(x, 0, z + d / 2, 1.8, 2.4, .12, '#4a3020'); // porte
+    windows(x, z, w, d, h, fl, o.win || 'all', shut);
+    box(x, 0, z + d / 2, 1.8, 2.4, .12, '#4a3020'); box(x, 2.4, z + d / 2 + .05, 2.1, .18, .16, '#f4f1ea'); // porte et linteau
     if (o.label) LABELS.push([x, z, o.label]);
   }
   const PALMS = [];
@@ -413,7 +429,7 @@ export async function createVille(api) {
   for (let t = -95; t <= 95; t += 19) { banana(t + 4, 89.5, 2.8 + R()); hibiscus(t - 3, 89, .9); }
   for (const [x, z] of [[-32, -8], [-8, -32], [-74, -14], [-45, -14], [6, -8], [33, -33]]) hibiscus(x, z, .85);
   // ---------------------------------------------------------------- mobilier urbain
-  function planter(x, z) { box(x, .14, z, 1.4, .6, 1.4, '#9a9fa8'); box(x, .74, z, 1.2, .05, 1.2, '#5a3a24'); tree(x, z, .8); }
+  function planter(x, z) { box(x, .14, z, 1.4, .6, 1.4, '#9a9fa8'); box(x, .74, z, 1.2, .05, 1.2, '#5a3a24'); tree(x, z, .55, R() < .5 ? 'flamboyant' : 'mango'); }
   function bin(x, z) { cyl(x, .14, z, .3, .9, '#2f7d4a', 1); cyl(x, 1.04, z, .33, .08, '#25603a', 1); solid(x, z, .6, .6); }
   for (const [i, j] of [[1, 1], [0, 1], [2, 1], [2, 0], [3, 1]]) { const cx = -60 + 40 * i, cz = -60 + 40 * j; for (const d of [-9, 0, 9]) { if (i === 1 && d === 0) continue; planter(cx + d, cz + 12.2); }
     bin(cx + 12.5, cz + 12.5); bin(cx - 12.5, cz + 12.5); }
