@@ -50,6 +50,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export async function createVille(api) {
   const MODELS = await loadModels();
+  let inside = null; const INT = { g: null, coll: [] };
   // ================================================================ DOM
   const root = document.createElement('div'); root.id = 'v3d';
   root.innerHTML = `<style>
@@ -63,6 +64,7 @@ export async function createVille(api) {
 #v3d #vTR{right:12px;top:12px;display:flex;gap:8px;align-items:center}
 #v3d #vMis{left:50%;top:60px;transform:translateX(-50%);text-align:center;max-width:56vw}
 #v3d #vMis .vc{display:inline-block;font-size:15px}
+#v3d #vTuto{left:12px;top:60px;max-width:280px}#v3d #vTuto .vc{display:block;font-size:13px;line-height:1.35;border-color:#4fe3ff}#v3d #vEmo{left:50%;bottom:118px;transform:translateX(-50%);display:none;gap:6px}#v3d #vEmo .vb{font-size:22px;padding:6px 10px}
 #v3d #vMini{left:12px;bottom:12px;width:150px;height:150px;border-radius:50%;border:4px solid #0f1428;box-shadow:0 4px 18px #0006;cursor:pointer}
 #v3d #vClock{left:50%;bottom:14px;transform:translateX(-50%)}#v3d #vClock .vc{font-size:16px;padding:8px 16px}
 #v3d #vKeys{right:12px;bottom:12px;display:flex;flex-direction:column;gap:5px;align-items:flex-end;font-size:12px}
@@ -89,32 +91,33 @@ export async function createVille(api) {
 </style>
 <div id="vLoad">🌴 Chargement de la ville…<div class="vm" id="vLoadT"></div></div>
 <div class="vh" id="vTL"><button class="vb" id="vQuit">✕ Quitter</button><span class="vc" id="vJob"></span></div>
-<div class="vh" id="vTR"><span class="vc" id="vCoins">🪙 0</span><button class="vb" id="vSndB">🔊</button><button class="vb" id="vLookB">🧍</button><button class="vb" id="vBoardB">📋 Métiers</button><button class="vb" id="vMapB">🗺️</button></div>
-<div class="vh" id="vMis"></div>
+<div class="vh" id="vTR"><span class="vc" id="vCoins">🪙 0</span><button class="vb" id="vSetB">⚙️</button><button class="vb" id="vSndB">🔊</button><button class="vb" id="vLookB">🧍</button><button class="vb" id="vBoardB">📋 Métiers</button><button class="vb" id="vMapB">🗺️</button></div>
+<div class="vh" id="vMis"></div><div class="vh" id="vTuto"></div><div class="vh" id="vEmo"></div>
 <div class="vh" id="vToast"><span class="vc"></span></div>
 <canvas class="vh" id="vMini" width="300" height="300"></canvas>
 <div class="vh" id="vClock"><span class="vc" id="vClockT"></span></div>
-<div class="vh" id="vKeys"><div><kbd>ZQSD</kbd>Marcher</div><div><kbd>Maj</kbd>Courir</div><div><kbd>E</kbd>Agir / parler</div><div><kbd>F</kbd>Monter / descendre (véhicule)</div><div><kbd>M</kbd>Carte</div><div>🏊 Va dans le lagon pour nager</div><div><kbd>Entrée</kbd>Parler aux joueurs</div><div><kbd>Clic + glisser</kbd>Tourner la vue</div></div>
+<div class="vh" id="vKeys"><div><kbd>ZQSD</kbd>Marcher</div><div><kbd>Maj</kbd>Courir</div><div><kbd>E</kbd>Agir / parler</div><div><kbd>F</kbd>Monter / descendre (véhicule)</div><div><kbd>1</kbd>…<kbd>5</kbd>Émotes</div><div><kbd>M</kbd>Carte</div><div>🏊 Va dans le lagon pour nager</div><div><kbd>Entrée</kbd>Parler aux joueurs</div><div><kbd>Clic + glisser</kbd>Tourner la vue</div></div>
 <div class="vh" id="vPrompt"><span class="vc"></span></div>
 <div class="vh" id="vDlg"></div>
 <div class="vh" id="vChat"><input id="vChatIn" maxlength="90" placeholder="Dis quelque chose aux joueurs autour…" autocomplete="off"></div>
 <div class="vh" id="vJoy"><i></i></div>
-<div class="vh" id="vTouchB"><button class="vb" id="vRunB">🏃</button><button class="vb pri" id="vActB">✋</button><button class="vb" id="vRideB">🛵</button><button class="vb" id="vSayB">💬</button></div>
+<div class="vh" id="vTouchB"><button class="vb" id="vRunB">🏃</button><button class="vb pri" id="vActB">✋</button><button class="vb" id="vEmoB">😀</button><button class="vb" id="vRideB">🛵</button><button class="vb" id="vSayB">💬</button></div>
 <div class="vpn vh" id="vBoard"></div>
 <div class="vpn vh" id="vMap"></div>`;
   const $ = s => root.querySelector(s);
   const TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
   // ================================================================ rendu
+  let QUAL = 'auto'; try { QUAL = localStorage.getItem('v3dQ') || 'auto'; } catch { } const LOWDEV = TOUCH || (navigator.hardwareConcurrency || 8) <= 4; let LOW = QUAL === 'bas' || (QUAL === 'auto' && LOWDEV);
   const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TOUCH ? 1.25 : 1.6));
+  renderer.setPixelRatio(LOW ? 1 : Math.min(window.devicePixelRatio || 1, 1.6));
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = !TOUCH; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = !LOW; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   root.insertBefore(renderer.domElement, root.firstChild);
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#8fd3f2'); scene.fog = new THREE.Fog('#8fd3f2', 90, 230);
   const camera = new THREE.PerspectiveCamera(42, 1, .5, 600);
   const hemi = new THREE.HemisphereLight('#dff3ff', '#5a7a4a', 1.1); scene.add(hemi);
-  const sun = new THREE.DirectionalLight('#fff3dc', 2.2); sun.castShadow = !TOUCH; sun.shadow.mapSize.set(2048, 2048);
+  const sun = new THREE.DirectionalLight('#fff3dc', 2.2); sun.castShadow = !LOW; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 }); sun.shadow.bias = -0.0008; scene.add(sun, sun.target);
 
   const matCache = {}; const mat = c => matCache[c] || (matCache[c] = new THREE.MeshLambertMaterial({ color: c }));
@@ -235,7 +238,7 @@ export async function createVille(api) {
   cyl(-20, 6.6, -17.95, .9, .1, '#ffffff');
   // fontaine de la place
   cyl(-20, 0, -8, 3.4, .7, '#d9d4c8'); cyl(-20, .7, -8, 3.0, .05, '#4fc3ff'); cyl(-20, 0, -8, .5, 2.6, '#e8e2d4'); cyl(-20, 2.6, -8, 1.3, .3, '#e8e2d4'); solid(-20, -8, 6.6, 6.6);
-  for (const [x, z] of [[-31, -10], [-9, -10], [-31, -30], [-9, -30]]) palm(x, z);
+  for (const [x, z] of [[-31, -10], [-31, -30], [-9, -30]]) palm(x, z);
   for (const [x, z] of [[-27, -11], [-13, -11]]) { box(x, 0, z, 2.6, .5, .7, '#a8743f'); box(x, .5, z - .3, 2.6, .6, .12, '#a8743f'); solid(x, z, 2.6, .8); }
 
   // ---------------------------------------------------------------- banque + commissariat (2,1)
@@ -395,16 +398,17 @@ export async function createVille(api) {
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 4), new THREE.MeshLambertMaterial({ color: '#888' })); mast.position.set(1.2, 2.6, 0); g.add(mast);
     g.position.set(x, -.3, z); g.rotation.y = R() * 6; scene.add(g); BOATS.push(g); COLL.push([x - 3, z - 3, x + 3, z + 3]); }
 
+  const GRASS = [];
   // touffes d'herbe et fleurs sur les pelouses (instanciées)
   { const blade = new THREE.BufferGeometry(); const V = []; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, bx = Math.cos(a) * .12, bz = Math.sin(a) * .12, c = Math.cos(a + 1.6) * .07, s2 = Math.sin(a + 1.6) * .07; V.push(bx - c, 0, bz - s2, bx + c, 0, bz + s2, bx * 2.6, .26 + (k % 3) * .07, bz * 2.6); }
     blade.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); blade.computeVertexNormals();
     const spots = []; const lawns = [[0, 0, 186, 186, 2600]]; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) lawns.push([-60 + 40 * i, -60 + 40 * j, 26, 26, 320]);
     for (const [cx, cz, w, d, n] of lawns) for (let k = 0; k < n; k++) { const x = cx + (R() - .5) * w, z = cz + (R() - .5) * d; const onRoad = GRID.some(g => Math.abs(x - g) < 6.6 && Math.abs(z) < 86) || GRID.some(g => Math.abs(z - g) < 6.6 && Math.abs(x) < 86);
       if (w > 100 ? onRoad : false) continue; if (!free(x, z, .3)) continue; if (Math.abs(x) > 92 || Math.abs(z) > 92) continue; if (w < 100 && (BLOCKTYPE[`${Math.round((cx + 60) / 40)},${Math.round((cz + 60) / 40)}`] === 'pave')) continue; spots.push([x, z]); }
-    const im = new THREE.InstancedMesh(blade, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), spots.length); const col = new THREE.Color();
+    const im = new THREE.InstancedMesh(blade, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), spots.length); GRASS.push(im); const col = new THREE.Color();
     spots.forEach(([x, z], i) => { const sc = .8 + R() * .7; _q.setFromEuler(_e.set(0, R() * 6.28, 0)); _m.compose(new THREE.Vector3(x, groundY(x, z) + .16 * (groundY(x, z) > 0 ? 1 : 0), z), _q, new THREE.Vector3(sc, sc, sc)); im.setMatrixAt(i, _m);
       col.set(['#5aa84b', '#6dbd55', '#86cf66', '#4c9a42', '#9ad97a'][i % 5]); im.setColorAt(i, col); }); im.receiveShadow = true; scene.add(im);
-    const fl = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.09, 0), new THREE.MeshLambertMaterial(), 420); for (let i = 0; i < 420; i++) { const [x, z] = spots[Math.floor(R() * spots.length)] || [0, 0]; _m.makeTranslation(x + .1, groundY(x, z) + .5, z); fl.setMatrixAt(i, _m); col.set(['#ff5c8a', '#ffd84a', '#ffffff', '#c06bff', '#ff8a3d'][i % 5]); fl.setColorAt(i, col); } scene.add(fl); }
+    const fl = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.09, 0), new THREE.MeshLambertMaterial(), 420); GRASS.push(fl); for (let i = 0; i < 420; i++) { const [x, z] = spots[Math.floor(R() * spots.length)] || [0, 0]; _m.makeTranslation(x + .1, groundY(x, z) + .5, z); fl.setMatrixAt(i, _m); col.set(['#ff5c8a', '#ffd84a', '#ffffff', '#c06bff', '#ff8a3d'][i % 5]); fl.setColorAt(i, col); } scene.add(fl); }
   // ================================================================ personnages (low-poly)
   const GEO = { leg: new THREE.BoxGeometry(.26, .8, .28).translate(0, -.4, 0), arm: new THREE.BoxGeometry(.2, .72, .22).translate(0, -.36, 0), torso: new THREE.BoxGeometry(.62, .78, .36), head: new THREE.BoxGeometry(.46, .5, .44),
     hair: new THREE.BoxGeometry(.5, .16, .48), cap: new THREE.CylinderGeometry(.3, .3, .16, 10), visor: new THREE.BoxGeometry(.32, .05, .22), eye: new THREE.BoxGeometry(.07, .07, .02) };
@@ -433,7 +437,14 @@ export async function createVille(api) {
     if (o.chain) { const ch = new THREE.Mesh(new THREE.TorusGeometry(.2, .03, 6, 16, Math.PI), new THREE.MeshStandardMaterial({ color: '#ffcf3a', metalness: .9, roughness: .2 })); ch.rotation.set(Math.PI * .55, 0, Math.PI); ch.position.set(0, 1.5, .19); body.add(ch); }
     g.userData = { L, R: Rr, AL, AR, body, ph: Math.random() * 6 }; return g;
   }
-  function animHuman(g, speed, dt) { const u = g.userData; u.ph += dt * (speed > 4 ? 13 : 8.5) * (speed > .1 ? 1 : 0); const a = speed > .1 ? Math.sin(u.ph) * (speed > 4 ? .9 : .55) : 0;
+  const EMOTES = [['wave', '👋', 'Saluer'], ['dance', '💃', 'Danser'], ['sit', '🪑', 'S\'asseoir'], ['clap', '👏', 'Applaudir'], ['cheer', '🙌', 'Célébrer']];
+  function emotePose(g, e, t) { const u = g.userData; u.L.rotation.set(0, 0, 0); u.R.rotation.set(0, 0, 0); u.AL.rotation.set(0, 0, 0); u.AR.rotation.set(0, 0, 0); u.body.position.y = 0; u.body.rotation.y = 0;
+    if (e === 'wave') { u.AR.rotation.z = 2.6 + Math.sin(t * 9) * .35; }
+    else if (e === 'dance') { const s2 = Math.sin(t * 6); u.body.rotation.y = s2 * .35; u.body.position.y = Math.abs(Math.sin(t * 6)) * .12; u.AL.rotation.z = -1.9 - s2 * .5; u.AR.rotation.z = 1.9 - s2 * .5; u.L.rotation.x = s2 * .35; u.R.rotation.x = -s2 * .35; }
+    else if (e === 'sit') { u.L.rotation.x = -1.45; u.R.rotation.x = -1.45; u.body.position.y = -.58; u.AL.rotation.x = -.5; u.AR.rotation.x = -.5; }
+    else if (e === 'clap') { const c = Math.abs(Math.sin(t * 10)); u.AL.rotation.x = -1.3; u.AR.rotation.x = -1.3; u.AL.rotation.z = .1 + c * .35; u.AR.rotation.z = -.1 - c * .35; }
+    else if (e === 'cheer') { const j = Math.abs(Math.sin(t * 5)); u.body.position.y = j * .35; u.AL.rotation.z = -2.8 + j * .3; u.AR.rotation.z = 2.8 - j * .3; } }
+  function animHuman(g, speed, dt) { const u = g.userData; u.AL.rotation.z = u.AR.rotation.z = 0; u.body.rotation.y = 0; u.ph += dt * (speed > 4 ? 13 : 8.5) * (speed > .1 ? 1 : 0); const a = speed > .1 ? Math.sin(u.ph) * (speed > 4 ? .9 : .55) : 0;
     u.L.rotation.x = a; u.R.rotation.x = -a; u.AL.rotation.x = -a * .8; u.AR.rotation.x = a * .8; u.body.position.y = speed > .1 ? Math.abs(Math.cos(u.ph)) * .06 : Math.sin(performance.now() / 600 + u.ph) * .012; }
   const PATTERN = {}; function patternMat(kind) { if (PATTERN[kind]) return PATTERN[kind]; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
     if (kind === 'madras') { g.fillStyle = '#ffd84a'; g.fillRect(0, 0, 64, 64); g.globalAlpha = .7; for (const [col, o, w] of [['#e53945', 0, 14], ['#e53945', 32, 8], ['#3bd16f', 18, 6], ['#3b7bff', 46, 5]]) { g.fillStyle = col; g.fillRect(o, 0, w, 64); g.fillRect(0, o, 64, w); } }
@@ -559,6 +570,39 @@ export async function createVille(api) {
     projSolids = []; for (const P of VS.proj || []) { DYN.proj[P.k].visible = P.done; const sg = DYN.projSign[P.k]; sg.g.visible = !P.done; const key = P.got + '/' + P.goal; if (sg.key !== key) { sg.key = key; sg.pl.userData.draw(['🚧 Projet de la ville', `${P.e} ${P.n}`, `${P.got} / ${P.goal} 🪙 · dons à la mairie`], 'rgba(255,216,74,.96)', '#1b1b2e'); }
       const so = DYN.proj[P.k].userData.solid; if (P.done && so) { const [x, z] = PROJ_AT[P.k]; projSolids.push([x - so[0] / 2, z - so[1] / 2, x + so[0] / 2, z + so[1] / 2]); } }
     COLL.length = COLL0; COLL.push(...projSolids, ...hs); }
+  // ================================================================ intérieur des maisons (une pièce qui grandit avec le niveau)
+  function interiorSize(lv) { return lv <= 2 ? [7, 5] : lv <= 4 ? [10, 7.5] : lv === 5 ? [12, 9] : [15, 11]; }
+  function buildInterior(i, lv, owner) { if (INT.g) scene.remove(INT.g); const ax = 400 + i * 35, az = 420; const [W, D] = interiorSize(lv); const g = new THREE.Group(); g.position.set(ax, 0, az); INT.coll = [];
+    const B = (w, h, d, c, x, y, z, ry = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y + h / 2, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+    const solidI = (x, z, w, d) => INT.coll.push([ax + x - w / 2, az + z - d / 2, ax + x + w / 2, az + z + d / 2]);
+    const luxe = lv >= 6, floorC = luxe ? '#e8e2d4' : lv >= 3 ? '#b07a46' : '#c9b8a0', wallC = luxe ? '#f7f5f0' : lv >= 3 ? '#fff3d6' : '#dfe6ee';
+    { const gr = new THREE.Mesh(new THREE.PlaneGeometry(W + 30, D + 30).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#6fbf5e' })); gr.position.y = -.12; gr.receiveShadow = true; g.add(gr); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.28, r2 = Math.max(W, D) / 2 + 3 + (k % 3); const t = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2, 1), mat(k % 2 ? '#3f9e45' : '#4fb04f')); t.position.set(Math.cos(a) * r2, 1, Math.sin(a) * r2); g.add(t); } }
+    B(W, .1, D, floorC, 0, -.1, 0); for (let q = -W / 2 + .5; q < W / 2; q += 1) if (!luxe) B(.02, .005, D, shadeHex(floorC, .85), q, 0, 0);
+    B(W, 3, .2, wallC, 0, 0, -D / 2); B(.2, 3, D, wallC, -W / 2, 0, 0); B(.2, 3, D, wallC, W / 2, 0, 0); B(W, .15, .25, '#ffffff', 0, 0, -D / 2 + .15);
+    const wn = new THREE.Mesh(new THREE.PlaneGeometry(luxe ? W * .7 : 2, 1.5), new THREE.MeshBasicMaterial({ color: luxe ? '#5fd6ff' : '#bfe6ff' })); wn.position.set(0, 1.7, -D / 2 + .11); g.add(wn);
+    B(W * .4, .02, D * .35, ['#c0392b', '#2f7d8c', '#e2a32b'][i % 3], 0, 0, 0);
+    B(2, .5, 2.6, '#7a4a1c', -W / 2 + 1.3, 0, -D / 2 + 1.6); B(1.9, .25, 2.4, '#ffffff', -W / 2 + 1.3, .5, -D / 2 + 1.6); B(1.9, .26, .9, '#3b7bff', -W / 2 + 1.3, .5, -D / 2 + 2.3); B(.7, .15, .4, '#f4f4f4', -W / 2 + 1.3, .75, -D / 2 + .7); solidI(-W / 2 + 1.3, -D / 2 + 1.6, 2.1, 2.7);
+    if (lv >= 3) { B(2.6, .45, .9, '#5b4a9e', W / 2 - 2, 0, -D / 2 + 1); B(2.6, .7, .25, '#5b4a9e', W / 2 - 2, .45, -D / 2 + .6); solidI(W / 2 - 2, -D / 2 + 1, 2.7, 1.1); const tv = B(1.8, 1, .08, '#111', W / 2 - 2, 1.2, D / 2 - .1); tv.material = new THREE.MeshBasicMaterial({ color: '#3a6ea5' }); B(2, .5, .4, '#2b2b2b', W / 2 - 2, 0, D / 2 - .3); solidI(W / 2 - 2, D / 2 - .3, 2, .6); }
+    B(1.2, .75, .8, '#a8743f', 0, 0, D * .2); solidI(0, D * .2, 1.3, .9); for (const dx of [-.8, .8]) B(.4, .45, .4, '#7a4a1c', dx, 0, D * .2);
+    if (lv >= 4) { B(3, .9, .6, '#f4f1ea', -W / 2 + 1.8, 0, D / 2 - .4); B(3, .05, .65, '#3a3a3a', -W / 2 + 1.8, .9, D / 2 - .4); B(.8, 1.8, .7, '#dfe6f2', -W / 2 + .55, 0, D / 2 - 1.5); solidI(-W / 2 + 1.8, D / 2 - .5, 3.1, .8); solidI(-W / 2 + .55, D / 2 - 1.5, .9, .8); }
+    for (const [px, pz] of [[W / 2 - .5, -D / 2 + .5], [-W / 2 + .5, D / 2 - .5 - (lv >= 4 ? 2.4 : 0)]]) { B(.4, .4, .4, '#c77a4a', px, 0, pz); const pl = new THREE.Mesh(new THREE.IcosahedronGeometry(.45, 1), mat('#3f9e45')); pl.position.set(px, .85, pz); g.add(pl); }
+    if (luxe) { B(1.6, 1, .7, '#111111', W / 2 - 1.2, 0, 0); solidI(W / 2 - 1.2, 0, 1.7, .8); const aq = B(2.2, 1, .5, '#36c6ff', -W / 2 + .4, .6, 0, Math.PI / 2); aq.material = new THREE.MeshBasicMaterial({ color: '#36c6ff', transparent: true, opacity: .7 }); solidI(-W / 2 + .4, 0, .6, 2.3);
+      if (lv >= 9) { const st = human({ skin: '#ffcf3a', shirt: '#ffcf3a', pants: '#ffcf3a', hair: '#ffcf3a' }); st.position.set(W / 2 - 1, .3, -D / 2 + 1); st.scale.setScalar(.8); g.add(st); B(.8, .3, .8, '#e8e2d4', W / 2 - 1, 0, -D / 2 + 1); solidI(W / 2 - 1, -D / 2 + 1, .9, .9); } }
+    const lamp = new THREE.PointLight('#ffd9a0', 1.2, W * 1.6); lamp.position.set(0, 2.6, 0); g.add(lamp);
+    B(1.4, 2.4, .1, '#6b3e23', 0, 0, D / 2 + .05); const sg = textPlane(2.6, .6); sg.position.set(0, 2.75, -D / 2 + .12); sg.userData.draw([`🏠 Chez ${owner}`], 'rgba(255,255,255,.9)', '#3a2a1a'); g.add(sg);
+    scene.add(g); INT.g = g; return { ax, az, W, D }; }
+  function enterHouse(i) { const o = VS.houses[i]; if (!o) return; const lv = o[2] || 0; if (lv < 1) return showDlg({ who: '🟫 Terrain', text: 'Il n\'y a encore rien à visiter ici : construis au moins un mobil-home !' });
+    if (ride) toggleRide(); const R2 = buildInterior(i, lv, o[0]); inside = { i, ret: [me.x, me.z], ...R2 }; me.x = R2.ax; me.z = R2.az + R2.D / 2 - 1; camTarget.set(me.x, 1, me.z); toast(`🏠 Bienvenue chez ${o[0]} !`); lastSend = 0; }
+  function leaveHouse() { if (!inside) return; [me.x, me.z] = inside.ret; me.z += .6; camTarget.set(me.x, 1, me.z); inside = null; if (INT.g) { scene.remove(INT.g); INT.g = null; } lastSend = 0; }
+  // ================================================================ missions de départ
+  const TUTO = [['look', '🧍', 'Crée ton personnage (bouton 🧍)'], ['talk', '💬', 'Parle à un habitant'], ['job', '📋', 'Prends un métier à la mairie'], ['work', '💼', 'Fais ton premier service'], ['shell', '🐚', 'Ramasse un coquillage sur la plage'], ['buy', '🛍️', 'Achète un vêtement ou un véhicule'], ['donate', '🏛️', 'Fais un don à un projet de la ville']];
+  function tutoNext() { if (!VS || VS.me.tutoDone) return null; return TUTO.find(t => !VS.me.tuto.includes(t[0])) || null; }
+  function tutoTarget(k) { const d2 = (x, z) => Math.hypot(x - me.x, z - me.z);
+    if (k === 'talk') { let b = null; for (const n of NPCS) if (n.key && (!b || d2(n.x, n.z) < d2(b.x, b.z))) b = n; return b && [b.x, b.z]; }
+    if (k === 'job' || k === 'donate') return [SPOTS.mairie[0], SPOTS.mairie[1]];
+    if (k === 'work') { const J = me.job; if (J === 'casseur') return [HEIST.epicerie[0], HEIST.epicerie[1]]; return J && JOBSPOT[J] ? [SPOTS[JOBSPOT[J]][0], SPOTS[JOBSPOT[J]][1]] : ANNONCES; }
+    if (k === 'shell') { let b = null; SHELLS.forEach(sh => { if (!b || d2(sh[0], sh[1]) < d2(b[0], b[1])) b = sh; }); return b; }
+    if (k === 'buy') return [SHOPS.mode[0], SHOPS.mode[1]]; return null; }
   // ================================================================ mouettes et coquillages
   const GULLS = []; for (let i = 0; i < 7; i++) { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(.18, .16, .6), mat('#ffffff')); g.add(b);
     for (const sd of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(.9, .03, .28), mat('#e8eef5')); w.geometry.translate(sd * .45, 0, 0); w.userData.sd = sd; g.add(w); const tip = new THREE.Mesh(new THREE.BoxGeometry(.25, .031, .2), mat('#3a3a3a')); tip.position.set(sd * .82, 0, 0); w.add(tip); }
@@ -603,6 +647,7 @@ export async function createVille(api) {
   function mount(k) { const col = vehColor(api.me(), k); ride = { k, mesh: vehMesh(k, col), v: 0, h: me.r }; scene.add(ride.mesh); lastSend = 0; lastSent = null; me.g.visible = VSPEC[k].r < 1;
     if (VSPEC[k].fuel && VS.me.fuel <= 0) toast('⛽ Réservoir vide : va faire le plein à la station (au nord)'); }
   function resetPose() { const u = me.g.userData; u.L.rotation.x = u.R.rotation.x = 0; u.body.position.y = 0; }
+  let emote = '', emoteT = 0; function setEmote(e) { if (ride || swimming) return; emote = emote === e ? '' : e; emoteT = 0; lastSend = 0; lastSent = null; }
   let fuelUsed = 0, fuelLocal = 100, boostUntil = 0, swimming = false, swimToast = false;
   // ================================================================ joueur, autres joueurs, état
   const me = { x: -13, z: -9.5, r: Math.PI, vx: 0, vz: 0, run: false, g: null, tag: null, job: null };
@@ -618,12 +663,14 @@ export async function createVille(api) {
 
   // ================================================================ collisions
   function free(x, z, rad = .45) {
+    if (inside) { if (x - rad < inside.ax - inside.W / 2 + .1 || x + rad > inside.ax + inside.W / 2 - .1 || z - rad < inside.az - inside.D / 2 + .1 || z + rad > inside.az + inside.D / 2 + .3) return false; for (const c of INT.coll) if (x + rad > c[0] && x - rad < c[2] && z + rad > c[1] && z - rad < c[3]) return false; return true; }
     const onPier = x > 99 && x < 124.5 && Math.abs(z + 20) < 2.4, land = Math.abs(x) < 107.5 && Math.abs(z) < 107.5;
     if (!land && !onPier) { if (ride || Math.abs(x) > 150 || Math.abs(z) > 150) return false; }
     for (const c of COLL) if (x + rad > c[0] && x - rad < c[2] && z + rad > c[1] && z - rad < c[3]) return false; return true;
   }
   // ================================================================ interactions (touche E)
   function nearest() {
+    if (inside) { const dx = inside.ax, dz = inside.az + inside.D / 2 - .6; return Math.hypot(me.x - dx, me.z - dz) < 1.8 ? { label: '🚪 Sortir', act: leaveHouse } : null; }
     const list = []; const J = me.job;
     list.push({ x: SPOTS.mairie[0], z: SPOTS.mairie[1], r: 3.5, label: J === 'maire' ? 'Mairie : service du maire / métiers' : 'Tableau des métiers', act: () => openBoard() });
     if (J && J !== 'casseur' && J !== 'maire') { const s = SPOTS[JOBSPOT[J]]; list.push({ x: s[0], z: s[1], r: 3.5, label: `Commencer ton service (${JOBN[J].toLowerCase()})`, act: () => work() }); }
@@ -646,8 +693,9 @@ export async function createVille(api) {
     showDlg({ who: `${e} ${n} · chez ${o.o}`, text: 'Un petit creux ? **10 🪙** (ils vont dans la caisse du stand) et tu cours plus vite pendant 2 minutes.', opts: ['Acheter (10 🪙)', 'Non merci'], cb: i => { if (i === 0) go('eat'); } }); }
   function houseDlg(i) { const h = HOUSES[i], o = VS.houses[i];
     if (!o) return showDlg({ who: `🟫 Terrain · ${h.addr}`, text: `Terrain à bâtir : **${housePrice(h)} 🪙**.\nTu y construis ta maison étape par étape : 🚐 mobil-home → 🏗️ préfabriqué → 🏡 petite maison → 🏠 maison → 🏘️ grande maison → 🏖️ petite villa → 🏊 villa avec piscine → 🏰 grande villa → 👑 domaine de luxe. Un terrain par personne.`, opts: ['Acheter le terrain', 'Non merci'], cb: k => { if (k === 0) api.send({ t: 'mg', g: 'ville', a: 'buyHouse', i }); } });
-    if (VS.me.house === i) { const nx = VS.prices.hl[VS.me.hl + 1]; return showDlg({ who: `${VS.prices.hl[VS.me.hl][1]} Chez toi · ${VS.prices.hl[VS.me.hl][2]}`, text: nx ? `Prochaine étape : **${nx[1]} ${nx[2]}** pour **${nx[3]} 🪙**.` : 'Tu as le plus beau logement de la ville 👑', opts: [...(nx ? [`Construire : ${nx[2]} (${nx[3]} 🪙)`] : []), 'Couleurs et revente', 'Fermer'], cb: k => { if (nx && k === 0) api.send({ t: 'mg', g: 'ville', a: 'build' }); else if (k === (nx ? 1 : 0)) openPanel('agence'); } }); }
-    showDlg({ who: `🏠 Chez ${o[0]}`, text: `Toc toc… ${o[0]} n'est pas là. Belle ${VS.prices.hl[o[2] || 0][2].toLowerCase()} quand même !` }); }
+    if (VS.me.house === i) { const nx = VS.prices.hl[VS.me.hl + 1]; const ops = [...(VS.me.hl >= 1 ? [['🚪 Entrer chez moi', () => enterHouse(i)]] : []), ...(nx ? [[`🏗️ Construire : ${nx[2]} (${nx[3]} 🪙)`, () => api.send({ t: 'mg', g: 'ville', a: 'build' })]] : []), ['🎨 Couleurs et revente', () => openPanel('agence')], ['Fermer', () => { }]];
+      return showDlg({ who: `${VS.prices.hl[VS.me.hl][1]} Chez toi · ${VS.prices.hl[VS.me.hl][2]}`, text: nx ? `Prochaine étape : **${nx[1]} ${nx[2]}** pour **${nx[3]} 🪙**.` : 'Tu as le plus beau logement de la ville 👑', opts: ops.map(o => o[0]), cb: k => ops[k][1]() }); }
+    if ((o[2] || 0) < 1) return showDlg({ who: `🟫 Terrain de ${o[0]}`, text: 'Les travaux n\'ont pas encore commencé.' }); showDlg({ who: `🏠 Chez ${o[0]}`, text: `Toc toc… La porte est ouverte : tu peux visiter la ${VS.prices.hl[o[2]][2].toLowerCase()} de ${o[0]}.`, opts: ['🚪 Entrer', 'Non merci'], cb: k => { if (k === 0) enterHouse(i); } }); }
   function work() { if (VS && VS.me.next > Date.now() && !(me.job === 'casseur' && false)) { const m = Math.ceil((VS.me.next - Date.now()) / 60e3); return showDlg({ who: '⏳ Pause', text: `Ton prochain service est dans ${m} min. Profite de la ville en attendant !` }); } talkN = null; api.send({ t: 'mg', g: 'ville', a: 'work' }); }
   function talk(n) { if (n.key) { talkN = n.n; api.send({ t: 'mg', g: 'ville', a: 'talk', n: n.n }); } else showDlg({ who: n.name, text: n.line }); n.pause = performance.now() + 6000; }
   // ================================================================ dialogues, tableau des métiers, carte
@@ -701,6 +749,15 @@ export async function createVille(api) {
     b('srBuy', () => api.send({ t: 'mg', g: 'ville', a: 'buyVeh', k: it[0], c: Math.max(0, srCol) }));
     b('srCol', () => { api.send({ t: 'mg', g: 'ville', a: 'vcolor', k: it[0], c: Math.max(0, srCol) }); toast('🎨 Couleur enregistrée'); }); b('srRide', () => { closeBoard(); if (ride) toggleRide(); mount(it[0]); });
     b('vbClose', closeBoard); }
+  // ---- réglages : graphismes et son
+  let fpsAvg = 60, fpsT = 0, lowSince = 0;
+  function applyQuality() { renderer.setPixelRatio(LOW ? 1 : Math.min(window.devicePixelRatio || 1, 1.6)); renderer.shadowMap.enabled = !LOW; sun.castShadow = !LOW; GRASS.forEach(g => g.visible = !LOW); scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); }); resize(); }
+  function renderSettings(el) { el.innerHTML = `<h3>⚙️ Réglages</h3><div class="vm">Images par seconde en ce moment : <b>${Math.round(fpsAvg)}</b> ${fpsAvg < 25 ? '(ça rame : essaie « Bas »)' : '(fluide)'}</div>
+      <h4 style="margin:12px 0 4px">Graphismes</h4><div style="display:flex;gap:6px">${[['auto', '🤖 Auto'], ['haut', '✨ Haut'], ['bas', '⚡ Bas']].map(([k, n]) => `<button class="vb ${QUAL === k ? 'pri' : ''}" data-q="${k}">${n}</button>`).join('')}</div>
+      <div class="vm" style="margin-top:6px">« Bas » coupe les ombres et l'herbe et baisse la résolution : beaucoup plus fluide sur téléphone.</div>
+      <h4 style="margin:12px 0 4px">Son</h4><button class="vb" id="setSnd">${AUD.mute ? '🔇 Son coupé' : '🔊 Son activé'}</button><div style="margin-top:12px"><button class="vb" id="vbClose">Fermer</button></div>`;
+    el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { QUAL = b.dataset.q; try { localStorage.setItem('v3dQ', QUAL); } catch { } LOW = QUAL === 'bas' || (QUAL === 'auto' && LOWDEV); applyQuality(); renderBoard(); });
+    el.querySelector('#setSnd').onclick = () => { $('#vSndB').click(); renderBoard(); }; el.querySelector('#vbClose').onclick = closeBoard; }
   // ---- créateur de personnage
   let lookDraft = null;
   function renderLook(el) { const L = lookDraft || (lookDraft = { ...(VS.me.look || { skin: (hashStr(api.me()) % 8), hair: 'court', hc: 0, beard: '', pants: 0, shoes: 0 }) });
@@ -715,7 +772,7 @@ export async function createVille(api) {
     el.querySelector('#vbClose').onclick = () => { lookDraft = null; closeBoard(); makeMe(); }; }
   function previewLook() { const vis = me.g ? me.g.visible : true; makeMe(lookDraft); me.g.visible = vis; }
   function closeBoard() { board = false; $('#vBoard').style.display = 'none'; }
-  function renderBoard() { const el = $('#vBoard'); if (!VS) { el.innerHTML = '<h3>📋 Tableau des métiers</h3><div class="vm">Chargement…</div>'; return; } if (panelKind === 'look') return renderLook(el); if (panelKind !== 'jobs') return renderShop(el);
+  function renderBoard() { const el = $('#vBoard'); if (!VS) { el.innerHTML = '<h3>📋 Tableau des métiers</h3><div class="vm">Chargement…</div>'; return; } if (panelKind === 'look') return renderLook(el); if (panelKind === 'set') return renderSettings(el); if (panelKind !== 'jobs') return renderShop(el);
     const M = VS.me, J = Object.fromEntries(VS.jobs.map(j => [j.k, j])), hon = VS.bonus && J[VS.bonus];
     el.innerHTML = `<h3>📋 Tableau des métiers · Mairie</h3><div class="vm">${M.job ? `Tu es <b>${J[M.job].e} ${esc(J[M.job].n)}</b>.` : 'Tu es sans emploi : choisis un métier (ou fais des petits boulots au panneau du marché).'} Places limitées ; une place se libère après 3 jours sans travailler. ${hon ? `⭐ Aujourd'hui, <b>${hon.e} ${esc(hon.n)}</b> est à l'honneur (paie ×1,5).` : ''}</div>
       ${M.job === 'maire' ? `<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="vb pri" id="vbWork">💼 Service du maire</button>${M.canBonus ? `<select id="vbSel" class="vb">${VS.jobs.filter(j => j.k !== 'maire' && j.k !== 'casseur').map(j => `<option value="${j.k}">${j.e} ${esc(j.n)}</option>`).join('')}</select><button class="vb" id="vbBonus">⭐ Mettre à l'honneur</button>` : ''}</div>` : ''}
@@ -752,6 +809,7 @@ export async function createVille(api) {
   const onKey = (e, down) => { if (!open) return; if (chatOpen) { if (down && e.key === 'Escape') closeChat(); return; }
     keys[e.code] = down; if (!down) return;
     if (dlg && dlg.opts && /^Digit[1-4]$/.test(e.code)) { answer(+e.code.slice(5) - 1); e.preventDefault(); return; }
+    if (!dlg && !board && /^Digit[1-5]$/.test(e.code)) { setEmote(EMOTES[+e.code.slice(5) - 1][0]); return; }
     if (e.code === 'KeyE' || e.code === 'Space') { e.preventDefault(); if (dlg && !dlg.opts) return hideDlg(); if (board) return closeBoard(); const n = nearest(); if (n) n.act(); }
     else if (e.key === 'm' || e.key === 'M' || e.code === 'Tab') { e.preventDefault(); mapOpen ? closeMap() : openMap(); }
     else if (e.key === 'Escape') { if (dlg) hideDlg(); else if (board) closeBoard(); else if (mapOpen) closeMap(); }
@@ -775,7 +833,9 @@ export async function createVille(api) {
   $('#vRunB').onclick = () => { me.run = !me.run; $('#vRunB').classList.toggle('pri', me.run); };
   $('#vActB').onclick = () => { if (dlg && !dlg.opts) return hideDlg(); const n = nearest(); if (n) n.act(); else toast('Approche-toi de quelqu\'un ou d\'une porte'); };
   $('#vSayB').onclick = () => openChat(); $('#vRideB').onclick = () => toggleRide();
-  $('#vQuit').onclick = () => close(); $('#vMapB').onclick = () => mapOpen ? closeMap() : openMap(); $('#vBoardB').onclick = () => board ? closeBoard() : openBoard(); mini.onclick = () => openMap(); $('#vLookB').onclick = () => openPanel('look'); $('#vSndB').textContent = AUD.mute ? '🔇' : '🔊';
+  $('#vQuit').onclick = () => close(); $('#vMapB').onclick = () => mapOpen ? closeMap() : openMap(); $('#vBoardB').onclick = () => board ? closeBoard() : openBoard(); mini.onclick = () => openMap(); $('#vLookB').onclick = () => openPanel('look'); $('#vSetB').onclick = () => openPanel('set');
+  $('#vEmo').innerHTML = EMOTES.map(([k, e, n]) => `<button class="vb" data-em="${k}" title="${n}">${e}</button>`).join(''); $('#vEmo').querySelectorAll('[data-em]').forEach(b => b.onclick = () => { setEmote(b.dataset.em); $('#vEmo').style.display = 'none'; });
+  $('#vEmoB').onclick = () => { const e = $('#vEmo'); e.style.display = e.style.display === 'flex' ? 'none' : 'flex'; }; $('#vSndB').textContent = AUD.mute ? '🔇' : '🔊';
   $('#vSndB').onclick = () => { AUD.mute = !AUD.mute; try { localStorage.setItem('v3dMute', AUD.mute ? '1' : '0'); } catch { } $('#vSndB').textContent = AUD.mute ? '🔇' : '🔊'; if (AUD.ctx) AUD.out.gain.value = AUD.mute ? 0 : .6; else audioInit(); };
   root.addEventListener('pointerdown', () => { audioInit(); if (AUD.ctx && AUD.ctx.state === 'suspended') AUD.ctx.resume(); }); addEventListener('keydown', () => { if (open) { audioInit(); if (AUD.ctx && AUD.ctx.state === 'suspended') AUD.ctx.resume(); } });
   if (TOUCH) { jEl.style.display = 'block'; $('#vTouchB').style.display = 'flex'; }
@@ -805,16 +865,17 @@ export async function createVille(api) {
       if (free(nx, nz)) { me.x = nx; me.z = nz; } else if (free(nx, me.z)) me.x = nx; else if (free(me.x, nz)) me.z = nz; else speed = 0;
       const tr = Math.atan2(wx, wz); let d = tr - me.r; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; me.r += d * Math.min(1, dt * 12);
       if (dlg && !dlg.opts) hideDlg(); }
-    { const onPier = me.x > 99 && me.x < 124.5 && Math.abs(me.z + 20) < 2.4; const was = swimming; swimming = !ride && !onPier && !(Math.abs(me.x) < 107.5 && Math.abs(me.z) < 107.5);
+    { const onPier = me.x > 99 && me.x < 124.5 && Math.abs(me.z + 20) < 2.4; const was = swimming; swimming = !ride && !inside && !onPier && !(Math.abs(me.x) < 107.5 && Math.abs(me.z) < 107.5);
       if (swimming && !was && !swimToast) { swimToast = true; toast('🏊 Tu nages dans le lagon ! Cherche les coquillages au bord de l\'eau'); } if (swimming && speed > .3 && (splT += dt) > .35) { splT = 0; splash(me.x, me.z); } }
-    if (me.g) { me.g.position.set(me.x, (swimming ? -1.62 : groundY(me.x, me.z)) + (ride ? (ride.k === 'trott' ? .22 : VSPEC[ride.k].r > 1 ? 0 : .35) : 0), me.z); me.g.rotation.y = me.r; if (ride) { const u = me.g.userData; u.L.rotation.x = u.R.rotation.x = ride.k === 'trott' ? 0 : -1.3; u.AL.rotation.x = u.AR.rotation.x = -1.1; u.body.position.y = ride.k === 'trott' ? 0 : -.45; } else if (swimming) { const u = me.g.userData; u.ph += dt * 6; u.AL.rotation.x = u.ph % 6.283 - Math.PI; u.AR.rotation.x = (u.ph + Math.PI) % 6.283 - Math.PI; u.L.rotation.x = Math.sin(u.ph * 2) * .3; u.R.rotation.x = -Math.sin(u.ph * 2) * .3; u.body.position.y = Math.sin(u.ph) * .05; } else animHuman(me.g, speed, dt); }
+    if (me.g) { me.g.position.set(me.x, (swimming ? -1.62 : groundY(me.x, me.z)) + (ride ? (ride.k === 'trott' ? .22 : VSPEC[ride.k].r > 1 ? 0 : .35) : 0), me.z); me.g.rotation.y = me.r; if (ride) { const u = me.g.userData; u.L.rotation.x = u.R.rotation.x = ride.k === 'trott' ? 0 : -1.3; u.AL.rotation.x = u.AR.rotation.x = -1.1; u.body.position.y = ride.k === 'trott' ? 0 : -.45; } else if (emote && speed < .1) { emoteT += dt; emotePose(me.g, emote, emoteT); } else if (swimming) { const u = me.g.userData; u.ph += dt * 6; u.AL.rotation.x = u.ph % 6.283 - Math.PI; u.AR.rotation.x = (u.ph + Math.PI) % 6.283 - Math.PI; u.L.rotation.x = Math.sin(u.ph * 2) * .3; u.R.rotation.x = -Math.sin(u.ph * 2) * .3; u.body.position.y = Math.sin(u.ph) * .05; } else animHuman(me.g, speed, dt); }
     // envoi de la position
     const moved = !lastSent || Math.hypot(me.x - lastSent[0], me.z - lastSent[1]) > .08 || Math.abs(me.r - lastSent[2]) > .1;
-    if ((moved && now - lastSend > 140) || now - lastSend > 3000) { lastSend = now; lastSent = [me.x, me.z, me.r]; api.send({ t: 'mg', g: 'ville', a: 'pos', x: me.x, z: me.z, r: me.r, m: ride ? 3 : speed > 5 ? 2 : speed > .1 ? 1 : 0, v: ride ? ride.k : '', f: moved ? 0 : 1 }); }
+    if ((moved && now - lastSend > 140) || now - lastSend > 3000) { lastSend = now; lastSent = [me.x, me.z, me.r]; api.send({ t: 'mg', g: 'ville', a: 'pos', x: me.x, z: me.z, r: me.r, m: ride ? 3 : speed > 5 ? 2 : speed > .1 ? 1 : 0, v: ride ? ride.k : '', e: emote, f: moved ? 0 : 1 }); }
+    if (emote && speed > .1) emote = '';
     // autres joueurs
     for (const [id, o] of Object.entries(others)) { if (now - o.last > 13000) { dropOther(id); continue; } const k = Math.min(1, dt * 10); const px = o.x, pz = o.z; o.x = lerp(o.x, o.tx, k); o.z = lerp(o.z, o.tz, k);
       let d = o.tr - o.r; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; o.r += d * k; const sp = Math.hypot(o.x - px, o.z - pz) / dt;
-      const oSwim = !o.veh && !(Math.abs(o.x) < 107.5 && Math.abs(o.z) < 107.5) && !(o.x > 99 && Math.abs(o.z + 20) < 2.4); o.g.position.set(o.x, (oSwim ? -1.62 : groundY(o.x, o.z)) + (o.veh && o.vk !== 'car' ? (o.vk === 'trott' ? .22 : .35) : 0), o.z); o.g.rotation.y = o.r; if (o.veh) { o.veh.position.set(o.x, groundY(o.x, o.z), o.z); o.veh.rotation.y = o.r; const u = o.g.userData; u.L.rotation.x = u.R.rotation.x = o.vk === 'trott' ? 0 : -1.3; u.body.position.y = o.vk === 'trott' ? 0 : -.45; } else animHuman(o.g, o.m === 0 && sp < .3 ? 0 : Math.max(sp, o.m === 2 ? 8 : 4), dt);
+      const oSwim = !o.veh && o.x < 380 && !(Math.abs(o.x) < 107.5 && Math.abs(o.z) < 107.5) && !(o.x > 99 && Math.abs(o.z + 20) < 2.4); o.g.position.set(o.x, (oSwim ? -1.62 : groundY(o.x, o.z)) + (o.veh && o.vk !== 'car' ? (o.vk === 'trott' ? .22 : .35) : 0), o.z); o.g.rotation.y = o.r; if (o.veh) { o.veh.position.set(o.x, groundY(o.x, o.z), o.z); o.veh.rotation.y = o.r; const u = o.g.userData; u.L.rotation.x = u.R.rotation.x = o.vk === 'trott' ? 0 : -1.3; u.body.position.y = o.vk === 'trott' ? 0 : -.45; } else if (o.e && sp < .3) { o.et = (o.et || 0) + dt; emotePose(o.g, o.e, o.et); } else animHuman(o.g, o.m === 0 && sp < .3 ? 0 : Math.max(sp, o.m === 2 ? 8 : 4), dt);
       if (frameN % 60 === 0) { const wk = wearKey(id); if (o.wk === undefined) o.wk = wk; else if (o.wk !== wk) { o.wk = wk; o.g = makeOther(id, o.job); } } }
     // bulles
     for (const g of [me.g, ...Object.values(others).map(o => o.g)]) if (g && g.userData.bub && now > g.userData.bubT) { g.remove(g.userData.bub); g.userData.bub = null; }
@@ -829,7 +890,7 @@ export async function createVille(api) {
       for (const c2 of CARS) if (c2 !== c && c2.route === c.route) { const q2 = pathPos(c2.route, c2.d); const ox = q2.x - q.x, oz = q2.z - q.z; const a2 = ox * fx + oz * fz; if (a2 > 0 && a2 < 7 && Math.abs(ox * fz - oz * fx) < 1.5) block = true; }
       c.cur = lerp(c.cur, block ? 0 : c.v, Math.min(1, dt * (block ? 6 : 1.5))); c.d += c.cur * dt; c.g.position.set(q.x, 0, q.z); let dr = q.r - c.g.rotation.y; while (dr > Math.PI) dr -= 2 * Math.PI; while (dr < -Math.PI) dr += 2 * Math.PI; c.g.rotation.y += dr * Math.min(1, dt * 8); }
     // mer et bateaux
-    if (frameN % 2 === 0) { const p = seaG.attributes.position.array, t = now / 1000; for (let i = 0; i < p.length; i += 3) p[i + 1] = seaBase[i + 1] + Math.sin(seaBase[i] * .08 + t * 1.3) * .25 + Math.cos(seaBase[i + 2] * .1 + t * .9) * .2; seaG.attributes.position.needsUpdate = true; seaG.computeVertexNormals(); }
+    if (frameN % (LOW ? 4 : 2) === 0) { const p = seaG.attributes.position.array, t = now / 1000; for (let i = 0; i < p.length; i += 3) p[i + 1] = seaBase[i + 1] + Math.sin(seaBase[i] * .08 + t * 1.3) * .25 + Math.cos(seaBase[i + 2] * .1 + t * .9) * .2; seaG.attributes.position.needsUpdate = true; seaG.computeVertexNormals(); }
     { const rw = DYN.proj.roue; if (rw.visible) { rw.userData.spin.rotation.z += dt * .12; rw.userData.spin.children.forEach(c => { if (c.userData.cab) c.rotation.z = -rw.userData.spin.rotation.z; }); } }
     { const fg = DYN.proj.feu; if (fg.visible && (curHour > 20 || curHour < 1)) { const F = fg.userData.fw, P = F.pts.attributes.position.array, C = F.pts.attributes.color.array; if (Math.random() < dt * 1.2 && F.bursts.length < 5) F.bursts.push({ x: (Math.random() - .5) * 60, y: 22 + Math.random() * 14, z: (Math.random() - .5) * 10, t: 0, c: new THREE.Color().setHSL(Math.random(), 1, .6), s: Math.random() * 1000 });
         let n = 0; F.bursts = F.bursts.filter(b => (b.t += dt) < 2.2); for (const b of F.bursts) for (let i = 0; i < 120 && n < F.N; i++, n++) { const a = (i * 2.399 + b.s), el = Math.acos(1 - 2 * ((i + .5) / 120)), r = b.t * 9 * (1 - b.t * .2); P[n * 3] = b.x + Math.sin(el) * Math.cos(a) * r; P[n * 3 + 1] = b.y + Math.cos(el) * r - b.t * b.t * 2; P[n * 3 + 2] = b.z + Math.sin(el) * Math.sin(a) * r; const f = Math.max(0, 1 - b.t / 2.2); C[n * 3] = b.c.r * f; C[n * 3 + 1] = b.c.g * f; C[n * 3 + 2] = b.c.b * f; }
@@ -856,6 +917,7 @@ export async function createVille(api) {
     camTarget.lerp(new THREE.Vector3(me.x, 1, me.z), Math.min(1, dt * 6)); const cD = camD + (ride ? Math.min(14, Math.abs(ride.v) * .6) : 0), ch = cD * .78, cr = cD * .62; if (ride && Math.abs(ride.v) > 2) { let dy = (ride.h + Math.PI) - yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; if (!drag) yaw += dy * Math.min(1, dt * .8); }
     camera.position.set(camTarget.x + Math.sin(yaw) * cr, ch, camTarget.z + Math.cos(yaw) * cr); camera.lookAt(camTarget);
     renderer.render(scene, camera);
+    fpsAvg = fpsAvg * .97 + (1 / Math.max(dt, .001)) * .03; fpsT += dt; if (QUAL === 'auto' && !LOW && fpsT > 8) { if (fpsAvg < 24) { lowSince += dt; if (lowSince > 5) { LOW = true; applyQuality(); toast('⚡ Graphismes passés en « Bas » pour que ça reste fluide (⚙️ pour changer)'); } } else lowSince = 0; }
     // HUD (pas à chaque image)
     if (frameN % 6 === 0) hud(hour, day);
     if (frameN % 3 === 0) drawMini();
@@ -871,10 +933,11 @@ export async function createVille(api) {
   // ---- colonnes lumineuses
   const beamG = new THREE.CylinderGeometry(1.1, 1.1, 40, 16, 1, true); const ringG = new THREE.RingGeometry(1.4, 1.9, 32).rotateX(-Math.PI / 2);
   function beacon(col) { const g = new THREE.Group(); const b = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .25, depthWrite: false, side: THREE.DoubleSide })); b.position.y = 20; const r = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .85, depthWrite: false })); r.position.y = .3; g.add(b, r); g.visible = false; scene.add(g); return g; }
-  const BEAM = { work: beacon('#ffd84a'), mis: beacon('#ffd84a'), alarm: beacon('#ff3b3b'), h1: beacon('#ff3b3b'), h2: beacon('#ff3b3b') };
+  const BEAM = { tuto: beacon('#4fe3ff'), work: beacon('#ffd84a'), mis: beacon('#ffd84a'), alarm: beacon('#ff3b3b'), h1: beacon('#ff3b3b'), h2: beacon('#ff3b3b') };
   function updateBeacons(now) { const pulse = .6 + .4 * Math.sin(now / 250); const set = (b, on, x, z) => { b.visible = on; if (on) { b.position.set(x, groundY(x, z), z); b.children[1].scale.setScalar(.85 + .25 * pulse); } };
     const J = me.job; const ready = VS && !VS.me.jail && VS.me.n < VS.me.max && VS.me.next <= Date.now();
     const ws = J && JOBSPOT[J] ? SPOTS[JOBSPOT[J]] : !J ? ANNONCES : null; set(BEAM.work, !!ws && ready && !mission, ws ? ws[0] : 0, ws ? ws[1] : 0);
+    { const T = tutoNext(), tg = T && !inside && tutoTarget(T[0]); set(BEAM.tuto, !!tg && T[0] !== 'look', tg ? tg[0] : 0, tg ? tg[1] : 0); }
     set(BEAM.mis, !!mission || !!target, mission ? mission.x : target ? target.x : 0, mission ? mission.z : target ? target.z : 0); if (target && Math.hypot(target.x - me.x, target.z - me.z) < 3) target = null;
     if (alarm && Date.now() > alarm.end + 1500) alarm = null; set(BEAM.alarm, !!alarm, alarm ? alarm.x : 0, alarm ? alarm.z : 0);
     set(BEAM.h1, J === 'casseur' && ready, HEIST.banque[0], HEIST.banque[1]); set(BEAM.h2, J === 'casseur' && ready, HEIST.epicerie[0], HEIST.epicerie[1]); }
@@ -891,6 +954,8 @@ export async function createVille(api) {
       else if (M.next > Date.now()) m = `⏳ Prochain service dans ${Math.ceil((M.next - Date.now()) / 60e3)} min`;
       else if (J === 'casseur') m = '🦹 Va derrière la banque ou l\'épicerie (colonnes rouges)'; else if (J && JOBSPOT[J]) { const s = SPOTS[JOBSPOT[J]]; m = `💼 Service prêt : va à ${s[2]} · ${dist(s[0], s[1])} m`; } else m = '📋 Trouve un métier au tableau de la mairie, ou un petit boulot au marché'; }
     $('#vMis').innerHTML = m ? `<span class="vc">${esc(m)}</span>` : '';
+    { const T = tutoNext(); $('#vTuto').innerHTML = T && !inside ? `<span class="vc">🎯 Mission ${VS.me.tuto.length + 1}/7<br>${T[1]} ${esc(T[2])}${(() => { const tg = tutoTarget(T[0]); return tg ? ` · ${Math.round(Math.hypot(tg[0] - me.x, tg[1] - me.z))} m` : ''; })()}</span>` : ''; }
+    if (inside) $('#vMis').innerHTML = '<span class="vc">🏠 À l\'intérieur · approche-toi de la porte et appuie sur E pour sortir</span>';
     const n = !dlg && !board && !mapOpen ? nearest() : null; const pr = $('#vPrompt'); if (n) { pr.style.display = 'block'; pr.querySelector('.vc').innerHTML = `${TOUCH ? '✋' : '<kbd>E</kbd>'} ${esc(n.label)}`; } else pr.style.display = 'none';
   }
   function resize() { const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 55 : 42; camera.updateProjectionMatrix(); }
@@ -898,7 +963,8 @@ export async function createVille(api) {
   // ================================================================ réseau
   function onMsg(m) {
     if (m.t === 'vall') { for (const [id, x, z, r, j] of m.l) upsertOther(id, x, z, r, 0, j); return; }
-    if (m.t === 'vp') { upsertOther(m.id, m.x, m.z, m.r, m.m, m.j, m.v); return; }
+    if (m.t === 'vp') { upsertOther(m.id, m.x, m.z, m.r, m.m, m.j, m.v); if (others[m.id]) others[m.id].e = m.e || ''; return; }
+    if (m.t === 'vtuto') { showDlg({ who: '🎯 Mission réussie !', text: m.text }); setTimeout(() => api.send({ t: 'mg', g: 'ville', a: 'sync' }), 300); return; }
     if (m.t === 'vleave') { dropOther(m.id); return; }
     if (m.t === 'vsay') { say(m.id, m.text); return; }
     if (m.t === 'valarm') { if (m.off) { alarm = null; return; } alarm = { x: m.x, z: m.z, where: m.where, end: m.end }; toast(`🚨 Alarme à ${m.where} ! Fonce attraper le casseur !`); return; }
