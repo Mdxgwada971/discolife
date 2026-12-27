@@ -836,7 +836,7 @@ export async function createVille(api) {
     const [i, d] = circNear(me.x, me.z); offTrack = d > CIRC.W / 2 + 1.2; const now = performance.now();
     if (d < CIRC.W / 2 + 4) { const q = Math.floor(i / CIRC.N * 4); if (LAP.on && q > 0) LAP.cp |= 1 << q;
       if (LAP.last > CIRC.N * .9 && i < CIRC.N * .1) { // ligne d'arrivée franchie
-        if (LAP.on && (LAP.cp & 14) === 14) { const ms = Math.round(now - LAP.t0); api.send({ t: 'mg', g: 'ville', a: 'lap', ms, k: ride.k }); const pb = !LAP.best || ms < LAP.best; if (pb) LAP.best = ms; toast(`🏁 Tour en ${fmtLap(ms)}${pb ? ' · record perso !' : ''}`); }
+        if (LAP.on && (LAP.cp & 14) === 14) { const ms = Math.round(now - LAP.t0); api.send({ t: 'mg', g: 'ville', a: 'pos', x: me.x, z: me.z, r: me.r, m: 3, v: ride.k, f: 1 }); if (!LAP.best || ms < LAP.best) LAP.best = ms; } // le serveur valide le tour et envoie le temps officiel
         LAP.on = true; LAP.t0 = now; LAP.cp = 0; }
       if (LAP.last >= 0 && i > CIRC.N * .9 && LAP.last < CIRC.N * .1) LAP.on = false; // demi-tour sur la ligne : tour annulé
       LAP.last = i; } }
