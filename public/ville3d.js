@@ -4,7 +4,7 @@
 // Les lieux (SPOTS, HEIST, HOUSES) doivent rester identiques à ceux de src/ville.js.
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/addons/GLTFLoader.js';
-import { ISLANDS, BRIDGES, onLand, LOTS, CURVES, lotPrice } from './ville_map.js';
+import { ISLANDS, BRIDGES, onLand, LOTS, CURVES, VOLCAN, lotPrice } from './ville_map.js';
 
 // modèles fabriqués avec Blender (tools/blender/build_models.py) ; si l'un manque, le jeu garde ses formes simples
 async function loadModels() { const L = new GLTFLoader(), out = {}; const one = k => new Promise(res => { const t = setTimeout(() => res(null), 8000); L.load(`./models/${k}.glb`, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
@@ -355,15 +355,24 @@ export async function createVille(api) {
       if (dz) texPlane(TEX.road, fx, .044, fz + dz * L / 2, 8.2, L, 6); else texPlane(TEX.road, fx + dx * L / 2, .044, fz, L, 8.2, 6); } } }
   // sable sous les terrains de plage
   for (const h of HOUSES) if (h.beach) { const t = TEX.sand.clone(); t.needsUpdate = true; t.repeat.set(1.6, 1.6); const m = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: t })); m.position.set(h.cx, -.002, h.cz); m.rotation.y = h.rot; scene.add(m); }
-  // parc au milieu de la boucle : fontaine, balançoire, bancs, palmiers, massifs
-  { const x = -205, z = 10; cyl(x, 0, z, 2.6, .4, '#c7ccd6'); cyl(x, .4, z, 2.2, .05, '#4fc3ff'); cyl(x, 0, z, .3, 1.8, '#e8e2d4'); solid(x, z, 5.4, 5.4);
-    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + .4; box(x + Math.cos(a) * 9, .1, z + Math.sin(a) * 9, 14, .02, 2.4, '#e8d6a8', a); }
-    box(x + 14, 0, z - 10, 3, 2.2, .15, '#ff5c8a'); box(x + 14, 2.1, z - 10, 3.4, .15, .15, '#3a3f4a'); for (const dx of [-1.6, 1.6]) box(x + 14 + dx, 0, z - 10, .12, 2.2, .12, '#3a3f4a'); solid(x + 14, z - 10, 3.6, .8);
-    for (const [dx, dz] of [[-12, 6], [10, 12], [-6, -14]]) { box(x + dx, 0, z + dz, 2.6, .5, .7, '#a8743f'); solid(x + dx, z + dz, 2.6, .9); }
-    for (let k = 0; k < 16; k++) { const a = k / 16 * 6.28, r = 18 + (k % 3) * 4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r * .9; if (!nearRoad(px, pz, 3) && !HOUSES.some(h => Math.hypot(h.cx - px, h.cz - pz) < 9.5)) (k % 4 ? palm : (a2, b2) => hibiscus(a2, b2, 1))(px, pz); } }
+  // ⛰️ « La Soufrière » : volcan couvert de forêt au milieu de l'île des Flamboyants (on en fait le tour par la route)
+  { const V = VOLCAN, g = new THREE.CylinderGeometry(4, V.r, V.h, 56, 14, true), pa = g.attributes.position, col = [], c1 = new THREE.Color('#2f7d3a'), c2 = new THREE.Color('#4f9e45'), c3 = new THREE.Color('#8a7a5a'), tc = new THREE.Color();
+    for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), a = Math.atan2(z, x), k = (y + V.h / 2) / V.h, n = 1 + .12 * Math.sin(a * 5 + 1) + .08 * Math.sin(a * 11) + .05 * Math.sin(a * 17 + k * 6); const rr = Math.hypot(x, z) * n;
+      pa.setXYZ(i, Math.cos(a) * rr, y + V.h / 2 - Math.pow(k, 3) * 3, Math.sin(a) * rr); tc.copy(c1).lerp(c2, Math.min(1, k * 1.6)); if (k > .82) tc.lerp(c3, (k - .82) / .18); col.push(tc.r, tc.g, tc.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); m.position.set(V.x, -.2, V.z); m.castShadow = m.receiveShadow = true; scene.add(m);
+    const cr = new THREE.Mesh(new THREE.CircleGeometry(4.5, 20).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#6b5a44' })); cr.position.set(V.x, V.h - 3.4, V.z); scene.add(cr);
+    const trees = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.6, 0), new THREE.MeshLambertMaterial({ color: '#3a8a3f', flatShading: true }), 260); let n = 0;
+    for (let k = 0; k < 260; k++) { const a = k * 2.399, t = (k % 37) / 37 * .78, r = V.r * (1 - t) * (1 + .1 * Math.sin(a * 5 + 1)), y = t * V.h - Math.pow(t, 3) * 3; _m.compose(new THREE.Vector3(V.x + Math.cos(a) * r, y + 1, V.z + Math.sin(a) * r), _q.identity(), new THREE.Vector3(1 + (k % 5) * .25, 1 + (k % 3) * .3, 1 + (k % 4) * .25)); trees.setMatrixAt(n++, _m); }
+    trees.castShadow = true; scene.add(trees);
+    for (let k = 0; k < 5; k++) { const cl = new THREE.Mesh(new THREE.SphereGeometry(3 + k % 2, 10, 8), new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: .85 })); cl.position.set(V.x - 5 + k * 2.6, V.h + 4 + (k % 2) * 1.5, V.z + (k % 3) - 1); scene.add(cl); }
+    for (const [w, d] of [[V.r * 1.5, V.r * 1.5], [V.r * 1.9, V.r * .9], [V.r * .9, V.r * 1.9]]) COLL.push([V.x - w / 2, V.z - d / 2, V.x + w / 2, V.z + d / 2]); mapR(V.x, V.z, V.r * 1.4, V.r * 1.4, '#5f9e55');
+    LABELS.push([V.x, V.z, '⛰️ La Soufrière']); }
+  // croix au bout de la pointe de l'est
+  box(184, 0, 54, .5, 6, .5, '#ffffff'); box(184, 4.2, 54, 2.6, .5, .5, '#ffffff'); solid(184, 54, 1, 1); LABELS.push([170, 66, '✝️ Pointe des Châteaux']); LABELS.push([-160, -96, '🌊 Grand Cul-de-Sac']);
   // pont entre l'île du Centre et l'île des Flamboyants
   box(-118, -.5, 0, 36, .55, 10.5, '#9aa0aa'); for (const sz of [-5.1, 5.1]) { box(-118, .05, sz, 36, .9, .3, '#e8e2d4'); for (let x = -134; x <= -102; x += 4) box(x, .05, sz, .35, 1.15, .35, '#c9ccd4'); } for (let x = -130; x <= -106; x += 8) for (const sz of [-4, 4]) cyl(x, -3, sz, .45, 3, '#8a8f99');
-  LABELS.push([-205, 22, '🏝️ Île des Flamboyants']); LABELS.push([-200, 86, '🏠 boulevard du Lagon']); LABELS.push([-196, -22, '🏠 rue des Flamboyants']); LABELS.push([-268, -14, '🏖️ Plage des Raisins-Clairs']); LABELS.push([0, -60, '🏙️ Île du Centre']);
+  LABELS.push([-205, 52, '🏝️ Île des Flamboyants']); LABELS.push([-205, 122, '🏠 boulevard du Lagon']); LABELS.push([-222, -62, '🏠 rue des Flamboyants']); LABELS.push([-282, 18, '🏖️ Plage des Raisins-Clairs']); LABELS.push([0, -60, '🏙️ Île du Centre']);
   // ---------------------------------------------------------------- quartier commerçant (1,0) : Mode Caraïbes, agence immobilière, station-service
   building({ x: -28, z: -52, w: 10, d: 8, h: 5, col: '#ff8fb1', floors: 1, label: '👕 Mode Caraïbes', mapCol: '#ffb3c8', win: 'ew' });
   glowBox(-28, .2, -47.97, 8.4, 3.6, .1, '#bfe6ff'); sign('MODE CARAÏBES', -28, 4.4, -47.85, 7, .9, 0, '#2b1b3b', '#ffd84a');
@@ -1033,7 +1042,7 @@ export async function createVille(api) {
     el.querySelectorAll('[data-j]').forEach(e => e.onclick = () => { const k = e.dataset.j; if (M.job === k) return; const j = J[k]; if (j.names.length >= j.places) return toast('Plus de place pour ce métier'); api.send({ t: 'mg', g: 'ville', a: 'take', job: k }); toast(`${j.e} Tu deviens ${j.n.toLowerCase()} !`); });
   }
   // carte (image pré-dessinée)
-  const OX = 292, OZ = 245, MSZ = 440; // la carte couvre x -292..148 et z -245..195 (les trois îles)
+  const OX = 296, OZ = 245, MSZ = 500; // la carte couvre x -296..204 et z -245..255 (les trois îles)
   const MAPC = document.createElement('canvas'); MAPC.width = MAPC.height = 1024; { const g = MAPC.getContext('2d'); const s = 1024 / MSZ; g.fillStyle = '#2aa7cc'; g.fillRect(0, 0, 1024, 1024); const poly = (P, c) => { g.fillStyle = c; g.beginPath(); P.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); g.closePath(); g.fill(); };
     for (const P of Object.values(ISLANDS)) poly(P, '#e9d49b'); for (const P of Object.values(GRASSP)) poly(P, '#86cf7e'); g.lineJoin = 'round'; g.strokeStyle = '#e9edf4'; for (const C of CURVES) { g.lineWidth = C.w * s; g.beginPath(); C.pts.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); if (C.closed) g.closePath(); g.stroke(); } for (const [a, b, c, d] of BRIDGES) { g.fillStyle = '#c9ccd4'; g.fillRect((a + OX) * s, (b + OZ) * s, (c - a) * s, (d - b) * s); }
     for (const [x, z, w, d, c] of MAPR) { g.fillStyle = c; g.fillRect((x + OX) * s, (z + OZ) * s, w * s, d * s); }
