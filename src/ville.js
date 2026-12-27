@@ -113,11 +113,17 @@ const HEIST = { banque: [13, -31.5, 'la banque', 1], epicerie: [-66, -30.5, 'l\'
 const RES = [[0, 0, 'rue des Flamboyants'], [3, 0, 'chemin du Morne'], [0, 2, 'rue des Cannes'], [0, 3, 'allée des Manguiers'], [1, 3, 'rue de l\'École'], [2, 3, 'rue du Lagon'], [3, 3, 'boulevard de la Plage']];
 // terrains à bâtir : un emplacement sur deux de chaque quartier (les autres sont les cases des habitants)
 export const HOUSES = []; RES.forEach(([i, j, rue]) => { const cx = -60 + 40 * i, cz = -60 + 40 * j; [[-7, -6], [7, -6], [-7, 6], [7, 6]].forEach(([dx, dz], k) => { if ((k + i + j) % 2 === 0) HOUSES.push({ x: cx + dx, z: cz + dz + 5, cx: cx + dx, cz: cz + dz, addr: `${2 + k * 2 + i * 10} ${rue}` }); }); });
+// 🏖️ terrains en bord de plage (plage ouest, face au lagon) : entrée côté route, arrière sur la mer
+export const BEACH_LOTS = [[-97, -60], [-97, -36], [-97, -12], [-97, 12], [-97, 36], [-97, 60]];
+BEACH_LOTS.forEach(([cx, cz], k) => HOUSES.push({ x: cx + 5.5, z: cz, cx, cz, beach: true, addr: `${1 + k * 2} plage des Raisins-Clairs` }));
 const NEAR = 7, HEIST_T = 20000;
 // 🏗️ construire sa maison : du terrain nu jusqu'au domaine de luxe
 export const HLEVELS = [['terrain', '🟫', 'Terrain', 1500], ['mobil', '🚐', 'Mobil-home', 800], ['prefa', '🏗️', 'Préfabriqué', 1500], ['petite', '🏡', 'Petite maison', 2500], ['maison', '🏠', 'Maison', 4000],
   ['grande', '🏘️', 'Grande maison', 6000], ['pvilla', '🏖️', 'Petite villa', 9000], ['pvillap', '🏊', 'Petite villa avec piscine', 12000], ['gvilla', '🏰', 'Grande villa', 18000], ['domaine', '👑', 'Domaine de luxe', 30000]];
-export const housePrice = i => HOUSES[i].z > 50 ? 3000 : 1500;
+export const HLEVELS_B = ['Terrain de sable', 'Cabane de plage', 'Bungalow en bois', 'Petite case de plage', 'Maison de plage', 'Grande maison de plage', 'Petite villa de plage', 'Villa pieds dans l\'eau', 'Grande villa de plage', 'Domaine de plage'];
+export const BEACH_MULT = 1.3;
+export const housePrice = i => HOUSES[i].beach ? 4500 : HOUSES[i].z > 50 ? 3000 : 1500;
+const levelOf = (i, lv) => { const L = HLEVELS[lv]; if (!L) return null; if (!HOUSES[i] || !HOUSES[i].beach) return L; return [L[0], L[1], HLEVELS_B[lv], Math.round(L[3] * BEACH_MULT / 50) * 50]; };
 
 // ------------------------------------------------------------------ 5 façons de dépenser ses pièces en ville
 // 1) 👕 boutique Mode Caraïbes : [nom, valeur, prix]
@@ -138,7 +144,7 @@ export const PROJ = [['statue', '🗽', 'Statue dorée sur la place', 5000], ['f
   ['roue', '🎡', 'Grande roue sur la plage', 8000], ['piscine', '🏊', 'Piscine municipale', 10000]];
 // 4) 🛵 véhicules (vitesse en m/s ; la voiture vient du garage Discolife)
 export const VEH = [['trott', '🛴', 'Trottinette électrique', 300], ['scoot', '🛵', 'Scooter', 900], ['moto', '🏍️', 'Moto sportive', 2000],
-  ['citadine', '🚗', 'Citadine', 1500], ['berline', '🚘', 'Berline', 2500], ['van', '🚐', 'Van', 3500], ['suv', '🚙', 'SUV', 4000], ['pickup', '🛻', 'Pick-up', 4500], ['sportive', '🏎️', 'Sportive', 9000]];
+  ['citadine', '🚗', 'Citadine', 1500], ['berline', '🚘', 'Berline', 2500], ['van', '🚐', 'Van', 3500], ['suv', '🚙', 'SUV', 4000], ['pickup', '🛻', 'Pick-up', 4500], ['sportive', '🏎️', 'Sportive', 9000], ['supercar', '🚀', 'Supercar', 16000]];
 export const VCOL = ['#e53945', '#3b7bff', '#ffffff', '#1b1b2e', '#3bd16f', '#ffd84a', '#ff8a3d', '#ff5c8a', '#b07cff', '#9aa0aa', '#2bb5b0', '#7a4a1c'];
 // 🧍 personnalisation du personnage (gratuite)
 export const LOOK = { skin: 8, hair: ['court', 'afro', 'locks', 'nattes', 'tresses', 'chignon', 'rase'], hc: 8, beard: ['', 'barbe', 'bouc'], pants: 8, shoes: 6 };
@@ -190,7 +196,7 @@ export function installVille(House) {
       if (TUTO.every(x => s.tuto.includes(x[0]))) { s.tutoDone = true; p.coins += TUTO_BONUS; p.lims = p.lims || []; p.lims.push({ e: '🌴', n: 'Citoyen de la ville', no: 0, wk: 'tuto' }); txt += `\n🎉 Toutes les missions de départ sont faites : +${TUTO_BONUS} 🪙 et le badge 🌴 Citoyen de la ville !`; this.villeNews(`🌴 ${p.name} devient citoyen de la ville !`); }
       this.pushProf(p); this.save(); this.toUser(p.id, { t: 'vtuto', k: key, text: txt }); },
     villeNews(text) { const v = this.world.ville; v.news.unshift([Date.now(), text]); v.news = v.news.slice(0, 6); },
-    vilP(p) { const s = p.vil = p.vil || { next: 0, day: '', n: 0, jail: 0, talk: {}, jorel: 0 }; const d = parisDay(); if (s.day !== d) { s.day = d; s.n = 0; } s.talk = s.talk || {}; return s; },
+    vilP(p) { const s = p.vil = p.vil || { next: 0, day: '', n: 0, jail: 0, talk: {}, jorel: 0 }; if (!s.freeTrott) { s.freeTrott = 1; s.veh = s.veh || []; if (!s.veh.includes('trott')) s.veh.push('trott'); } const d = parisDay(); if (s.day !== d) { s.day = d; s.n = 0; } s.talk = s.talk || {}; return s; },
     villeView(p) {
       const v = this.V(), s = this.vilP(p), now = Date.now(), mine = v.jobs[p.id], day = parisDay();
       const jobs = JOBS.map(([k, e, n, places, pay]) => {
@@ -202,7 +208,8 @@ export function installVille(House) {
       const houses = {}; for (const [i, id] of Object.entries(E.houses)) if (this.profiles[id]) houses[i] = [this.profiles[id].name, (this.profiles[id].vil || {}).hc ?? null, (this.profiles[id].vil || {}).hl || 0];
       const stands = {}; for (const [k, st] of Object.entries(E.stands)) if (this.profiles[st.o]) stands[k] = { o: this.profiles[st.o].name, lvl: st.lvl, mine: st.o === p.id, bank: st.o === p.id ? Math.floor(st.bank) : undefined };
       const proj = PROJ.map(([k, e, n, goal]) => { const P = E.proj[k] || { got: 0, d: {} }; return { k, e, n, goal, got: P.got, done: P.got >= goal, top: Object.entries(P.d).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, c]) => [(this.profiles[id] || {}).name || '?', c]) }; });
-      return { jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: HLEVELS },
+      const party = v.party && v.party.end > now ? { i: v.party.i, owner: (this.profiles[v.party.owner] || {}).name || '?', end: v.party.end, mine: v.party.owner === p.id } : null;
+      return { party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: HLEVELS, hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)) },
         me: { tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
     },
     villeBcast() { for (const ws of this.sockets()) { const id = this.att(ws).id; if (id && this.profiles[id]) this.send(ws, { t: 'ville', s: this.villeView(this.profiles[id]) }); } },
@@ -218,7 +225,7 @@ export function installVille(House) {
     vNear(id, spot, r = NEAR) { const q = this.vIn(id); return q && dist(q, spot[0], spot[1]) <= r; },
     vPosMsg(a, p, m) {
       const P = this.vPos(), now = Date.now(), prev = P[a.id]; if (prev && now - prev.t < 90 && !m.f) return;
-      const x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z) || ((Math.abs(x) > 150 || Math.abs(z) > 150) && !(x > 380 && x < 900 && z > 380 && z < 460))) return;
+      const x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z) || ((Math.abs(x) > 150 || Math.abs(z) > 150) && !(x > 380 && x < 1300 && z > 380 && z < 460))) return;
       const r = +m.r || 0, mv = [0, 1, 2, 3, 4].includes(m.m) ? m.m : 0, vk = (m.v === 'car' || VEH.some(x => x[0] === m.v)) ? m.v : '', enter = !prev || now - prev.t > 12000;
       const em = ['wave', 'dance', 'sit', 'clap', 'cheer'].includes(m.e) ? m.e : ''; P[a.id] = { x, z, r, m: mv, v: vk, e: em, t: now };
       this.vBcastTown({ t: 'vp', id: a.id, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, r: Math.round(r * 100) / 100, m: mv, v: vk, e: em, j: (this.V().jobs[a.id] || {}).k || '' }, a.id);
@@ -341,12 +348,12 @@ export function installVille(House) {
           if (s.house !== undefined && s.house !== null) return this.villeTo(ws, p, { who: '🏠 Agence immobilière', text: 'Tu as déjà une maison. Revends-la d\'abord (à moitié prix) si tu veux déménager.' });
           const pr = housePrice(i); if (p.coins < pr) return this.villeTo(ws, p, { who: '🏠 À vendre', text: `Cette case coûte **${pr} 🪙** (tu en as ${p.coins}). Continue à travailler, elle t'attend !` });
           p.coins -= pr; E.houses[i] = p.id; s.house = i; s.hl = 0; s.spent = pr; this.villeNews(`🟫 ${p.name} achète un terrain au ${h.addr} !`); this.villeAnnounce(`🟫 **${p.name}** vient d'acheter un terrain au ${h.addr} dans la 🌴 Ville. Place à la construction !`); this.log('info', p.name, `achète une maison en ville (${h.addr}) 🏠`);
-          this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p, { who: '🟫 Terrain acheté !', text: `Le terrain du **${h.addr}** est à toi. Construis-y ton premier logement (🚐 mobil-home : ${HLEVELS[1][3]} 🪙), puis agrandis jusqu'au 👑 domaine de luxe ! Tu réapparais chez toi en entrant en ville.` }); }
-        case 'build': { const i = s.house; if (i === undefined || i === null) return; const lv = (s.hl || 0) + 1, L = HLEVELS[lv]; if (!L) return this.villeTo(ws, p, { who: '👑 Domaine de luxe', text: 'Tu as déjà le plus beau logement de la ville !' });
+          this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p, { who: '🟫 Terrain acheté !', text: `Le terrain du **${h.addr}** est à toi. Construis-y ton premier logement (${levelOf(i, 1)[2].toLowerCase()} : ${levelOf(i, 1)[3]} 🪙), puis agrandis jusqu'au 👑 domaine de luxe ! Tu réapparais chez toi en entrant en ville.` }); }
+        case 'build': { const i = s.house; if (i === undefined || i === null) return; const lv = (s.hl || 0) + 1, L = levelOf(i, lv); if (!L) return this.villeTo(ws, p, { who: '👑 Domaine de luxe', text: 'Tu as déjà le plus beau logement de la ville !' });
           const h = HOUSES[i]; if (!this.vNear(a.id, [h.x, h.z], 9) && !this.vNear(a.id, SHOPS.agence, 8)) return this.villeTo(ws, p, { who: '🏗️ Construction', text: 'Va devant ton terrain ou à l\'agence immobilière pour lancer les travaux.' });
           if (p.coins < L[3]) return this.villeTo(ws, p, { who: `${L[1]} ${L[2]}`, text: `Les travaux coûtent **${L[3]} 🪙** (tu en as ${p.coins}). Encore quelques services en ville !` });
           p.coins -= L[3]; s.hl = lv; s.spent = (s.spent || 0) + L[3]; this.villeNews(`${L[1]} ${p.name} construit : ${L[2].toLowerCase()} au ${h.addr} !`); if (lv >= 6) this.villeAnnounce(`${L[1]} **${p.name}** vient de construire sa **${L[2].toLowerCase()}** dans la 🌴 Ville !`);
-          this.log('info', p.name, `construit ${L[1]} ${L[2]} en ville`); this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p, { who: `${L[1]} Travaux terminés !`, text: `Ta ${L[2].toLowerCase()} est prête !${HLEVELS[lv + 1] ? ` Prochaine étape : ${HLEVELS[lv + 1][1]} ${HLEVELS[lv + 1][2]} (${HLEVELS[lv + 1][3]} 🪙).` : ' C\'est le niveau maximum 👑'}` }); }
+          this.log('info', p.name, `construit ${L[1]} ${L[2]} en ville`); this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p, { who: `${L[1]} Travaux terminés !`, text: `Ta ${L[2].toLowerCase()} est prête !${levelOf(i, lv + 1) ? ` Prochaine étape : ${levelOf(i, lv + 1)[1]} ${levelOf(i, lv + 1)[2]} (${levelOf(i, lv + 1)[3]} 🪙).` : ' C\'est le niveau maximum 👑'}` }); }
         case 'sellHouse': { const E = this.villeEco(), i = s.house; if (i === undefined || i === null) return; const back = Math.floor((s.spent || housePrice(i)) / 2); delete E.houses[i]; s.house = null; s.hl = 0; s.spent = 0; p.coins += back;
           this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p, { who: '🏠 Agence immobilière', text: `Maison revendue : +${back} 🪙.` }); }
         case 'paint': { const c = +m.c; if (s.house === undefined || s.house === null || !(c >= 0 && c < HCOL.length)) return; if (p.coins < 150) return this.villeTo(ws, p, { who: '🎨 Peinture', text: 'Il faut 150 🪙 pour repeindre.' });
@@ -391,6 +398,18 @@ export function installVille(House) {
           if (s.shellN >= 20) return this.villeTo(ws, p, { who: '🐚 Coquillage', text: 'Ta poche est pleine pour aujourd\'hui (20 coquillages). Reviens demain !' });
           s.shell[i] = now; s.shellN++; this.vTuto(p, 'shell'); const rare = Math.random() < .08, g = rare ? 25 : 3; p.coins += g; this.addXP(p, 1); this.pushProf(p); this.save();
           return this.villeTo(ws, p, { who: rare ? '🐚✨ Lambi rare !' : '🐚 Coquillage', text: rare ? `Un magnifique lambi rose ! +${g} 🪙` : `Joli coquillage, +${g} 🪙 (${s.shellN}/20 aujourd'hui)`, shellT: i }); }
+        // ---------------------------------------------------------------- 🎉 fête chez soi (15 min, annoncée en ville)
+        case 'party': { const i = s.house; if (i === undefined || i === null || (s.hl || 0) < 1) return this.villeTo(ws, p, { who: '🎉 Fête', text: 'Il te faut au moins un logement construit pour faire la fête chez toi !' });
+          const P0 = v.party; if (P0 && P0.end > now) return this.villeTo(ws, p, { who: '🎉 Fête', text: P0.owner === p.id ? 'Ta fête bat déjà son plein !' : `Il y a déjà une fête chez ${(this.profiles[P0.owner] || {}).name || '?'} : vas-y !` });
+          if (now - (s.partyT || 0) < 3600e3) return this.villeTo(ws, p, { who: '🎉 Fête', text: `Tes voisins se reposent… Prochaine fête possible dans ${Math.ceil((3600e3 - (now - s.partyT)) / 60e3)} min.` });
+          s.partyT = now; v.party = { i, owner: p.id, end: now + 15 * 60e3, guests: [] }; const h = HOUSES[i];
+          this.villeNews(`🎉 Fête chez ${p.name} (${h.addr}) ! Venez danser 💃`); this.villeAnnounce(`🎉 **${p.name}** fait la fête chez lui dans la 🌴 Ville (${h.addr}) pendant 15 min ! Venez danser 💃`);
+          this.vBcastTown({ t: 'vparty', i, owner: p.name, end: v.party.end }); this.save(); this.villeBcast();
+          return this.villeTo(ws, p, { who: '🎉 C\'est la fête !', text: 'Lumières et musique allumées ! Tous les joueurs en ville sont prévenus. Chaque invité qui passe te rapporte **+10 🪙** (et lui +15 🪙). Danse avec les touches 1 à 5 !' }); }
+        case 'partyJoin': { const P0 = v.party; if (!P0 || P0.end < now || P0.owner === p.id || P0.guests.includes(p.id) || P0.guests.length >= 20) return; if (+m.i !== P0.i) return;
+          { const q = this.vIn(a.id), h = HOUSES[P0.i]; if (!q || !(dist(q, h.x, h.z) <= 12 || q.x >= 380)) return; } // il faut venir sur place
+          P0.guests.push(p.id); p.coins += 15; this.addXP(p, 3); const o = this.profiles[P0.owner]; if (o) { o.coins += 10; this.pushProf(o); this.toast(P0.owner, `🎉 ${p.name} arrive à ta fête ! +10 🪙`); } this.pushProf(p); this.save();
+          return this.villeTo(ws, p, { who: '🎉 Bienvenue à la fête !', text: `+15 🪙 pour être venu ! Danse avec les touches 1 à 5 💃` }); }
         // ---------------------------------------------------------------- ⛽ essence
         case 'fuel': { const u = +m.u; if (!(u > 0 && u <= 30) || this.limited(a.id, 'fuel', 1500)) return; s.fuel = Math.max(0, (s.fuel ?? 100) - u); return; }
         case 'refuel': { if (!this.vNear(a.id, SHOPS.station, 9)) return this.villeTo(ws, p, { who: '⛽ Station-service', text: 'Va à la station-service (au nord, derrière la boutique de vêtements).' });
@@ -418,7 +437,7 @@ export function installVille(House) {
     villeSection(p) { // section « 🌴 En ville » ajoutée au /profil (pas de commande en plus)
       const v = this.V(), s = this.vilP(p), E = this.villeEco(), mine = v.jobs[p.id]; this.standTick(p.id);
       const st = Object.entries(E.stands).find(([, x]) => x.o === p.id), sd = st && STANDS.find(x => x[0] === st[0]);
-      const h = s.house !== undefined && s.house !== null ? HOUSES[s.house] : null; const w = s.wear || {}; const HL = HLEVELS[s.hl || 0];
+      const h = s.house !== undefined && s.house !== null ? HOUSES[s.house] : null; const w = s.wear || {}; const HL = h ? levelOf(s.house, s.hl || 0) : HLEVELS[0];
       const tenue = Object.entries(w).map(([sl, i]) => (WEAR[sl] || [])[i]).filter(Boolean).map(x => x[0].toLowerCase()).join(', ');
       const open = PROJ.find(([k, , , goal]) => !((E.proj[k] || { got: 0 }).got >= goal)); const P = open && (E.proj[open[0]] || { got: 0 });
       const parts = [sep(), txt(`### 🌴 En ville

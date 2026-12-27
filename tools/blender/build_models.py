@@ -464,19 +464,118 @@ def car_body(V, L, W, H, z0, cab, wr, extra=None):
     return o
 
 
+def lerp_profile(keys, t):
+    for (t0, v0), (t1, v1) in zip(keys, keys[1:]):
+        if t0 <= t <= t1:
+            k = (t - t0) / (t1 - t0) if t1 > t0 else 0
+            k = k * k * (3 - 2 * k)  # transition douce
+            return v0 + (v1 - v0) * k
+    return keys[-1][1]
+
+
+def car_v2(V, L, W, z0, zb, tops, wr, wheel_ts, tumble=.16, extras=None):
+    """Voiture en 3 couches : bas de caisse lisse (peint) jusqu'à la ligne de caisse zb, habitacle vitré au-dessus,
+    toit et montants peints. tops = profil du haut (t : 0 = avant, 1 = arrière)."""
+    N = 40
+    def width_at(t):
+        nose = min(1, t / .07, (1 - t) / .06)
+        return W * (.9 + .1 * nose ** .5), nose
+    # ---- bas de caisse
+    bm = bmesh.new(); rings = []
+    for k in range(N + 1):
+        t = k / N; y = -L / 2 + L * t; top = lerp_profile(tops, t)
+        w, nose = width_at(t)
+        zt = min(top, zb)
+        dw = min(abs(t - wt_) * L for wt_ in wheel_ts)
+        if dw < wr * 1.5: zt = max(zt, 2 * wr + .06 - .1 * (dw / (wr * 1.5)) ** 2)  # ailes bombées au-dessus des roues
+        zl = z0 + .14 * (1 - nose)
+        pts = [(-w / 2 + .12, zl), (-w / 2, zl + .14), (-w / 2 + .02, zt - .04), (-w / 2 + .1, zt), (w / 2 - .1, zt), (w / 2 - .02, zt - .04), (w / 2, zl + .14), (w / 2 - .12, zl)]
+        rings.append([bm.verts.new((x, y, z)) for x, z in pts])
+    for a, b in zip(rings, rings[1:]):
+        for q in range(len(a)):
+            bm.faces.new((a[q], a[(q + 1) % len(a)], b[(q + 1) % len(a)], b[q]))
+    bm.faces.new(list(reversed(rings[0]))); bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    body = obj_from_bm('body', bm, V['paint'])
+    sub = body.modifiers.new('sub', 'SUBSURF'); sub.levels = 1; sub.render_levels = 1
+    parts = [body]
+    # ---- habitacle vitré
+    gbm = bmesh.new(); gr = []; tmax = max(v for _, v in tops)
+    seg = [k for k in range(N + 1) if lerp_profile(tops, k / N) - zb > .22]
+    for k in seg:
+        t = k / N; y = -L / 2 + L * t; top = lerp_profile(tops, t); w, _ = width_at(t)
+        wb = w - .14; wt = max(.3, wb - 2 * tumble * (top - zb) / .6)
+        pts = [(-wb / 2, zb - .02), (-wt / 2, top - .03), (wt / 2, top - .03), (wb / 2, zb - .02)]
+        gr.append((y, top, wt, [gbm.verts.new((x, y, z)) for x, z in pts]))
+    for a, b in zip(gr, gr[1:]):
+        for q in range(4):
+            gbm.faces.new((a[3][q], a[3][(q + 1) % 4], b[3][(q + 1) % 4], b[3][q]))
+    if gr:
+        gbm.faces.new(list(reversed(gr[0][3]))); gbm.faces.new(gr[-1][3])
+        bmesh.ops.recalc_face_normals(gbm, faces=gbm.faces)
+        parts.append(obj_from_bm('glass', gbm, V['glass'], smooth=False))
+        # toit peint : la partie haute et plate
+        flat = [g for g in gr if g[1] > tmax - .06]
+        if flat:
+            y0, y1 = flat[0][0], flat[-1][0]; wt = min(g[2] for g in flat)
+            parts.append(rounded_box('roof', (wt / 2 + .015, (y1 - y0) / 2 + .02, .03), .025, V['paint'], segs=2, loc=(0, (y0 + y1) / 2, tmax - .01)))
+        ya, yz = gr[0][0], gr[-1][0]
+        for sx in (-1, 1):
+            parts.append(rounded_box('belt', (.025, (yz - ya) / 2, .02), .01, V['trim'], segs=1, loc=(sx * (width_at(.5)[0] / 2 - .075), (ya + yz) / 2, zb + .005)))
+    # calandre, phares en amande, feux arrière, rétroviseurs, bas de caisse
+    fy, ry = -L / 2, L / 2
+    parts.append(rounded_box('grille', (W * .28, .03, .07), .03, V['trim'], segs=2, loc=(0, fy + .03, z0 + .32)))
+    for sx in (-1, 1):
+        parts.append(ellipsoid('hl', (.2, .05, .065), V['lightF'], loc=(sx * W * .32, fy + .07, zb - .12), segs=(12, 8)))
+        parts.append(rounded_box('tl', (.22, .03, .05), .025, V['lightR'], segs=2, loc=(sx * W * .3, ry - .02, zb - .1)))
+        parts.append(rounded_box('mir', (.09, .05, .05), .03, V['paint'], segs=2, loc=(sx * (W / 2 + .06), fy + L * .36, zb + .12)))
+        parts.append(rounded_box('sill', (.03, L * .3, .05), .02, V['trim'], segs=1, loc=(sx * (W / 2 - .01), 0, z0 + .16)))
+    parts.append(rounded_box('bumpF', (W / 2 - .05, .05, .07), .04, V['trim'], segs=2, loc=(0, fy + .02, z0 + .12)))
+    parts.append(rounded_box('bumpR', (W / 2 - .05, .05, .07), .04, V['trim'], segs=2, loc=(0, ry - .02, z0 + .12)))
+    for sx in (-1, 1): parts.append(capsule('exh', .06, -.06, .045, V['rim'], segs=8)); parts[-1].data.transform(Matrix.Translation((sx * W * .25, ry + .02, z0 + .1)) @ Matrix.Rotation(math.pi / 2, 4, 'X'))
+    # roues : pneu, jante à 5 branches, disque
+    for i, (sx, t) in enumerate([(sx, t) for t in wheel_ts for sx in (-1, 1)]):
+        y = -L / 2 + L * t; x = sx * (W * (.9 + .1 * min(1, t / .07, (1 - t) / .06) ** .5) / 2 - .16)
+        bm2 = bmesh.new(); bmesh.ops.create_cone(bm2, cap_ends=True, segments=18, radius1=wr, radius2=wr, depth=.26)
+        bmesh.ops.bevel(bm2, geom=list(bm2.edges), offset=wr * .18, segments=2, affect='EDGES')
+        bmesh.ops.rotate(bm2, verts=bm2.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'Y')); bmesh.ops.translate(bm2, verts=bm2.verts, vec=(x, y, wr))
+        parts.append(obj_from_bm('tire%d' % i, bm2, V['tire']))
+        hub = ellipsoid('hub%d' % i, (.03, wr * .62, wr * .62), V['rim'], loc=(x + sx * .12, y, wr), segs=(16, 6)); parts.append(hub)
+        for k in range(5):
+            a = k / 5 * 2 * math.pi
+            sp = rounded_box('sp%d_%d' % (i, k), (.02, .035, wr * .32), .015, V['rim'], segs=1, loc=(0, 0, 0))
+            sp.data.transform(Matrix.Translation((x + sx * .14, y, wr)) @ Matrix.Rotation(a, 4, 'X') @ Matrix.Translation((0, 0, wr * .32)))
+            parts.append(sp)
+        parts.append(ellipsoid('cap%d' % i, (.03, .07, .07), V['trim'], loc=(x + sx * .155, y, wr), segs=(10, 6)))
+    if extras: parts += extras(V)
+    return parts
+
+
 def build_vehicles():
+    def wing(V, y, z, w=.85, h=.32):
+        o = [rounded_box('wing', (w, .14, .025), .02, V['trim'], segs=2, loc=(0, y, z + h))]
+        for sx in (-1, 1): o.append(rounded_box('wst', (.025, .05, h / 2), .015, V['trim'], segs=1, loc=(sx * w * .7, y, z + h / 2)))
+        return o
     specs = {
-        'citadine': lambda V: car_body(V, 3.6, 1.7, .62, .3, (.15, .85, .72, .88), .33),
-        'berline': lambda V: car_body(V, 4.3, 1.85, .6, .32, (.25, 1.05, .64, .86), .36),
-        'suv': lambda V: car_body(V, 4.5, 2.0, .85, .45, (.35, 1.4, .75, .92), .45, [rounded_box('rail%d' % i, (.03, 1.1, .03), .02, V['trim'], loc=(s * .7, .35, 2.06)) for i, s in enumerate((-1, 1))]),
-        'pickup': lambda V: car_body(V, 4.9, 1.95, .75, .45, (-.65, .75, .72, .9), .44, [rounded_box('bed', (.95, .95, .3), .05, V['trim'], loc=(0, 1.35, 1.48)), rounded_box('bedw', (.98, 1.0, .05), .03, V['paint'], loc=(0, 1.35, 1.78))]),
-        'van': lambda V: car_body(V, 4.8, 1.95, 1.3, .35, (-.2, 2.0, .55, .97), .38),
-        'sportive': lambda V: car_body(V, 4.4, 1.95, .42, .25, (.45, .85, .5, .72), .36, [rounded_box('spoil', (.8, .12, .03), .02, V['trim'], loc=(0, 2.05, 1.08)), rounded_box('spl%d' % 0, (.03, .05, .12), .02, V['trim'], loc=(-.6, 2.05, .96)), rounded_box('spl1', (.03, .05, .12), .02, V['trim'], loc=(.6, 2.05, .96))]),
+        'citadine': lambda V: car_v2(V, 3.7, 1.72, .32, .95, [(0, .86), (.12, .96), (.3, 1.02), (.42, 1.58), (.74, 1.62), (.9, 1.45), (1, 1.02)], .32, (.16, .83)),
+        'berline': lambda V: car_v2(V, 4.5, 1.82, .3, .96, [(0, .84), (.18, .96), (.34, 1.02), (.47, 1.46), (.72, 1.46), (.86, 1.12), (1, 1.02)], .35, (.17, .8)),
+        'suv': lambda V: car_v2(V, 4.65, 1.98, .48, 1.25, [(0, 1.12), (.17, 1.25), (.3, 1.32), (.41, 1.98), (.88, 2.0), (1, 1.62)], .44, (.17, .8), tumble=.1,
+                               extras=lambda V: [rounded_box('rail%d' % i, (.03, 1.2, .03), .02, V['trim'], loc=(s_ * .72, .3, 2.05)) for i, s_ in enumerate((-1, 1))]),
+        'pickup': lambda V: car_v2(V, 5.2, 1.98, .48, 1.22, [(0, 1.1), (.17, 1.22), (.28, 1.27), (.37, 1.92), (.56, 1.92), (.6, 1.24), (1, 1.24)], .44, (.17, .8), tumble=.1,
+                                  extras=lambda V: [rounded_box('bed', (.88, 1.0, .05), .03, V['trim'], loc=(0, 1.45, 1.25))]),
+        'van': lambda V: car_v2(V, 5.0, 1.98, .38, 1.2, [(0, 1.0), (.08, 1.35), (.2, 2.25), (1, 2.25)], .38, (.15, .82), tumble=.05),
+        'sportive': lambda V: car_v2(V, 4.5, 1.98, .24, .76, [(0, .6), (.25, .76), (.4, .88), (.5, 1.22), (.68, 1.22), (.88, .97), (1, .92)], .37, (.17, .8), tumble=.22,
+                                    extras=lambda V: wing(V, 2.05, .92, .85, .22)),
+        'supercar': lambda V: car_v2(V, 4.7, 2.08, .2, .66, [(0, .48), (.3, .7), (.42, .8), (.53, 1.13), (.65, 1.13), (.85, .9), (1, .86)], .37, (.17, .8), tumble=.25,
+                                    extras=lambda V: wing(V, 2.2, .84, 1.0, .36) + [rounded_box('intake%d' % i, (.03, .35, .1), .02, V['trim'], segs=1, loc=(s_ * 1.04, .55, .62)) for i, s_ in enumerate((-1, 1))]),
     }
     for name, f in specs.items():
         reset()
         V = vmats()
         o = join(f(V), 'Veh')
+        while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])  # pas de texture : fichier plus léger
+        dm = o.modifiers.new('dec', 'DECIMATE'); dm.decimate_type = 'DISSOLVE'; dm.angle_limit = math.radians(3)  # fusionne les faces plates
+        dm2 = o.modifiers.new('dec2', 'DECIMATE'); dm2.ratio = .6
         export(os.path.join(OUT, 'veh_%s.glb' % name), [o])
     # deux-roues
     reset(); V = vmats()
