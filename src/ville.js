@@ -5,7 +5,7 @@
 // Pièces Discolife uniquement (aucun vrai argent). Messages : { t: 'mg', g: 'ville', a, ... } → réponse { t: 'ville', s, dlg }.
 
 import { card, txt, sep, row, btn } from './plus.js';
-import { LOTS, lotPrice, onLand } from '../public/ville_map.js';
+import { LOTS, lotPrice, onLand, CIRCUIT_OFF } from '../public/ville_map.js';
 
 const SHIFT = 30 * 60e3, DUTY = 60 * 60e3, JAIL = 60 * 60e3, MAX_DAY = 6, IDLE = 3 * 864e5, MANDAT = 3 * 864e5, TALK_CD = 30 * 60e3;
 const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
@@ -143,7 +143,7 @@ export const M_RANKS = [[0, '🪑 Maire débutant'], [100, '🎖️ Maire appré
 export const M_BEACH = [['paillote', '🍹', 'Paillote-bar sur le sable', 40, 0], ['transats', '⛱️', 'Transats et parasols en plus', 60, 0], ['jetski', '🛶', 'Jet-skis et bouées', 100, 1], ['scene', '🎤', 'Scène de concert sur la plage', 150, 2]]; // [clé, emoji, nom, coût, rang min]
 export const M_EVENTS = [['feu', '🎆', 'Feu d\'artifice', 30, 0, 5], ['carnaval', '🎭', 'Carnaval : salaires +20 %', 60, 1, 15], ['happy', '💸', 'Happy hour : salaires ×2', 90, 1, 15], ['concert', '🎤', 'Concert sur la plage (+20 🪙 par spectateur)', 70, 2, 15]]; // [.., coût, rang, durée min]
 export const M_DECOR = [['palmiers', '🌴', 'Palmiers sur la grande avenue', 40, 0], ['fleurs', '🌺', 'Massifs fleuris dans les rues', 40, 0], ['lampes', '💡', 'Lampadaires sur le front de mer', 50, 1], ['guirlandes', '🎏', 'Guirlandes et fanions sur l\'avenue', 80, 2]];
-const CIRCUIT_CP = [[56, -177.1], [0.8, -214.5], [-56.3, -176]]; // points de passage obligatoires, dans l'ordre
+const CIRCUIT_CP = [[56, -177.1], [0.8, -214.5], [-56.3, -176]].map(([x, z]) => [x + CIRCUIT_OFF[0], z + CIRCUIT_OFF[1]]); // points de passage obligatoires, dans l'ordre (circuit décalé sur la pointe est)
 const CIRCUIT_MIN = 10000; // tour impossible en moins de 10 s (piste de 360 m : plus vite que la supercar à fond)
 const M_EV_CD = 2 * 3600e3, M_POLICY_CD = 6 * 3600e3, M_SAL_COST = { 0: 0, 5: 20, 10: 40 };
 export const PROJ = [['statue', '🗽', 'Statue dorée sur la place', 5000], ['feu', '🎆', 'Feu d\'artifice chaque soir', 6000], ['kiosque', '🎶', 'Kiosque à musique au parc', 7000],
@@ -199,7 +199,7 @@ export function installVille(House) {
       return M; },
     vLap(a, p, x, z, vk, now) { // 🏁 chrono du circuit, mesuré ici à partir des positions reçues
       const LP = this._laps = this._laps || {}; let L = LP[a.id]; if (!vk || z > -125) { delete LP[a.id]; return; }
-      const inStart = Math.abs(x) < 4.5 && Math.abs(z + 142) < 7;
+      const inStart = Math.abs(x - CIRCUIT_OFF[0]) < 4.5 && Math.abs(z - CIRCUIT_OFF[1] + 142) < 7;
       if (L) { const k = L.cp === 0 ? 0 : L.cp === 1 ? 1 : L.cp === 3 ? 2 : -1; if (k >= 0 && Math.hypot(x - CIRCUIT_CP[k][0], z - CIRCUIT_CP[k][1]) < 14) L.cp |= 1 << k; }
       if (inStart && !(L && L.inS)) { if (L && L.cp === 7 && now - L.t0 >= CIRCUIT_MIN) this.vLapDone(p, now - L.t0, vk); LP[a.id] = L = { t0: now, cp: 0, inS: true }; }
       else if (L) L.inS = inStart; },
@@ -264,7 +264,7 @@ export function installVille(House) {
     vNear(id, spot, r = NEAR) { const q = this.vIn(id); return q && dist(q, spot[0], spot[1]) <= r; },
     vPosMsg(a, p, m) {
       const P = this.vPos(), now = Date.now(), prev = P[a.id]; if (prev && now - prev.t < 90 && !m.f) return;
-      const x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z) || ((x < -295 || x > 150 || z > 150 || z < -235) && !(x > 380 && x < 1300 && z > 380 && z < 460))) return;
+      const x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z) || ((x < -500 || x > 375 || z > 150 || z < -150) && !(x > 380 && x < 1300 && z > 380 && z < 460))) return;
       const r = +m.r || 0, mv = [0, 1, 2, 3, 4].includes(m.m) ? m.m : 0, vk = (m.v === 'car' ? !!p.car && this.vVip(p) : (this.vilP(p).veh || []).includes(m.v)) ? m.v : '', enter = !prev || now - prev.t > 12000;
       const em = ['wave', 'dance', 'sit', 'clap', 'cheer'].includes(m.e) ? m.e : ''; P[a.id] = { x, z, r, m: mv, v: vk, e: em, t: now };
       this.vLap(a, p, x, z, vk, now);
