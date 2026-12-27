@@ -130,6 +130,17 @@ export async function createVille(api) {
   // nuages : amas de boules douces, très haut, qui dérivent lentement
   const CLOUDS = new THREE.Group(); scene.add(CLOUDS); { const cm = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: .92, fog: false }); for (let k = 0; k < 18; k++) { const c = new THREE.Group(), n = 4 + (k % 4); for (let q = 0; q < n; q++) { const b = new THREE.Mesh(new THREE.SphereGeometry(6 + (q * 7 + k) % 6, 10, 8), cm); b.position.set(q * 7 - n * 3.5, (q % 2) * 2.5, ((q * 13 + k) % 7) - 3); b.scale.y = .55; c.add(b); } const a = k / 18 * 6.28; c.position.set(Math.cos(a) * (220 + (k % 3) * 60), 85 + (k % 5) * 8, Math.sin(a) * (220 + (k % 3) * 60)); CLOUDS.add(c); } }
   const camera = new THREE.PerspectiveCamera(42, 1, .5, 600);
+  // 🎬 post-traitement (PC) : occlusion ambiante (GTAO, ombres de contact dans les coins), halo des lumières (bloom), étalonnage couleur + vignettage
+  let PP = null;
+  if (!TOUCH) try { const [{ EffectComposer }, { RenderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }] = await Promise.all(['EffectComposer', 'RenderPass', 'GTAOPass', 'UnrealBloomPass', 'OutputPass', 'ShaderPass'].map(n => import(`./vendor/addons/pp/${n}.js`)));
+    const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 }); const composer = new EffectComposer(renderer, rt);
+    composer.addPass(new RenderPass(scene, camera));
+    const gtao = new GTAOPass(scene, camera, 2, 2); gtao.blendIntensity = .85; gtao.updateGtaoMaterial({ radius: 1.4, distanceExponent: 1.6, thickness: 2, scale: 1, samples: 12, distanceFallOff: 1 }); gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 }); composer.addPass(gtao);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), .22, .45, .92); composer.addPass(bloom);
+    const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, sat: { value: 1.08 }, warm: { value: .03 }, vig: { value: .28 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+      fragmentShader: 'uniform sampler2D tDiffuse; uniform float sat; uniform float warm; uniform float vig; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(.2126,.7152,.0722)); c.rgb = mix(vec3(l), c.rgb, sat); c.r += warm * l; c.b -= warm * .6 * l; float d = distance(vUv, vec2(.5)); c.rgb *= 1. - vig * smoothstep(.35, .85, d); gl_FragColor = c; }' });
+    composer.addPass(grade); composer.addPass(new OutputPass());
+    PP = { composer, gtao, bloom }; } catch (e) { console.log('post-traitement indisponible', e); PP = null; }
   const hemi = new THREE.HemisphereLight('#dff3ff', '#5a7a4a', 1.1); scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff3dc', 2.2); sun.castShadow = !LOW; sun.shadow.mapSize.set(PC ? 4096 : 2048, PC ? 4096 : 2048); sun.shadow.normalBias = .04;
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 }); sun.shadow.bias = -0.0008; scene.add(sun, sun.target);
@@ -1254,7 +1265,7 @@ export async function createVille(api) {
     // caméra
     camTarget.lerp(new THREE.Vector3(me.x, 1, me.z), Math.min(1, dt * 6)); const cD = camD + (ride ? Math.min(14, Math.abs(ride.v) * .6) : 0), ch = cD * .78, cr = cD * .62; if (ride && Math.abs(ride.v) > 2) { let dy = (ride.h + Math.PI) - yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; if (!drag) yaw += dy * Math.min(1, dt * .8); }
     camera.position.set(camTarget.x + Math.sin(yaw) * cr, ch, camTarget.z + Math.cos(yaw) * cr); camera.lookAt(camTarget);
-    renderer.render(scene, camera);
+    if (PP && !LOW) { PP.bloom.strength = curHour > 18.5 || curHour < 6 ? .55 : .2; PP.composer.render(); } else renderer.render(scene, camera);
     fpsAvg = fpsAvg * .97 + (1 / Math.max(dt, .001)) * .03; fpsT += dt; if (QUAL === 'auto' && !LOW && fpsT > 8) { if (fpsAvg < 24) { lowSince += dt; if (lowSince > 5) { LOW = true; applyQuality(); toast('⚡ Graphismes passés en « Bas » pour que ça reste fluide (⚙️ pour changer)'); } } else lowSince = 0; }
     // HUD (pas à chaque image)
     if (frameN % 6 === 0) hud(hour, day);
@@ -1300,7 +1311,7 @@ export async function createVille(api) {
     if (inside) $('#vMis').innerHTML = '<span class="vc">🏠 À l\'intérieur · approche-toi de la porte et appuie sur E pour sortir</span>';
     const n = !dlg && !board && !mapOpen ? nearest() : null; const pr = $('#vPrompt'); if (n) { pr.style.display = 'block'; pr.querySelector('.vc').innerHTML = `${TOUCH ? '✋' : '<kbd>E</kbd>'} ${esc(n.label)}`; } else pr.style.display = 'none';
   }
-  function resize() { const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 55 : 42; camera.updateProjectionMatrix(); }
+  function resize() { const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; renderer.setSize(w, h, false); if (PP) PP.composer.setSize(w, h); camera.aspect = w / h; camera.fov = w < h ? 55 : 42; camera.updateProjectionMatrix(); }
 
   // ================================================================ réseau
   function onMsg(m) {
