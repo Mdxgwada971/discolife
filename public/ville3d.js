@@ -3,6 +3,11 @@
 // Plan de la ville en mètres : grille de rues tous les 40 m (x, z de -80 à 80), port à l'est, plage au sud.
 // Les lieux (SPOTS, HEIST, HOUSES) doivent rester identiques à ceux de src/ville.js.
 import * as THREE from './vendor/three.module.min.js';
+import { GLTFLoader } from './vendor/addons/GLTFLoader.js';
+
+// modèles fabriqués avec Blender (tools/blender/build_models.py) ; si l'un manque, le jeu garde ses formes simples
+async function loadModels() { const L = new GLTFLoader(), out = {}; const one = k => new Promise(res => { const t = setTimeout(() => res(null), 8000); L.load(`./models/${k}.glb`, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
+  const [human, palm, car] = await Promise.all(['human', 'palm', 'car'].map(one)); out.human = human; out.palm = palm; out.car = car; return out; }
 
 const SPOTS = { mairie: [-20, -16.5, '🏛️ Mairie'], commissariat: [28, -18.5, '👮 Commissariat'], hopital: [-20, 23.5, '🏥 Hôpital'], banque: [13, -18.5, '🏦 Banque'],
   epicerie: [-66, -19.5, '🛒 Épicerie'], garage: [13, -57.5, '🔧 Garage'], concession: [28, -57.5, '🚗 Concession'], ponton: [121, -20, '🎣 Ponton'],
@@ -33,7 +38,8 @@ const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export function createVille(api) {
+export async function createVille(api) {
+  const MODELS = await loadModels();
   // ================================================================ DOM
   const root = document.createElement('div'); root.id = 'v3d';
   root.innerHTML = `<style>
@@ -179,6 +185,7 @@ export function createVille(api) {
   const shadeHex = (h, f) => '#' + new THREE.Color(h).multiplyScalar(f).getHexString();
   const LAMPS = []; const CAR_PARK = ['#e53945', '#3b7bff', '#ffffff', '#3bd16f', '#ffd84a', '#1b1b2e', '#c0c0c0', '#ff8a3d'];
   function car(x, z, col, ry = 0, y = 0) { // voiture garée (décor)
+    if (MODELS.car && !NOSOLID) { const c = MODELS.car.scene.clone(true); const pm = new THREE.MeshStandardMaterial({ color: col, roughness: .35, metalness: .25 }); c.traverse(n => { if (n.isMesh) { if (n.material.name === 'paint') n.material = pm; n.castShadow = true; } }); c.position.set(x, y + .15 * (y > 0 ? 0 : 1) * 0, z); c.rotation.y = ry + Math.PI / 2; scene.add(c); const cc = Math.cos(ry), ss = Math.sin(ry); COLL.push([x - (Math.abs(cc) * 4.3 + Math.abs(ss) * 2) / 2, z - (Math.abs(ss) * 4.3 + Math.abs(cc) * 2) / 2, x + (Math.abs(cc) * 4.3 + Math.abs(ss) * 2) / 2, z + (Math.abs(ss) * 4.3 + Math.abs(cc) * 2) / 2]); return; }
     const c = Math.cos(ry), s = Math.sin(ry); const P = (dx, dz) => [x + dx * c + dz * s, z - dx * s + dz * c];
     let [a, b] = P(0, 0); box(a, y + .35, b, 4.2, .75, 1.9, col, ry); [a, b] = P(-.3, 0); box(a, y + 1.1, b, 2.3, .65, 1.7, '#bfe6ff', ry);
     for (const [dx, dz] of [[-1.35, .95], [1.35, .95], [-1.35, -.95], [1.35, -.95]]) { [a, b] = P(dx, dz); add('op', UNIT.cyl, a, y + .4, b, .8, .32, .8, '#151515', ry, Math.PI / 2); }
@@ -338,7 +345,9 @@ export function createVille(api) {
     for (const g of list) { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); }
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('color', new THREE.BufferAttribute(C, 3)); G.computeBoundingSphere(); return G; }
   const city = new THREE.Mesh(merge(PARTS.op), new THREE.MeshLambertMaterial({ vertexColors: true })); city.castShadow = city.receiveShadow = true; scene.add(city);
-  { const saved = PARTS.op; const variants = [[7.5, .14], [7.5, .3], [7.5, .45], [7.5, .22]].map(([h, l]) => { PARTS.op = []; palmGeo(h, l); return merge(PARTS.op); }); PARTS.op = saved;
+  if (MODELS.palm) { const parts = []; MODELS.palm.scene.updateMatrixWorld(true); MODELS.palm.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone().applyMatrix4(o.matrixWorld); parts.push([g, new THREE.MeshLambertMaterial({ color: o.material.color, side: THREE.DoubleSide })]); } });
+    for (const [g, m] of parts) { const im = new THREE.InstancedMesh(g, m, PALMS.length); PALMS.forEach(([x, z, h], i) => { const sc = h / 7.5 * (.9 + R() * .2); _q.setFromEuler(_e.set(0, R() * 6.28, 0)); _m.compose(new THREE.Vector3(x, groundY(x, z), z), _q, new THREE.Vector3(sc, sc, sc)); im.setMatrixAt(i, _m); }); im.castShadow = true; im.receiveShadow = true; scene.add(im); } }
+  else { const saved = PARTS.op; const variants = [[7.5, .14], [7.5, .3], [7.5, .45], [7.5, .22]].map(([h, l]) => { PARTS.op = []; palmGeo(h, l); return merge(PARTS.op); }); PARTS.op = saved;
     const pm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     variants.forEach((g, v) => { const list = PALMS.filter((_, i) => i % variants.length === v); const im = new THREE.InstancedMesh(g, pm, list.length);
       list.forEach(([x, z, h], i) => { const sc = h / 7.5; _q.setFromEuler(_e.set(0, R() * 6.28, 0)); _m.compose(new THREE.Vector3(x, groundY(x, z), z), _q, new THREE.Vector3(sc, sc, sc)); im.setMatrixAt(i, _m); });
@@ -375,12 +384,17 @@ export function createVille(api) {
   const OUTFIT = { policier: ['#2c4fa3', '#1b2a55', '#1b2a55'], medecin: ['#ffffff', '#cfd6e0', null], infirmier: ['#9ad7c8', '#9ad7c8', null], maire: ['#2b2b3b', '#2b2b3b', null], mecanicien: ['#ff8a3d', '#2b3a67', '#ff8a3d'],
     docker: ['#ffd84a', '#2b3a67', '#ffb52e'], pecheur: ['#3bd16f', '#6b4a2b', '#e9d49b'], serveur: ['#ffffff', '#1b1b1b', null], banquier: ['#3a3f55', '#3a3f55', null], casseur: ['#2a2a2a', '#1b1b1b', '#111111'], epicier: ['#3bd16f', '#2b3a67', null], vendeur: ['#e53945', '#2b2b3b', null] };
   function human(o) { // o: {skin, shirt, pants, cap}
-    const g = new THREE.Group(); const body = new THREE.Group(); g.add(body);
-    const L = new THREE.Mesh(GEO.leg, mat(o.pants)), Rr = new THREE.Mesh(GEO.leg, mat(o.pants)); L.position.set(-.16, .82, 0); Rr.position.set(.16, .82, 0);
-    const sm = o.pattern ? patternMat(o.pattern) : mat(o.shirt); const T = new THREE.Mesh(GEO.torso, sm); T.position.y = 1.22; const AL = new THREE.Mesh(GEO.arm, sm), AR = new THREE.Mesh(GEO.arm, sm); AL.position.set(-.42, 1.56, 0); AR.position.set(.42, 1.56, 0);
-    const H = new THREE.Mesh(GEO.head, mat(o.skin)); H.position.y = 1.88; const hair = new THREE.Mesh(GEO.hair, mat(o.hair || '#1b1410')); hair.position.y = 2.17;
+    const g = new THREE.Group(); const body = new THREE.Group(); g.add(body); let L, Rr, AL, AR, hair;
+    if (MODELS.human) { const m = MODELS.human.scene.clone(true); const sm = o.pattern ? patternMat(o.pattern) : mat(o.shirt); const hairs = [];
+      const MAP = { skin: mat(o.skin), shirt: sm, pants: mat(o.pants), hair: mat(o.hair || '#1b1410') };
+      m.traverse(n => { if (n.isMesh) { const k = n.material.name; if (MAP[k]) n.material = MAP[k]; if (k === 'hair' && n.parent && n.parent.name === 'Head') hairs.push(n); n.castShadow = true; } });
+      L = m.getObjectByName('LegL'); Rr = m.getObjectByName('LegR'); AL = m.getObjectByName('ArmL'); AR = m.getObjectByName('ArmR'); hair = { set visible(v) { hairs.forEach(h => h.visible = v); } }; body.add(m); }
+    else {
+    L = new THREE.Mesh(GEO.leg, mat(o.pants)); Rr = new THREE.Mesh(GEO.leg, mat(o.pants)); L.position.set(-.16, .82, 0); Rr.position.set(.16, .82, 0);
+    const sm = o.pattern ? patternMat(o.pattern) : mat(o.shirt); const T = new THREE.Mesh(GEO.torso, sm); T.position.y = 1.22; AL = new THREE.Mesh(GEO.arm, sm); AR = new THREE.Mesh(GEO.arm, sm); AL.position.set(-.42, 1.56, 0); AR.position.set(.42, 1.56, 0);
+    const H = new THREE.Mesh(GEO.head, mat(o.skin)); H.position.y = 1.88; hair = new THREE.Mesh(GEO.hair, mat(o.hair || '#1b1410')); hair.position.y = 2.17;
     const e1 = new THREE.Mesh(GEO.eye, mat('#111')), e2 = e1.clone(); e1.position.set(-.1, 1.92, .225); e2.position.set(.1, 1.92, .225);
-    body.add(L, Rr, T, AL, AR, H, hair, e1, e2);
+    body.add(L, Rr, T, AL, AR, H, hair, e1, e2); for (const q of [L, Rr, T, AL, AR, H]) q.castShadow = true; }
     if (o.cap) { const c = new THREE.Mesh(GEO.cap, mat(o.cap)); c.position.y = 2.2; const v = new THREE.Mesh(GEO.visor, mat(o.cap)); v.position.set(0, 2.14, .28); body.add(c, v); hair.visible = false; }
     if (o.hat === 'straw') { const b = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .04, 14), mat('#e9cf7a')); b.position.y = 2.16; const t = new THREE.Mesh(new THREE.CylinderGeometry(.24, .28, .26, 12), mat('#e2c46a')); t.position.y = 2.3; const r = new THREE.Mesh(new THREE.CylinderGeometry(.285, .285, .07, 12), mat('#c0392b')); r.position.y = 2.22; body.add(b, t, r); hair.visible = false; }
     if (o.hat === 'bob') { const b = new THREE.Mesh(new THREE.CylinderGeometry(.27, .4, .26, 12), mat('#3b7bff')); b.position.y = 2.24; body.add(b); hair.visible = false; }
@@ -388,7 +402,6 @@ export function createVille(api) {
       for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28; const sp = new THREE.Mesh(new THREE.ConeGeometry(.06, .16, 4), gold); sp.position.set(Math.cos(a) * .24, 2.41, Math.sin(a) * .24); body.add(sp); } }
     if (o.glasses) { const gm = mat(o.glasses === 'star' ? '#ffcf3a' : '#111'); const gl = new THREE.Mesh(new THREE.BoxGeometry(.42, .1, .03), gm); gl.position.set(0, 1.93, .235); body.add(gl); if (o.glasses === 'star') { const l = new THREE.Mesh(new THREE.BoxGeometry(.36, .08, .02), mat('#ff5c8a')); l.position.set(0, 1.93, .25); body.add(l); } }
     if (o.chain) { const ch = new THREE.Mesh(new THREE.TorusGeometry(.2, .03, 6, 16, Math.PI), new THREE.MeshStandardMaterial({ color: '#ffcf3a', metalness: .9, roughness: .2 })); ch.rotation.set(Math.PI * .55, 0, Math.PI); ch.position.set(0, 1.5, .19); body.add(ch); }
-    for (const m of [L, Rr, T, AL, AR, H]) m.castShadow = true;
     g.userData = { L, R: Rr, AL, AR, body, ph: Math.random() * 6 }; return g;
   }
   function animHuman(g, speed, dt) { const u = g.userData; u.ph += dt * (speed > 4 ? 13 : 8.5) * (speed > .1 ? 1 : 0); const a = speed > .1 ? Math.sin(u.ph) * (speed > 4 ? .9 : .55) : 0;
@@ -440,7 +453,8 @@ export function createVille(api) {
     NPCS.push({ n: 'ped' + i, name, g, path: loopPath(cx, cz, 14.2), sp: 1 + (i % 3) * .25, d: R() * 100, line: PED_LINES[i % PED_LINES.length], x: cx, z: cz, rev: i % 2 }); });
   // ---------------------------------------------------------------- circulation
   const CARS = []; const CAR_COLS = ['#e53945', '#3b7bff', '#ffd84a', '#ffffff', '#1b1b2e', '#3bd16f', '#ff8a3d', '#b07cff', '#c0c0c0'];
-  function carMesh(col) { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(1.9, .75, 4.2), mat(col)); b.position.y = .72; const c = new THREE.Mesh(new THREE.BoxGeometry(1.7, .65, 2.2), mat('#bfe6ff')); c.position.set(0, 1.4, -.2);
+  function carMesh(col) { if (MODELS.car) { const c = MODELS.car.scene.clone(true); const pm = new THREE.MeshStandardMaterial({ color: col, roughness: .35, metalness: .25 }); c.traverse(n => { if (n.isMesh) { if (n.material.name === 'paint') n.material = pm; n.castShadow = true; } }); const g = new THREE.Group(); g.add(c); return g; }
+    const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(1.9, .75, 4.2), mat(col)); b.position.y = .72; const c = new THREE.Mesh(new THREE.BoxGeometry(1.7, .65, 2.2), mat('#bfe6ff')); c.position.set(0, 1.4, -.2);
     g.add(b, c); for (const [x, z] of [[-.95, 1.35], [.95, 1.35], [-.95, -1.35], [.95, -1.35]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.4, .4, .3, 10), mat('#151515')); w.rotation.z = Math.PI / 2; w.position.set(x, .4, z); g.add(w); }
     const hl = new THREE.Mesh(new THREE.BoxGeometry(1.5, .2, .05), new THREE.MeshBasicMaterial({ color: '#fff6c8' })); hl.position.set(0, .8, 2.12); g.add(hl); b.castShadow = true; return g; }
   const ROUTES = [[[-38, -38], [38, -38], [38, 38], [-38, 38]], [[-42, 42], [42, 42], [42, -42], [-42, -42]], [[-78, -78], [78, -78], [78, 78], [-78, 78]], [[-82, 82], [82, 82], [82, -82], [-82, -82]], [[-2, -78], [-2, 78], [2, 78], [2, -78]]];
