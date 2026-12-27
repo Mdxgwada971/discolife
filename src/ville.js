@@ -141,7 +141,7 @@ export const VEH = [['trott', '🛴', 'Trottinette électrique', 300], ['scoot',
   ['citadine', '🚗', 'Citadine', 1500], ['berline', '🚘', 'Berline', 2500], ['van', '🚐', 'Van', 3500], ['suv', '🚙', 'SUV', 4000], ['pickup', '🛻', 'Pick-up', 4500], ['sportive', '🏎️', 'Sportive', 9000]];
 export const VCOL = ['#e53945', '#3b7bff', '#ffffff', '#1b1b2e', '#3bd16f', '#ffd84a', '#ff8a3d', '#ff5c8a', '#b07cff', '#9aa0aa', '#2bb5b0', '#7a4a1c'];
 // 🧍 personnalisation du personnage (gratuite)
-export const LOOK = { skin: 8, hair: ['court', 'afro', 'locks', 'tresses', 'chignon', 'rase'], hc: 8, beard: ['', 'barbe', 'bouc'], pants: 8, shoes: 6 };
+export const LOOK = { skin: 8, hair: ['court', 'afro', 'locks', 'nattes', 'tresses', 'chignon', 'rase'], hc: 8, beard: ['', 'barbe', 'bouc'], pants: 8, shoes: 6 };
 // 🎯 missions de départ (une seule fois par joueur)
 export const TUTO = [['look', '🧍', 'Crée ton personnage (bouton 🧍)', 30], ['talk', '💬', 'Parle à un habitant (Jorel, Mamie Colette, Tonton Max ou Odette)', 20], ['job', '📋', 'Prends un métier au tableau de la mairie', 30],
   ['work', '💼', 'Fais ton premier service (ou un petit boulot au marché)', 50], ['shell', '🐚', 'Ramasse un coquillage sur la plage', 20], ['buy', '🛍️', 'Achète un vêtement ou un véhicule', 50], ['donate', '🏛️', 'Fais un don à un projet de la ville', 30]];

@@ -21,7 +21,7 @@ const RES = [[0, 0, 'rue des Flamboyants'], [3, 0, 'chemin du Morne'], [0, 2, 'r
 const WEAR = { shirt: [['T-shirt rouge', '#e53945', 60], ['T-shirt bleu', '#3b7bff', 60], ['T-shirt jaune', '#ffd84a', 60], ['T-shirt vert', '#3bd16f', 60], ['T-shirt rose', '#ff5c8a', 60], ['T-shirt blanc', '#f4f4f4', 60], ['T-shirt noir', '#2a2a2a', 80], ['Chemise madras', 'madras', 250], ['Maillot de foot', 'foot', 150]],
   hat: [['Casquette', 'cap', 80], ['Chapeau de paille', 'straw', 120], ['Bob', 'bob', 100], ['Couronne dorée', 'crown', 1500]], glasses: [['Lunettes de soleil', 'sun', 90], ['Lunettes star', 'star', 300]], chain: [['Chaîne en or', 'gold', 600]] };
 const LOOKP = { skin: ['#f1c27d', '#e0ac69', '#c58c5c', '#a86a40', '#8a5a3a', '#6b3e23', '#5a3420', '#3d2314'], hc: ['#1b1410', '#3a2414', '#5a3a1a', '#8a5a2b', '#d9a441', '#e8e2d4', '#c0392b', '#3b7bff'],
-  hair: [['court', 'Court'], ['afro', 'Afro'], ['locks', 'Locks'], ['tresses', 'Tresses'], ['chignon', 'Chignon'], ['rase', 'Rasé']], beard: [['', 'Aucune'], ['barbe', 'Barbe'], ['bouc', 'Bouc']],
+  hair: [['court', 'Court'], ['afro', 'Afro'], ['locks', 'Locks'], ['nattes', 'Nattes collées'], ['tresses', 'Tresses longues'], ['chignon', 'Chignon'], ['rase', 'Rasé']], beard: [['', 'Aucune'], ['barbe', 'Barbe'], ['bouc', 'Bouc']],
   pants: ['#2b3a67', '#3b3b3b', '#6b4a2b', '#1f4f3f', '#c9b8a0', '#f4f4f4', '#7a1f2b', '#4a6fa5'], shoes: ['#f2f2f2', '#1b1b1b', '#e53945', '#3b7bff', '#ffd84a', '#3bd16f'] };
 const VSPEC = { trott: { e: '🛴', n: 'Trottinette', max: 8, acc: 6, r: .5, fuel: 0 }, scoot: { e: '🛵', n: 'Scooter', max: 12.5, acc: 7, r: .6, fuel: 95 }, moto: { e: '🏍️', n: 'Moto', max: 19, acc: 11, r: .6, fuel: 70 },
   citadine: { e: '🚗', n: 'Citadine', max: 15, acc: 8, r: 1.15, fuel: 95 }, berline: { e: '🚘', n: 'Berline', max: 17, acc: 9, r: 1.25, fuel: 85 }, van: { e: '🚐', n: 'Van', max: 14, acc: 7, r: 1.3, fuel: 75 },
@@ -121,6 +121,7 @@ export async function createVille(api) {
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 }); sun.shadow.bias = -0.0008; scene.add(sun, sun.target);
 
   const matCache = {}; const mat = c => matCache[c] || (matCache[c] = new THREE.MeshLambertMaterial({ color: c }));
+  const hmatCache = {}; const hmat = c => hmatCache[c] || (hmatCache[c] = new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .05 })); // cheveux avec un léger reflet
   // ================================================================ décor fusionné (un seul gros maillage = rapide, même sur téléphone)
   const PARTS = { op: [], glow: [] }; const COLL = []; const MAPR = []; const LABELS = [];
   const UNIT = { box: new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), cyl: new THREE.CylinderGeometry(.5, .5, 1, 10).toNonIndexed(), cyl6: new THREE.CylinderGeometry(.5, .5, 1, 6).toNonIndexed(),
@@ -418,7 +419,7 @@ export async function createVille(api) {
   function human(o) { // o: {skin, shirt, pants, cap}
     const g = new THREE.Group(); const body = new THREE.Group(); g.add(body); let L, Rr, AL, AR, hair;
     if (MODELS.human) { const m = MODELS.human.scene.clone(true); const sm = o.pattern ? patternMat(o.pattern) : mat(o.shirt); const hairs = [];
-      const MAP = { skin: mat(o.skin), shirt: sm, pants: mat(o.pants), hair: mat(o.hair || '#1b1410'), brow: mat(o.hair || '#1b1410'), shoe: mat(o.shoes || '#f2f2f2') }; const hs = o.hairStyle || 'court';
+      const MAP = { skin: mat(o.skin), shirt: sm, pants: mat(o.pants), hair: hmat(o.hair || '#1b1410'), brow: mat(o.hair || '#1b1410'), shoe: mat(o.shoes || '#f2f2f2') }; const hs = o.hairStyle || 'court';
       m.traverse(n => { if (/^Hair_/.test(n.name)) n.visible = n.name === 'Hair_' + hs; if (/^Beard_/.test(n.name)) n.visible = n.name === 'Beard_' + o.beard; });
       m.traverse(n => { if (n.isMesh) { const k = n.material.name; if (MAP[k]) n.material = MAP[k]; if (k === 'hair' && n.parent && /^Hair_/.test(n.parent.name || n.name)) hairs.push(n); if (k === 'hair' && /^Hair_/.test(n.name)) hairs.push(n); n.castShadow = true; } });
       L = m.getObjectByName('LegL'); Rr = m.getObjectByName('LegR'); AL = m.getObjectByName('ArmL'); AR = m.getObjectByName('ArmR'); hair = { set visible(v) { if (!v) m.traverse(n => { if (/^Hair_/.test(n.name) && hs !== 'rase') n.visible = /afro/.test(n.name) ? false : false; }); } }; body.add(m); }
@@ -452,7 +453,7 @@ export async function createVille(api) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return PATTERN[kind] = new THREE.MeshLambertMaterial({ map: t }); }
   function outfitFor(id, job, lookOv) { const h = hashStr(id); const o = OUTFIT[job] || []; const P = api.prof(id) || {}; const w = P.vw || {}; const lk = lookOv || P.vl || null;
     const pick = sl => w[sl] !== undefined && w[sl] !== null && WEAR[sl][w[sl]] ? WEAR[sl][w[sl]][1] : null; const sh = pick('shirt'), ht = pick('hat');
-    return { skin: lk ? LOOKP.skin[lk.skin] || SKINS[0] : SKINS[h % SKINS.length], hairStyle: lk ? lk.hair : ['court', 'afro', 'locks', 'tresses', 'chignon', 'rase'][(h >> 5) % 6], beard: lk ? lk.beard : ['', '', 'barbe', 'bouc'][(h >> 9) % 4], shoes: lk ? LOOKP.shoes[lk.shoes] : '#f2f2f2',
+    return { skin: lk ? LOOKP.skin[lk.skin] || SKINS[0] : SKINS[h % SKINS.length], hairStyle: lk ? lk.hair : ['court', 'afro', 'locks', 'nattes', 'tresses', 'chignon', 'rase'][(h >> 5) % 7], beard: lk ? lk.beard : ['', '', 'barbe', 'bouc'][(h >> 9) % 4], shoes: lk ? LOOKP.shoes[lk.shoes] : '#f2f2f2',
       shirt: sh && sh[0] === '#' ? sh : o[0] || SHIRTS[(h >> 3) % SHIRTS.length], pattern: sh && sh[0] !== '#' ? sh : null, pants: o[1] || (lk ? LOOKP.pants[lk.pants] : PANTS[(h >> 7) % PANTS.length]),
       cap: ht === 'cap' ? (o[2] || '#ff5c8a') : ht ? null : o[2] || null, hat: ht && ht !== 'cap' ? ht : null, glasses: pick('glasses'), chain: pick('chain'), hair: lk ? LOOKP.hc[lk.hc] : ['#1b1410', '#3a2414', '#111', '#5a3a1a'][(h >> 11) % 4] }; }
   const wearKey = id => { const P = api.prof(id) || {}; return JSON.stringify([P.vw || {}, P.vl || {}, P.vc || {}]); };

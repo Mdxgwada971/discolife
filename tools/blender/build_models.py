@@ -161,31 +161,104 @@ def build_human():
     def cap(name):
         return cut(ellipsoid(name, (.255, .235, .17), M['hair'], loc=(0, .01, 2.05), segs=(18, 10)), lambda c: c.z < 1.99 and c.y < .05)
     styles = {}
-    styles['Hair_court'] = [cap('hc')]
-    styles['Hair_afro'] = [cut(ellipsoid('ha', (.36, .34, .3), M['hair'], loc=(0, .04, 2.1), segs=(20, 12)), lambda c: c.z < 1.97 and c.y < -.02)]
-    lk = [cap('hl')]
-    # locks : deux rangées de mèches épaisses tout autour (sauf le visage), qui tombent sur les épaules, + mèches sur le dessus
-    for row, (rad, top, n) in enumerate(((.25, 2.08, 18), (.2, 2.16, 12))):
-        for i in range(n):
-            a = math.pi * (-.12 + 1.24 * i / (n - 1))  # de l'oreille gauche à l'oreille droite par l'arrière
-            x, y = math.cos(a) * rad, .03 + math.sin(a) * rad * .95
-            ln = 1.42 + random.uniform(-.08, .08) + (.06 if row else 0)
-            c = capsule('hl%d_%d' % (row, i), top, ln, .048, M['hair'], segs=6)
-            c.data.transform(Matrix.Translation((x, y, 0)))
-            # légère inclinaison vers l'extérieur
-            c.data.transform(Matrix.Translation((x * .0, 0, 0)))
-            lk.append(c)
-    for i in range(6):
-        e = ellipsoid('hlt%d' % i, (.05, .05, .05), M['hair'], loc=(-.15 + i * .06, -.05 + (i % 2) * .08, 2.2), segs=(8, 6))
-        lk.append(e)
+    # ---- outils « vrais cheveux » : mèches en courbes effilées qui suivent le crâne puis retombent avec le poids
+    def strand(name, pts, radii, material, res=3, sides=1):
+        cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'; cu.resolution_u = res
+        cu.bevel_depth = 1.0; cu.bevel_resolution = sides; cu.use_fill_caps = True
+        sp = cu.splines.new('NURBS'); sp.points.add(len(pts) - 1); sp.order_u = 3; sp.use_endpoint_u = True
+        for pt, p_, r_ in zip(sp.points, pts, radii):
+            pt.co = (p_.x, p_.y, p_.z, 1); pt.radius = r_
+        ob = bpy.data.objects.new(name, cu); bpy.context.collection.objects.link(ob)
+        dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+        bpy.data.objects.remove(ob); bpy.data.curves.remove(cu)
+        o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); me.materials.clear(); me.materials.append(material)
+        for pl in me.polygons: pl.use_smooth = True
+        while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])  # pas de texture sur les cheveux : fichier plus léger
+        dec = o.modifiers.new('dec', 'DECIMATE'); dec.ratio = .5
+        return o
+    SC = Vector((0, .015, 1.93)); RX, RY, RZ = .255, .24, .26
+    def scalp(az, el, out=0.0):
+        """az = 0 à l'arrière de la tête, ±90° sur les côtés ; el = hauteur (0 = tour de tête, 90 = sommet)."""
+        a, e = math.radians(az), math.radians(el)
+        n = Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
+        p = SC + Vector((n.x * RX, n.y * RY, n.z * RZ))
+        return p + n * out, n
+    def falling(az, el, length, puff=.05, wave=0.0, k=0):
+        """trajet d'une mèche : racine, petit gonflement, puis chute derrière les épaules."""
+        p0, n = scalp(az, el)
+        p1 = p0 + n * puff
+        side = math.sin(math.radians(az))
+        pts = [p0, p1]
+        z = p1.z; x = p1.x; y = p1.y
+        steps = 6
+        for i in range(1, steps + 1):
+            t = i / steps
+            z = p1.z - length * t
+            # s'écarte un peu de la tête, puis passe derrière les épaules
+            x = p1.x * (1 + .35 * t) + side * .04 * t
+            y = max(y, p1.y + .06 * t + (.12 * t if abs(side) > .55 else .03 * t))
+            if z < 1.66 and abs(x) > .18: y = max(y, .16 + .02 * i)  # derrière l'épaule
+            pts.append(Vector((x + math.sin(t * 9 + k) * wave, y + math.cos(t * 7 + k) * wave * .6, z)))
+        return pts
+    def hairline_cap(name, back_low=1.86, front=1.99, mat_=None):
+        c = ellipsoid(name, (.262, .247, .19), mat_ or M['hair'], loc=(0, .012, 2.03), segs=(24, 14))
+        return cut(c, lambda v: (v.y < .02 and v.z < front - .06 * (abs(v.x) / .26)) or v.z < back_low)
+    def curly(o, strength=.022, scale=.035):
+        tex = bpy.data.textures.get('curl') or bpy.data.textures.new('curl', 'CLOUDS'); tex.noise_scale = scale; tex.noise_depth = 1
+        sub = o.modifiers.new('sub', 'SUBSURF'); sub.levels = 1; sub.render_levels = 1
+        dis = o.modifiers.new('dis', 'DISPLACE'); dis.texture = tex; dis.strength = strength; dis.mid_level = .5
+        return o
+    # coupe courte : dégradé (côtés plus courts), petite texture frisée, favoris
+    court = curly(hairline_cap('hc'), .012, .02)
+    sb = [rounded_box('hcs%d' % i, (.012, .03, .04), .01, M['hair'], segs=1, loc=(sx * .248, -.06, 1.9)) for i, sx in enumerate((-1, 1))]
+    styles['Hair_court'] = [court, *sb]
+    # afro : volume rond et frisé
+    af = ellipsoid('ha', (.36, .34, .31), M['hair'], loc=(0, .04, 2.1), segs=(26, 16))
+    af = cut(af, lambda v: v.z < 1.96 and v.y < -.02)
+    styles['Hair_afro'] = [curly(af, .035, .028)]
+    # locks : ~40 mèches épaisses, torsadées (rayon qui varie), qui tombent jusqu'au milieu du dos
+    lk = [curly(hairline_cap('hl', 1.84), .01, .02)]
+    i = 0
+    for el, n_, ln in ((18, 15, .62), (38, 13, .58), (58, 9, .52), (76, 4, .46)):
+        for j in range(n_):
+            az = -118 + 236 * (j + .5) / n_ + random.uniform(-5, 5)
+            pts = falling(az, el, ln + random.uniform(-.07, .07), .045, .012, i)
+            base = .043 + random.uniform(-.006, .006)
+            radii = [base * (1 if q % 2 else .82) * (1 - .25 * q / len(pts)) for q in range(len(pts))]
+            lk.append(strand('hl%d' % i, pts, radii, M['hair'], res=2, sides=1)); i += 1
     styles['Hair_locks'] = lk
-    tr = [cap('ht')]
-    for i in range(5):
-        x = -.16 + i * .08
-        e = ellipsoid('ht%d' % i, (.028, .25, .04), M['hair'], loc=(x, .02, 2.13 - abs(x) * .5), segs=(8, 6))
-        tr.append(e)
+    # tresses longues (box braids) : ~60 fines tresses au relief tressé, perles dorées au bout
+    gold = mat('bead', hexc('#ffcf3a'), .3, .8)
+    tr = [hairline_cap('ht', 1.84)]
+    i = 0
+    for el, n_, ln in ((14, 19, .78), (32, 17, .74), (50, 13, .68), (68, 8, .6), (82, 3, .55)):
+        for j in range(n_):
+            az = -120 + 240 * (j + .5) / n_ + random.uniform(-4, 4)
+            pts = falling(az, el, ln + random.uniform(-.06, .06), .03, .006, i)
+            base = .024
+            radii = [base * (1, .78, .9)[q % 3] for q in range(len(pts))]
+            tr.append(strand('ht%d' % i, pts, radii, M['hair'], res=3, sides=1))
+            if i % 2 == 0: tr.append(ellipsoid('htb%d' % i, (.03, .03, .04), gold, loc=pts[-1] + Vector((0, 0, -.02)), segs=(8, 6)))
+            i += 1
     styles['Hair_tresses'] = tr
-    styles['Hair_chignon'] = [cap('hb'), ellipsoid('hb2', (.13, .12, .12), M['hair'], loc=(0, .2, 2.16))]
+    # nattes collées : rangées tressées qui suivent le crâne du front à la nuque, raies visibles entre elles
+    nt = []
+    for r, x0 in enumerate((-.2, -.14, -.075, -.015, .045, .105, .165, .215)):
+        f = math.sqrt(max(0.05, 1 - (x0 / RX) ** 2))
+        pts, radii = [], []
+        for k, deg in enumerate(range(34, 214, 8)):
+            th = math.radians(deg)
+            y = -math.cos(th) * RY * f + .015; z = SC.z + math.sin(th) * RZ * f
+            n = Vector((x0, y - .015, z - SC.z)).normalized()
+            pts.append(Vector((x0, y, z)) + n * .016)
+            radii.append(.026 * (1 if k % 2 else .78) * (.7 if k < 2 else 1))
+        nt.append(strand('nt%d' % r, pts, radii, M['hair'], res=4, sides=1))
+        # petite natte qui dépasse à la nuque
+        tail = [pts[-1], pts[-1] + Vector((0, .03, -.06)), pts[-1] + Vector((0, .05, -.14))]
+        nt.append(strand('ntt%d' % r, tail, [.022, .02, .012], M['hair'], res=3, sides=1))
+    styles['Hair_nattes'] = nt
+    # chignon : calotte lisse tirée vers l'arrière + chignon texturé
+    styles['Hair_chignon'] = [hairline_cap('hb', 1.88), curly(ellipsoid('hb2', (.13, .12, .12), M['hair'], loc=(0, .2, 2.16)), .015, .02)]
     styles['Beard_barbe'] = [cut(ellipsoid('bb', (.235, .16, .16), M['hair'], loc=(0, -.08, 1.78), segs=(16, 10)), lambda c: c.z > 1.83 or c.y > .02)]
     styles['Beard_bouc'] = [ellipsoid('bc', (.07, .05, .07), M['hair'], loc=(0, -.215, 1.72))]
     for nm, objs in styles.items():
