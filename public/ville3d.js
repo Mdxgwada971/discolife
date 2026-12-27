@@ -8,7 +8,8 @@ import { ISLANDS, BRIDGES, onLand, inPoly, LOTS, CURVES, VOLCAN, lotPrice } from
 
 // modèles fabriqués avec Blender (tools/blender/build_models.py) ; si l'un manque, le jeu garde ses formes simples
 async function loadModels() { const L = new GLTFLoader(), out = {}; const one = k => new Promise(res => { const t = setTimeout(() => res(null), 8000); L.load(`./models/${k}.glb`, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
-  const keys = ['human', 'palm', 'car', 'trees']; const res = await Promise.all(keys.map(one)); keys.forEach((k, i) => out[k] = res[i]);
+  const PCQ = !(('ontouchstart' in window) || navigator.maxTouchPoints > 0); // PC d'abord : modèles détaillés ; téléphones : versions allégées
+  const keys = ['human', 'palm', 'car', 'trees'], files = { human: PCQ ? 'human_hd' : 'human', trees: PCQ ? 'trees_hd' : 'trees' }; const res = await Promise.all(keys.map(k => one(files[k] || k).then(g => g || (files[k] ? one(k) : null)))); keys.forEach((k, i) => out[k] = res[i]);
   // les véhicules se chargent ensuite en arrière-plan (la ville s'ouvre plus vite, surtout sur téléphone)
   out.vehReady = Promise.all(VKINDS.map(k => one('veh_' + k).then(g => { out['veh_' + k] = g; }))); return out; }
 const VKINDS = ['trott', 'scoot', 'moto', 'citadine', 'berline', 'van', 'suv', 'pickup', 'sportive', 'supercar'];
@@ -113,7 +114,7 @@ export async function createVille(api) {
   // ================================================================ rendu
   let QUAL = 'auto'; try { QUAL = localStorage.getItem('v3dQ') || 'auto'; } catch { } const LOWDEV = TOUCH || (navigator.hardwareConcurrency || 8) <= 4; let LOW = QUAL === 'bas' || (QUAL === 'auto' && LOWDEV);
   const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(LOW ? 1 : Math.min(window.devicePixelRatio || 1, 1.6));
+  const PC = !TOUCH; renderer.setPixelRatio(LOW ? 1 : Math.min(window.devicePixelRatio || 1, PC ? 2 : 1.6));
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = !LOW; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   root.insertBefore(renderer.domElement, root.firstChild);
@@ -130,7 +131,7 @@ export async function createVille(api) {
   const CLOUDS = new THREE.Group(); scene.add(CLOUDS); { const cm = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: .92, fog: false }); for (let k = 0; k < 18; k++) { const c = new THREE.Group(), n = 4 + (k % 4); for (let q = 0; q < n; q++) { const b = new THREE.Mesh(new THREE.SphereGeometry(6 + (q * 7 + k) % 6, 10, 8), cm); b.position.set(q * 7 - n * 3.5, (q % 2) * 2.5, ((q * 13 + k) % 7) - 3); b.scale.y = .55; c.add(b); } const a = k / 18 * 6.28; c.position.set(Math.cos(a) * (220 + (k % 3) * 60), 85 + (k % 5) * 8, Math.sin(a) * (220 + (k % 3) * 60)); CLOUDS.add(c); } }
   const camera = new THREE.PerspectiveCamera(42, 1, .5, 600);
   const hemi = new THREE.HemisphereLight('#dff3ff', '#5a7a4a', 1.1); scene.add(hemi);
-  const sun = new THREE.DirectionalLight('#fff3dc', 2.2); sun.castShadow = !LOW; sun.shadow.mapSize.set(2048, 2048);
+  const sun = new THREE.DirectionalLight('#fff3dc', 2.2); sun.castShadow = !LOW; sun.shadow.mapSize.set(PC ? 4096 : 2048, PC ? 4096 : 2048); sun.shadow.normalBias = .04;
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 }); sun.shadow.bias = -0.0008; scene.add(sun, sun.target);
 
   const matCache = {}; const mat = c => matCache[c] || (matCache[c] = new THREE.MeshLambertMaterial({ color: c }));
@@ -478,8 +479,10 @@ export async function createVille(api) {
     LABELS.push([0, -178, '🏁 Circuit']); }
   // 🌳 végétation : forêt autour du volcan, bosquets et buissons dans les grands espaces vides des Flamboyants
   { const V = VOLCAN, okSpot = (x, z, m) => onLand(x, z) && inPoly(GRASSP.flamboyants, x, z) && !nearRoad(x, z, m) && !HOUSES.some(h => Math.hypot(h.cx - x, h.cz - z) < 10) && !COLL.some(c => x > c[0] - 1 && x < c[2] + 1 && z > c[1] - 1 && z < c[3] + 1);
-    for (let k = 0; k < 900 && TREES.length < 320; k++) { const x = -290 + R() * 160, z = -115 + R() * 250; const dv = Math.hypot(x - V.x, z - V.z); const dense = dv < V.r + 18 ? .9 : .28; if (R() > dense || !okSpot(x, z, 3)) continue;
+    for (let k = 0; k < (PC ? 2600 : 900) && TREES.length < (PC ? 900 : 320); k++) { const x = -290 + R() * 160, z = -115 + R() * 250; const dv = Math.hypot(x - V.x, z - V.z); const dense = dv < V.r + 18 ? .9 : .28; if (R() > dense || !okSpot(x, z, 3)) continue;
       const r = R(); TREES.push([x, z, .8 + R() * .5, r < .45 ? 'mango' : r < .6 ? 'breadfruit' : r < .7 ? 'flamboyant' : r < .88 ? 'bush' : 'bushF', R() * 6.28]); if (r < .7) solid(x, z, .7, .7); } }
+  if (PC) { const okC = (x, z) => onLand(x, z) && inPoly(GRASSP.centre, x, z) && (Math.abs(x) > 92 || Math.abs(z) > 92) && !nearRoad(x, z, 3) && !COLL.some(c => x > c[0] - 1.5 && x < c[2] + 1.5 && z > c[1] - 1.5 && z < c[3] + 1.5);
+    for (let k = 0; k < 1400; k++) { const x = -120 + R() * 320, z = -125 + R() * 215; if (z > 84 && Math.abs(x) < 116 || !okC(x, z)) continue; const r = R(); TREES.push([x, z, .7 + R() * .5, r < .35 ? 'mango' : r < .5 ? 'flamboyant' : r < .6 ? 'breadfruit' : r < .85 ? 'bush' : 'bushF', R() * 6.28]); if (r < .6) solid(x, z, .7, .7); } }
   // ---------------------------------------------------------------- assemblage
   if (!MODELS.trees) for (const [x, z, sc] of TREES) treeOld(x, z, sc);
   function merge(list) { let n = 0; for (const g of list) n += g.attributes.position.count; const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let o = 0;
@@ -517,6 +520,11 @@ export async function createVille(api) {
   // fond sableux sous le lagon (visible par transparence)
   { const f = new THREE.Mesh(new THREE.PlaneGeometry(700, 700).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#e6d39a' })); f.position.y = -2.2; scene.add(f); }
   const foamMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .5, depthWrite: false });
+  const SWASH = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, op: { value: 1 } },
+    vertexShader: 'attribute float along; attribute float across; varying float vA; varying float vC; void main(){ vA = along; vC = across; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: 'uniform float t; uniform float op; varying float vA; varying float vC; void main(){ float wob = sin(vA*.11 + t*.7)*.06 + sin(vA*.37 - t*.4)*.03; float ph = fract(t*.11 + wob); float front = 1. - abs(vC - ph) * 9.; float line = smoothstep(0., 1., front); float tail = smoothstep(ph, ph - .35, vC) * step(vC, ph) * .35; float edge = smoothstep(.0, .25, vC) * smoothstep(1., .85, vC); float a = (line * .8 + tail) * edge * (1. - ph * .6); gl_FragColor = vec4(1., 1., 1., a * op * .9); }' });
+  for (const P of Object.values(ISLANDS)) { const O = inset(P, -7), I = inset(P, .6), pos = [], al = [], ac = [], idx = []; let L = 0; for (let i = 0; i < P.length; i++) { if (i) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); pos.push(O[i][0], 0, O[i][1], I[i][0], 0, I[i][1]); al.push(L, L); ac.push(0, 1); const q = i * 2, r2 = ((i + 1) % P.length) * 2; idx.push(q, r2, q + 1, q + 1, r2, r2 + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('along', new THREE.Float32BufferAttribute(al, 1)); g.setAttribute('across', new THREE.Float32BufferAttribute(ac, 1)); g.setIndex(idx); const m = new THREE.Mesh(g, SWASH); m.position.y = -.22; m.renderOrder = 2; scene.add(m); }
   const FOAM = []; for (const P of Object.values(ISLANDS)) { const O = inset(P, -1.2), I = inset(P, .4), pos = [], idx = []; for (let i = 0; i < P.length; i++) { pos.push(O[i][0], 0, O[i][1], I[i][0], 0, I[i][1]); const q = i * 2, r2 = ((i + 1) % P.length) * 2; idx.push(q, r2, q + 1, q + 1, r2, r2 + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const m = new THREE.Mesh(g, foamMat); foamMat.side = THREE.DoubleSide; m.position.y = -.28; scene.add(m); FOAM.push(m); }
   // bateaux qui flottent
@@ -563,6 +571,7 @@ export async function createVille(api) {
       for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28; const sp = new THREE.Mesh(new THREE.ConeGeometry(.06, .16, 4), gold); sp.position.set(Math.cos(a) * .24, 2.41, Math.sin(a) * .24); body.add(sp); } }
     if (o.glasses) { const gm = mat(o.glasses === 'star' ? '#ffcf3a' : '#111'); const gl = new THREE.Mesh(new THREE.BoxGeometry(.42, .1, .03), gm); gl.position.set(0, 1.93, .235); body.add(gl); if (o.glasses === 'star') { const l = new THREE.Mesh(new THREE.BoxGeometry(.36, .08, .02), mat('#ff5c8a')); l.position.set(0, 1.93, .25); body.add(l); } }
     if (o.chain) { const ch = new THREE.Mesh(new THREE.TorusGeometry(.2, .03, 6, 16, Math.PI), new THREE.MeshStandardMaterial({ color: '#ffcf3a', metalness: .9, roughness: .2 })); ch.rotation.set(Math.PI * .55, 0, Math.PI); ch.position.set(0, 1.5, .19); body.add(ch); }
+    { const k = .8; for (const c of [...body.children]) { if (c.position.y >= 1.66) { c.position.set(c.position.x * k, 1.9 + (c.position.y - 1.9) * k, c.position.z * k); c.scale.multiplyScalar(k); } else if (c.position.y > 1.5 && Math.abs(c.position.x) > .25) c.position.x *= .9; else if (c.position.y > 1 && c.position.y < 1.5) c.scale.x *= .9; } } // proportions plus réalistes : tête plus petite, buste et épaules plus fins
     g.userData = { L, R: Rr, AL, AR, body, ph: Math.random() * 6 }; return g;
   }
   const EMOTES = [['wave', '👋', 'Saluer'], ['dance', '💃', 'Danser'], ['sit', '🪑', 'S\'asseoir'], ['clap', '👏', 'Applaudir'], ['cheer', '🙌', 'Célébrer']];
@@ -626,7 +635,7 @@ export async function createVille(api) {
     const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(1.9, .75, 4.2), mat(col)); b.position.y = .72; const c = new THREE.Mesh(new THREE.BoxGeometry(1.7, .65, 2.2), mat('#bfe6ff')); c.position.set(0, 1.4, -.2);
     g.add(b, c); for (const [x, z] of [[-.95, 1.35], [.95, 1.35], [-.95, -1.35], [.95, -1.35]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.4, .4, .3, 10), mat('#151515')); w.rotation.z = Math.PI / 2; w.position.set(x, .4, z); g.add(w); }
     const hl = new THREE.Mesh(new THREE.BoxGeometry(1.5, .2, .05), new THREE.MeshBasicMaterial({ color: '#fff6c8' })); hl.position.set(0, .8, 2.12); g.add(hl); b.castShadow = true; return g; }
-  const ROUTES = [CURVES[2].pts.filter((_, i) => i % 2 === 0), [[-38, -38], [38, -38], [38, 38], [-38, 38]], [[-42, 42], [42, 42], [42, -42], [-42, -42]], [[-78, -78], [78, -78], [78, 78], [-78, 78]], [[-82, 82], [82, 82], [82, -82], [-82, -82]], [[-2, -78], [-2, 78], [2, 78], [2, -78]]];
+  const ROUTES = [[...CURVES[2].pts.filter((_, i) => i % 2 === 0), [80, 80]], [[-38, -38], [38, -38], [38, 38], [-38, 38]], [[-42, 42], [42, 42], [42, -42], [-42, -42]], [[-78, -78], [78, -78], [78, 78], [-78, 78]], [[-82, 82], [82, 82], [82, -82], [-82, -82]], [[-2, -78], [-2, 78], [2, 78], [2, -78]]];
   for (let i = 0; i < 11; i++) { const g = carMesh(CAR_COLS[i % CAR_COLS.length]); scene.add(g); CARS.push({ g, route: ROUTES[i % ROUTES.length], d: i * 37, v: 9 + (i % 3) * 2, cur: 0 }); }
   // dès que les voitures Blender sont chargées : on remplace l'ancien modèle (circulation + voitures garées)
   if (MODELS.vehReady) MODELS.vehReady.then(() => { const TM = ['citadine', 'berline', 'suv', 'pickup', 'van', 'citadine', 'berline', 'sportive'];
@@ -1057,7 +1066,7 @@ export async function createVille(api) {
     b('vbClose', closeBoard); }
   // ---- réglages : graphismes et son
   let fpsAvg = 60, fpsT = 0, lowSince = 0;
-  function applyQuality() { renderer.setPixelRatio(LOW ? 1 : Math.min(window.devicePixelRatio || 1, 1.6)); renderer.shadowMap.enabled = !LOW; sun.castShadow = !LOW; GRASS.forEach(g => g.visible = !LOW); scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); }); resize(); }
+  function applyQuality() { renderer.setPixelRatio(LOW ? 1 : Math.min(window.devicePixelRatio || 1, PC ? 2 : 1.6)); renderer.shadowMap.enabled = !LOW; sun.castShadow = !LOW; GRASS.forEach(g => g.visible = !LOW); scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); }); resize(); }
   function renderSettings(el) { el.innerHTML = `<h3>⚙️ Réglages</h3><div class="vm">Images par seconde en ce moment : <b>${Math.round(fpsAvg)}</b> ${fpsAvg < 25 ? '(ça rame : essaie « Bas »)' : '(fluide)'}</div>
       <h4 style="margin:12px 0 4px">Graphismes</h4><div style="display:flex;gap:6px">${[['auto', '🤖 Auto'], ['haut', '✨ Haut'], ['bas', '⚡ Bas']].map(([k, n]) => `<button class="vb ${QUAL === k ? 'pri' : ''}" data-q="${k}">${n}</button>`).join('')}</div>
       <div class="vm" style="margin-top:6px">« Bas » coupe les ombres et l'herbe et baisse la résolution : beaucoup plus fluide sur téléphone.</div>
@@ -1219,7 +1228,7 @@ export async function createVille(api) {
     { const fg = DYN.proj.feu; if (fg.visible && (curHour > 20 || curHour < 1)) { const F = fg.userData.fw, P = F.pts.attributes.position.array, C = F.pts.attributes.color.array; if (Math.random() < dt * 1.2 && F.bursts.length < 5) F.bursts.push({ x: (Math.random() - .5) * 60, y: 22 + Math.random() * 14, z: (Math.random() - .5) * 10, t: 0, c: new THREE.Color().setHSL(Math.random(), 1, .6), s: Math.random() * 1000 });
         let n = 0; F.bursts = F.bursts.filter(b => (b.t += dt) < 2.2); for (const b of F.bursts) for (let i = 0; i < 120 && n < F.N; i++, n++) { const a = (i * 2.399 + b.s), el = Math.acos(1 - 2 * ((i + .5) / 120)), r = b.t * 9 * (1 - b.t * .2); P[n * 3] = b.x + Math.sin(el) * Math.cos(a) * r; P[n * 3 + 1] = b.y + Math.cos(el) * r - b.t * b.t * 2; P[n * 3 + 2] = b.z + Math.sin(el) * Math.sin(a) * r; const f = Math.max(0, 1 - b.t / 2.2); C[n * 3] = b.c.r * f; C[n * 3 + 1] = b.c.g * f; C[n * 3 + 2] = b.c.b * f; }
         for (; n < F.N; n++) P[n * 3 + 1] = -99; F.pts.attributes.position.needsUpdate = F.pts.attributes.color.needsUpdate = true; } }
-    smokeTick(dt); foamMat.opacity = .3 + .22 * Math.sin(now / 900); FOAM.forEach((f, i) => { f.position.y = -.3 + Math.sin(now / 1100 + i) * .05; });
+    smokeTick(dt); SWASH.uniforms.t.value = now / 1000; SWASH.uniforms.op.value = .35 + .65 * clamp(curHour > 6 && curHour < 19 ? 1 : .4, 0, 1); foamMat.opacity = .3 + .22 * Math.sin(now / 900); FOAM.forEach((f, i) => { f.position.y = -.3 + Math.sin(now / 1100 + i) * .05; });
     for (const G of GULLS) { G.ph += dt * G.sp; const a = G.ph; G.g.position.set(G.cx + Math.cos(a) * G.r, G.h + Math.sin(a * 2) * .6, G.cz + Math.sin(a) * G.r); G.g.rotation.y = -a; G.g.children.forEach(w => { if (w.userData.sd) w.rotation.z = w.userData.sd * Math.sin(now / 140 + G.cx) * .5; }); }
     for (const S2 of SPL) { if (S2.t < 1.2) { S2.t += dt; const k = S2.t / 1.2; S2.m.scale.setScalar(1 + k * 3); S2.m.material.opacity = .6 * (1 - k); } }
     if (frameN % 4 === 0) audioTick(dt * 4, wasNight);

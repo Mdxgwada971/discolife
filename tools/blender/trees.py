@@ -72,7 +72,7 @@ def trunk(parts, M, base_r, height, lean, branches, seed):
     return top, ends
 
 
-def make_tree(kind, M):
+def make_tree(kind, M, ratio=.42):
     parts = []
     if kind == 'mango':  # manguier : grosse couronne ronde et dense, vert foncé
         top, ends = trunk(parts, M, .32, 2.6, (.1, .05), 5, 1)
@@ -102,14 +102,17 @@ def make_tree(kind, M):
             parts.append(blob('fl', (math.cos(u) * rr, math.sin(u) * rr, .55 + rnd.random() * .6), .14 + rnd.random() * .08, M['pink' if i % 3 else 'flower'], 900 + i, sub=1, rough=.15))
     o = join(parts, kind)
     while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
-    dm = o.modifiers.new('dec', 'DECIMATE'); dm.ratio = .42  # moins de triangles (téléphones)
+    dm = o.modifiers.new('dec', 'DECIMATE'); dm.ratio = ratio  # moins de triangles (téléphones)
     return o
 
 
-if __name__ == '__main__':
-    reset(); M = materials()
-    objs = []
+def build(ratio, fname):
+    reset(); M = materials(); objs = []
     for i, k in enumerate(['mango', 'flamboyant', 'breadfruit', 'bush', 'bushF']):
-        o = make_tree(k, M); o.location.x = i * 12; objs.append(o)
-        print(k, len(o.data.polygons), 'faces')
-    export(os.path.join(OUT, 'trees.glb'), objs)
+        o = make_tree(k, M, ratio); o.location.x = i * 12; objs.append(o)
+    export(os.path.join(OUT, fname), objs)
+
+
+if __name__ == '__main__':
+    build(.42, 'trees.glb')       # téléphones
+    build(1.0, 'trees_hd.glb')    # PC : feuillage complet

@@ -39,3 +39,9 @@
 - Île du Centre (travail, plage du sud), île des Flamboyants à l'ouest (tous les terrains à bâtir, pont sur z = 0), île du Circuit au nord (digue sur x = 0).
 - Les terrains gardent leur numéro (les maisons achetées sont enregistrées par numéro) : seules leurs positions ont changé. 0-5 rue des Flamboyants (1500), 6-13 boulevard du Lagon (3000), 14-19 plage (4500).
 - Inspiration réelle (mélange) : île du Centre façon Grande-Terre (damier près du port, plages au sud, longue pointe à l'est avec une croix comme la Pointe des Châteaux), île des Flamboyants façon Basse-Terre (volcan « La Soufrière » au milieu, `VOLCAN` dans ville_map.js, route en boucle autour), bras de mer étroit façon Rivière Salée qui s'ouvre au nord sur une baie (Grand Cul-de-Sac). Routes courbes : `CURVES` (boucle, bretelle du pont, corniche, route de la Pointe). Les terrains sont générés le long de la boucle et tournés vers la route (`rot`).
+
+## Réalisme et PC d'abord (décembre 2026)
+- Le jeu vise d'abord le PC : modèles détaillés `human_hd.glb` et `trees_hd.glb` (versions allégées `human.glb` / `trees.glb` pour les téléphones, choisies au chargement), ombres 4096 px, résolution native jusqu'à ×2, végétation bien plus dense.
+- Arbres : `tools/blender/trees.py` (manguier, flamboyant, arbre à pain, buissons) ; instanciés par zones de 60 m pour que seules les zones à l'écran soient dessinées.
+- Ciel en dégradé + reflets (PMREM), mer en matériau physique, écume animée le long des côtes (shader `SWASH`), herbe avec variation dans le shader (`macroVary`).
+- La corniche ne passe plus par le port (à l'est on reprend la rue x = 80) ; la route de la Pointe part de la rue z = 40.

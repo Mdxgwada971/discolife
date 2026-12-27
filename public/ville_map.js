@@ -45,9 +45,9 @@ export const CURVES = [
   { pts: HAB_LOOP, closed: true, w: 8 },
   { pts: [[-86, 0], [-110, 0], [-136, 0], [-145, 1], [-151, 2]], closed: false, w: 8 },
   // corniche de l'île du Centre : suit la côte au nord, à l'ouest et à l'est, et rejoint la rue du sud (z = 80)
-  { pts: smoothOpen([[-86, 80], [-97, 66], [-101, 40], [-99, 0], [-102, -38], [-95, -70], [-88, -94], [-60, -101], [-20, -100], [20, -101], [60, -100], [91, -94], [100, -70], [97, -40], [95, -12], [100, 22], [103, 52], [96, 70], [86, 80]], 8), closed: false, w: 8 },
-  // route de la Pointe : de la corniche jusqu'au bout de la longue pointe de l'est
-  { pts: smoothOpen([[102, 48], [118, 50], [140, 52], [162, 53], [178, 54]], 6), closed: false, w: 7 },
+  { pts: smoothOpen([[-86, 80], [-97, 66], [-101, 40], [-99, 0], [-102, -38], [-95, -70], [-88, -94], [-60, -101], [-20, -100], [20, -101], [56, -100], [76, -95], [80, -88]], 8), closed: false, w: 8 }, // corniche ouest et nord (à l'est, c'est le port : on reprend la rue x = 80)
+  // route de la Pointe : depuis la rue z = 40 jusqu'au bout de la longue pointe de l'est
+  { pts: smoothOpen([[86, 40], [100, 44], [118, 50], [140, 52], [162, 53], [178, 54]], 6), closed: false, w: 7 },
 ];
 
 // 🏠 terrains à bâtir, tous sur l'île des Flamboyants, posés le long de la boucle et tournés vers la route.

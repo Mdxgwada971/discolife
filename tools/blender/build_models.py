@@ -109,7 +109,7 @@ def export(path, objs):
 # =====================================================================================
 # Personnage : parties séparées avec pivot aux articulations (le jeu fait marcher bras et jambes)
 # =====================================================================================
-def build_human():
+def build_human(hair_max=3500, fname='human.glb'):
     reset()
     M = {k: mat(k, hexc(c), r) for k, c, r in [('skin', '#a86a40', .6), ('shirt', '#3b7bff', .8), ('pants', '#2b3a67', .85), ('hair', '#1b1410', .9),
                                                 ('shoe', '#f2f2f2', .5), ('eye', '#111111', .3), ('mouth', '#6b2a20', .6), ('brow', '#1b1410', .9)]}
@@ -331,15 +331,15 @@ def build_human():
         o = join(objs, nm) if len(objs) > 1 else objs[0]
         o.name = nm
         o.modifiers.clear(); nf = len(o.data.polygons)
-        if nf > 3500:  # coiffures en mèches : allégées pour que des dizaines de passants restent fluides sur téléphone
-            dm = o.modifiers.new('dec', 'DECIMATE'); dm.ratio = 3500 / nf
+        if nf > hair_max:  # coiffures en mèches : allégées pour que des dizaines de passants restent fluides sur téléphone
+            dm = o.modifiers.new('dec', 'DECIMATE'); dm.ratio = hair_max / nf
         set_origin(o, (0, 0, 1.9))
         parts.append(o)
     root = bpy.data.objects.new('Human', None)
     bpy.context.collection.objects.link(root)
     for p in parts:
         p.parent = root
-    export(os.path.join(OUT, 'human.glb'), [root, *parts])
+    export(os.path.join(OUT, fname), [root, *parts])
 
 
 # =====================================================================================
@@ -607,6 +607,7 @@ def build_vehicles():
 
 if __name__ == '__main__':
     build_human()
+    build_human(14000, 'human_hd.glb')  # version PC : coiffures plus fines
     build_palm()
     build_car()
     build_vehicles()
