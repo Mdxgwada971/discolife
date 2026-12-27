@@ -577,9 +577,11 @@ export async function createVille(api) {
       if (big) { box(-1, 3.9, vz - .3, vw * .6, 2.8, vd * .75, W === P.wc ? '#ffffff' : W); box(-1, 6.7, vz - .3, vw * .6 + .8, .25, vd * .75 + .8, '#e6e2d8'); glowBox(-1, 4.2, vz - .3 - vd * .375 - .03, vw * .5, 2, .06, '#9ccbe8'); }
       if (lv >= 7) { pool(big ? -1 : 0, -4.6, big ? 8 : 5.5, 2.6); for (const dx of [3.6, 4.8]) lounger(dx, -4.6); }
       else { for (const dx of [-2, 2]) lounger(dx, -5.2); }
-      ptree(-5.3, 4.8, .8); ptree(5.3, 4.8, .8);
+      // 🅿️ parking des invités : 2 places en long devant la villa (côté route)
+      box(0, 0, 4.65, 11.8, .05, 2.9, '#8f8a80'); for (const dx of [-5.85, 0, 5.85]) box(dx, .051, 4.65, .1, .01, 2.6, '#ffffff'); box(0, .051, 3.3, 11.6, .01, .08, '#ffffff');
+      box(6.1, 0, 3.4, .1, 2.2, .1, '#3a3f4a'); glowBox(6.1, 2, 3.4, .6, .6, .08, '#2c6bd9'); glowBox(6.1, 2.17, 3.45, .12, .3, .02, '#ffffff'); glowBox(6.1, 2.03, 3.45, .3, .1, .02, '#ffffff'); glowBox(6.18, 2.17, 3.45, .12, .12, .02, '#ffffff');
       if (lv === 9) { box(0, -.1, -11.5, 2.4, .25, 10, WOOD); for (let q = -6.5; q >= -16; q -= 2) for (const sx of [-1.1, 1.1]) cyl(sx, -2, q, .12, 2.2, DARK); for (let q = -7; q >= -16; q -= 3) torch(1.2, q);
-        box(3, -.35, -14.5, 2, .8, 5, '#ffffff'); box(3, .45, -15, 1.4, .7, 1.6, '#e8eef5'); torch(-5.6, 5.6); torch(5.6, 5.6); for (const dx of [-5.8, 5.8]) box(dx, 0, 0, .9, 1.2, 11, '#2f8f3a'); } }
+        box(3, -.35, -14.5, 2, .8, 5, '#ffffff'); box(3, .45, -15, 1.4, .7, 1.6, '#e8eef5'); torch(-6.3, 6.2); torch(6.3, 6.2); for (const dx of [-5.8, 5.8]) box(dx, 0, 0, .9, 1.2, 11, '#2f8f3a'); } }
     if (lv >= 2 && lv <= 5) { ptree(-5.4, 4.6, .7); }
     const g = new THREE.Group(); const om = new THREE.Mesh(merge(PARTS.op), city.material); om.castShadow = om.receiveShadow = true; g.add(om); if (PARTS.glow.length) g.add(new THREE.Mesh(merge(PARTS.glow), glowMat));
     PARTS.op = sO; PARTS.glow = sG; NOSOLID = false; g.position.set(P.cx, 0, P.cz); g.rotation.y = Math.PI / 2; return g; }
@@ -749,9 +751,9 @@ export async function createVille(api) {
   const disco = new THREE.Mesh(new THREE.IcosahedronGeometry(.4, 1), new THREE.MeshStandardMaterial({ color: '#dfe6f2', metalness: .6, roughness: .2, flatShading: true, emissive: '#8a8fa8' })); scene.add(disco); disco.visible = false;
   const dlights = [new THREE.PointLight('#ff3bd6', 0, 14), new THREE.PointLight('#3bd8ff', 0, 14)]; dlights.forEach(l => scene.add(l));
   const GUESTC = { key: '', g: null };
-  function guestCars(P, on) { const h = on && HOUSES[P.i], o = on && VS.houses && VS.houses[P.i], lv = o ? o[2] || 0 : 0, key = on && h && !h.beach && lv >= 6 ? P.i + ':' + P.end : '';
+  function guestCars(P, on) { const h = on && HOUSES[P.i], o = on && VS.houses && VS.houses[P.i], lv = o ? o[2] || 0 : 0, key = on && h && lv >= 6 ? P.i + ':' + P.end : '';
     if (GUESTC.key === key) return; GUESTC.key = key; if (GUESTC.g) { scene.remove(GUESTC.g); GUESTC.g = null; } if (!key) return;
-    const g = new THREE.Group(); [['berline', '#3b7bff', .65 + 1.27], ['suv', '#ffffff', 3.2 + 1.27]].forEach(([k, c, dx], q) => { if (lv === 9 && q === 0) return; const m = glbVeh(k, c) || carMesh(c); m.position.set(h.cx + dx, .16, h.cz + 3.6); m.rotation.y = 0; g.add(m); }); scene.add(g); GUESTC.g = g; }
+    const g = new THREE.Group(); [['berline', '#3b7bff', .65 + 1.27], ['suv', '#ffffff', 3.2 + 1.27]].forEach(([k, c, dx], q) => { if (lv === 9 && q === 0 && !h.beach) return; const m = glbVeh(k, c) || carMesh(c); if (h.beach) { m.position.set(h.cx + 4.65, .05, h.cz + (q ? -2.93 : 2.93)); m.rotation.y = 0; } else { m.position.set(h.cx + dx, .16, h.cz + 3.6); m.rotation.y = 0; } g.add(m); }); scene.add(g); GUESTC.g = g; }
   function partyTick(t, dt) { const P = VS && VS.party; const on = !!P && P.end > Date.now(); guestCars(P, on); PARTY.visible = on && !inside; disco.visible = on && inside && inside.i === P.i; dlights.forEach(l => l.intensity = disco.visible ? 26 : PARTY.visible ? 40 : 0);
     if (!on) return; const h = HOUSES[P.i]; if (!h) return;
     if (PARTY.visible) { PARTY.position.set(h.cx, 0, h.cz); PLIGHTS.forEach((m, k) => { const a = t * 1.5 + k / 8 * 6.28; m.position.set(Math.cos(a) * 5, 6 + Math.sin(t * 3 + k) * .6, Math.sin(a) * 5); });

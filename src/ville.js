@@ -465,7 +465,7 @@ export function installVille(House) {
           if (C.top[0][3] === p.id && (!old || ms < old[1])) { gain += 100; txt.push('+100 🪙 : NOUVEAU RECORD DU CIRCUIT 🏆'); const t = `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}.${Math.floor(ms % 1000 / 100)}`;
             this.villeNews(`🏁 ${p.name} bat le record du circuit des Alizés : ${t} !`); this.villeAnnounce(`🏁 **${p.name}** bat le record du circuit des Alizés dans la 🌴 Ville : **${t}** ! Qui fera mieux ?`); }
           if (gain) { p.coins += gain; this.pushProf(p); } this.save(); this.villeBcast(); if (txt.length) this.toast(p.id, '🏁 ' + txt.join(' · ')); return; }
-        case 'partyJoin': { const P0 = v.party; const ow = this.profiles[P0 && P0.owner]; const park = !!P0 && !!ow && !!HOUSES[P0.i] && !HOUSES[P0.i].beach && ((ow.vil || {}).hl || 0) >= 6; // villa avec parking des invités : fête plus grande et mieux payée
+        case 'partyJoin': { const P0 = v.party; const ow = this.profiles[P0 && P0.owner]; const park = !!P0 && !!ow && !!HOUSES[P0.i] && ((ow.vil || {}).hl || 0) >= 6; // villa avec parking des invités : fête plus grande et mieux payée
           if (!P0 || P0.end < now || P0.owner === p.id || P0.guests.includes(p.id) || P0.guests.length >= (park ? 30 : 20)) return; if (+m.i !== P0.i) return;
           { const q = this.vIn(a.id), h = HOUSES[P0.i]; if (!q || !(dist(q, h.x, h.z) <= 12 || q.x >= 380)) return; } // il faut venir sur place
           const gg = park ? 25 : 15, go = park ? 15 : 10; P0.guests.push(p.id); p.coins += gg; this.addXP(p, 3); const o = this.profiles[P0.owner]; if (o) { o.coins += go; this.pushProf(o); this.toast(P0.owner, `🎉 ${p.name} arrive à ta fête ! +${go} 🪙`); } this.pushProf(p); this.save();
