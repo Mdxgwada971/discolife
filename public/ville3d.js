@@ -4,6 +4,7 @@
 // Les lieux (SPOTS, HEIST, HOUSES) doivent rester identiques à ceux de src/ville.js.
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/addons/GLTFLoader.js';
+import { ISLANDS, BRIDGES, onLand, LOTS, HAB_ROADS, lotPrice } from './ville_map.js';
 
 // modèles fabriqués avec Blender (tools/blender/build_models.py) ; si l'un manque, le jeu garde ses formes simples
 async function loadModels() { const L = new GLTFLoader(), out = {}; const one = k => new Promise(res => { const t = setTimeout(() => res(null), 8000); L.load(`./models/${k}.glb`, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
@@ -36,9 +37,7 @@ const SHOPS = { mode: [-28, -46.5, '👕 Mode Caraïbes'], agence: [-13, -46.5, 
 const STANDS = [['accras', '🥟', 'Stand d\'accras', -68, -7.6], ['canne', '🥤', 'Jus de canne', -61, -7.6], ['bokit', '🥪', 'Bokits', -54, -7.6], ['coco', '🍨', 'Glaces coco', -62, 90], ['sorbet', '🍧', 'Sorbets', -42, 90], ['poisson', '🐟', 'Poisson grillé', -22, 90]];
 const HCOL = ['#ffe1a8', '#b8e6ff', '#ffc2d1', '#c9f2c2', '#fff3b0', '#e3d0ff', '#ffd6a5', '#ffffff'];
 const PROJ_AT = { statue: [-20, -8], feu: [10, 104], kiosque: [27, 27], roue: [40, 97], piscine: [72, 96] };
-const housePrice = h => h.beach ? 4500 : h.z > 50 ? 3000 : 1500;
-const BEACH_LOTS = [[-97, -60], [-97, -36], [-97, -12], [-97, 12], [-97, 36], [-97, 60]];
-const inBeachLot = (x, z, m = 0) => BEACH_LOTS.some(([bx, bz]) => Math.abs(x - bx) < 7 + m && Math.abs(z - bz) < 7 + m);
+const housePrice = lotPrice;
 const JOBE = { maire: '🏛️', policier: '👮', medecin: '🩺', infirmier: '💉', banquier: '🏦', epicier: '🛒', mecanicien: '🔧', pecheur: '🎣', docker: '📦', serveur: '🍹', vendeur: '🚗', casseur: '🦹' };
 const JOBN = { maire: 'Maire', policier: 'Policier', medecin: 'Médecin', infirmier: 'Infirmier', banquier: 'Banquier', epicier: 'Épicier', mecanicien: 'Mécanicien', pecheur: 'Pêcheur', docker: 'Docker-livreur', serveur: 'Serveur', vendeur: 'Vendeur de voitures', casseur: 'Casseur' };
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -221,8 +220,16 @@ export async function createVille(api) {
   const TEX = { grass: noiseTex('#6fbf5e', ['#5aa84b', '#86d06a', '#4e9a43', '#9ad97a', '#78c45f'], ['#4f9e45', '#8fd46f', '#3f8a3a']), sand: noiseTex('#ecd8a2', ['#dcc58a', '#f6e7bd', '#d2b878', '#fff3d0'], null),
     road: noiseTex('#454952', ['#3c4048', '#4e525c', '#383b43', '#565b65'], null), pave: noiseTex('#c2c4ca', ['#b5b8bf', '#cfd1d6', '#aeb1b9', '#c9b99c'], null) };
   function texPlane(tex, x, y, z, w, d, tile) { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(w / tile, d / tile); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: t })); m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m; }
-  box(0, -1.2, 0, 216, 1.17, 216, '#d9c48c'); texPlane(TEX.sand, 0, -.03, 0, 216, 216, 10); mapR(0, 0, 216, 216, '#e9d49b');
-  texPlane(TEX.grass, 0, -.005, 0, 186, 186, 9); mapR(0, 0, 186, 186, '#86cf7e');
+  // 🏝️ les îles : sable tout autour, herbe à l'intérieur (formes dans public/ville_map.js)
+  const inset = (P, d) => { const n = P.length, out = [], sg = area(P) > 0 ? -1 : 1; for (let i = 0; i < n; i++) { const a = P[(i - 1 + n) % n], b = P[(i + 1) % n], tx = b[0] - a[0], tz = b[1] - a[1], l = Math.hypot(tx, tz) || 1; out.push([P[i][0] - tz / l * d * sg, P[i][1] + tx / l * d * sg]); } return out; };
+  function area(P) { let A = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) A += (P[j][0] + P[i][0]) * (P[j][1] - P[i][1]); return A; }
+  const shapeOf = P => { const sh = new THREE.Shape(); P.forEach(([x, z], i) => i ? sh.lineTo(x, -z) : sh.moveTo(x, -z)); sh.closePath(); return sh; };
+  const GRASSP = {};
+  for (const [k, P] of Object.entries(ISLANDS)) {
+    const sg = new THREE.ExtrudeGeometry(shapeOf(P), { depth: 1.2, bevelEnabled: false, curveSegments: 1 }).rotateX(-Math.PI / 2).translate(0, -1.23, 0); const st = TEX.sand.clone(); st.needsUpdate = true; st.wrapS = st.wrapT = THREE.RepeatWrapping; st.repeat.set(.1, .1);
+    const sm = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ map: st })); sm.receiveShadow = true; scene.add(sm);
+    const G = inset(P, k === 'circuit' ? 5 : 11); GRASSP[k] = G; const gg = new THREE.ShapeGeometry(shapeOf(G)).rotateX(-Math.PI / 2); const gt = TEX.grass.clone(); gt.needsUpdate = true; gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(1 / 9, 1 / 9);
+    const gm = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: gt })); gm.position.y = -.005; gm.receiveShadow = true; scene.add(gm); }
   { const G = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); } 
   for (const g of GRID) { texPlane(TEX.road, 0, .045, g, 172, 8.2, 6); texPlane(TEX.road, g, .046, 0, 8.2, 172, 6); mapR(0, g, 172, 8, '#e9edf4'); mapR(g, 0, 8, 172, '#e9edf4'); }
   for (const g of GRID) for (let t = -84; t < 84; t += 4.5) { if (GRID.some(q => Math.abs(t + 1 - q) < 5)) continue; box(t + 1, .055, g, 2, .01, .18, '#ffd84a'); box(g, .056, t + 1, .18, .01, 2, '#ffd84a'); }
@@ -321,15 +328,29 @@ export async function createVille(api) {
   const WALLS = ['#ffe1a8', '#b8e6ff', '#ffc2d1', '#c9f2c2', '#fff3b0', '#e3d0ff', '#ffd6a5'], ROOFS = ['#c2453f', '#2f7d8c', '#3f8f4a', '#b5552b', '#5b4a9e'];
   RES.forEach(([i, j, rue]) => { const cx = -60 + 40 * i, cz = -60 + 40 * j;
     [[-7, -6], [7, -6], [-7, 6], [7, 6]].forEach(([dx, dz], k) => { const x = cx + dx, z = cz + dz, w = 8, d = 7, wc = WALLS[(i * 7 + j * 3 + k) % WALLS.length];
-      if ((k + i + j) % 2 === 0) { HOUSES.push({ x, z: z + 5, cx: x, cz: z, addr: `${2 + k * 2 + i * 10} ${rue}`, wc, rc: ROOFS[(i + j * 2 + k) % ROOFS.length] }); mapR(x, z, 12, 12, '#d9c79a'); return; }
       box(x, 0, z, w, 3.6, d, wc); box(x, 0, z, w + .2, .45, d + .2, shadeHex(wc, .8)); solid(x, z, w + .6, d + .6); mapR(x, z, w, d, '#f6c9a0'); box(x, 3.6, z, w + .5, .18, d + .5, '#ffffff'); roof4(x, 3.78, z, w + .9, d + .9, 1.9, ROOFS[(i + j * 2 + k) % ROOFS.length]);
       box(x, 0, z + d / 2 + .9, w, .25, 1.8, '#c79a6a'); for (const px of [-3.6, -1.2, 1.2, 3.6]) cyl(x + px, .25, z + d / 2 + 1.6, .09, 3.1, '#ffffff', 1); add('op', UNIT.box, x, 3.25, z + d / 2 + 1, w + .3, .1, 2.1, ROOFS[(i + j * 2 + k) % ROOFS.length], 0, -.18); for (let q = -3.6; q <= 3.6; q += .45) box(x + q, .25, z + d / 2 + 1.75, .06, .75, .06, '#ffffff'); box(x, .95, z + d / 2 + 1.75, w, .07, .07, '#ffffff');
       box(x, 0, z + d / 2 + .02, 1.3, 2.3, .1, ['#3f8f4a', '#2f6fa8', '#a33', '#7a4a1c'][k]); for (const wx of [-2.5, 2.5]) { glowBox(x + wx, 1, z + d / 2 + .04, 1.1, 1.1, .06, '#9ccbe8'); box(x + wx - .75, 1, z + d / 2 + .05, .35, 1.2, .06, '#2f7d8c'); box(x + wx + .75, 1, z + d / 2 + .05, .35, 1.2, .06, '#2f7d8c'); }
       glowBox(x + w / 2 + .03, 1, z, .06, 1.1, 1.3, '#9ccbe8'); glowBox(x - w / 2 - .03, 1, z, .06, 1.1, 1.3, '#9ccbe8');
       if (R() < .6) palm(x + (dx > 0 ? 4.6 : -4.6), z - 2.5, 5 + R() * 2); });
-    LABELS.push([cx, cz, '🏠 ' + rue]); });
-  BEACH_LOTS.forEach(([cx, cz], k) => { HOUSES.push({ x: cx + 5.5, z: cz, cx, cz, beach: true, addr: `${1 + k * 2} plage des Raisins-Clairs`, wc: ['#fff3d6', '#bfe9ff', '#ffd6e0', '#d8f5c8', '#fff0b3', '#e3d0ff'][k], rc: '#3fb6c9' }); mapR(cx, cz, 13, 13, '#f2d9a0'); });
-  LABELS.push([-97, 0, '🏖️ Plage des Raisins-Clairs']);
+  });
+  // 🏝️ île des Flamboyants (habitation) : tous les terrains à bâtir, rues, parc, pont
+  LOTS.forEach((l, k) => { HOUSES.push({ ...l, wc: l.beach ? ['#fff3d6', '#bfe9ff', '#ffd6e0', '#d8f5c8', '#fff0b3', '#e3d0ff'][k % 6] : WALLS[k % WALLS.length], rc: l.beach ? '#3fb6c9' : ROOFS[k % ROOFS.length] }); mapR(l.cx, l.cz, l.beach ? 13 : 12, l.beach ? 13 : 12, l.beach ? '#f2d9a0' : '#d9c79a'); });
+  texPlane(TEX.sand, -267, -.002, 10, 18, 140, 10); mapR(-267, 10, 18, 140, '#e9d49b');
+  for (const [x0, z0, x1, z1] of HAB_ROADS) { texPlane(TEX.road, (x0 + x1) / 2, .04, (z0 + z1) / 2, x1 - x0, z1 - z0, 6); mapR((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, '#e9edf4'); }
+  for (let x = -250; x <= -146; x += 4.5) { box(x, .045, -26, 2, .01, .18, '#ffd84a'); box(x, .045, 30, 2, .01, .18, '#ffd84a'); }
+  for (let x = -248; x <= -150; x += 16) { lamp(x, -20.6); lamp(x + 8, 35.4); }
+  for (let z = -52; z <= 76; z += 16) lamp(-250.6, z);
+  // parc entre les deux rues : allée, kiosque, jeux, bancs, palmiers
+  box(-196, .1, -2, 100, .02, 3, '#e8d6a8'); mapR(-196, -2, 100, 3, '#e8d6a8');
+  for (let x = -244; x <= -150; x += 12) { palm(x + R() * 3, -12 + R() * 2, 5.5 + R() * 2); palm(x + 6 + R() * 2, 9 + R() * 2, 5.5 + R() * 2); }
+  { const x = -196, z = -2; cyl(x, 0, z + 8, 2.6, .4, '#c7ccd6'); cyl(x, .4, z + 8, 2.2, .05, '#4fc3ff'); cyl(x, 0, z + 8, .3, 1.8, '#e8e2d4'); solid(x, z + 8, 5.4, 5.4);
+    box(x - 30, 0, z + 7, 3, 2.2, .15, '#ff5c8a'); box(x - 30, 2.1, z + 7, 3.4, .15, .15, '#3a3f4a'); for (const dx of [-1.6, 1.6]) box(x - 30 + dx, 0, z + 7, .12, 2.2, .12, '#3a3f4a'); box(x - 30, .5, z + 7.6, .6, .06, .4, '#ffd84a'); solid(x - 30, z + 7, 3.6, .8);
+    for (const dx of [-16, 16, 34]) { box(x + dx, 0, z - 6, 2.6, .5, .7, '#a8743f'); solid(x + dx, z - 6, 2.6, .9); } }
+  for (const [x, z] of [[-148, -52], [-160, 50], [-200, 50], [-240, 52], [-246, -50], [-200, -54], [-150, 62]]) hibiscus(x, z, 1);
+  // pont entre l'île du Centre et l'île des Flamboyants
+  box(-118, -.5, 0, 36, .55, 10.5, '#9aa0aa'); for (const sz of [-5.1, 5.1]) { box(-118, .05, sz, 36, .9, .3, '#e8e2d4'); for (let x = -134; x <= -102; x += 4) box(x, .05, sz, .35, 1.15, .35, '#c9ccd4'); } for (let x = -130; x <= -106; x += 8) for (const sz of [-4, 4]) cyl(x, -3, sz, .45, 3, '#8a8f99');
+  LABELS.push([-200, 8, '🏝️ Île des Flamboyants']); LABELS.push([-200, 44, '🏠 boulevard du Lagon']); LABELS.push([-190, -50, '🏠 rue des Flamboyants']); LABELS.push([-266, 10, '🏖️ Plage des Raisins-Clairs']); LABELS.push([0, -60, '🏙️ Île du Centre']);
   // ---------------------------------------------------------------- quartier commerçant (1,0) : Mode Caraïbes, agence immobilière, station-service
   building({ x: -28, z: -52, w: 10, d: 8, h: 5, col: '#ff8fb1', floors: 1, label: '👕 Mode Caraïbes', mapCol: '#ffb3c8', win: 'ew' });
   glowBox(-28, .2, -47.97, 8.4, 3.6, .1, '#bfe6ff'); sign('MODE CARAÏBES', -28, 4.4, -47.85, 7, .9, 0, '#2b1b3b', '#ffd84a');
@@ -366,7 +387,8 @@ export async function createVille(api) {
   // ---------------------------------------------------------------- lampadaires le long des rues
   for (const g of GRID) for (let t = -70; t <= 70; t += 20) { lamp(t, g - 5.4); lamp(g + 5.4, t); }
   // ---------------------------------------------------------------- plage, palmiers du bord de mer, phare
-  for (let t = -100; t <= 100; t += 9) { palm(t + R() * 3, 96 + R() * 5); { const px = -98 - R() * 4, pz = t + R() * 3; if (!inBeachLot(px, pz, 1)) palm(px, pz); } if (t < -45 || t > 5) palm(t + R() * 3, -98 - R() * 4); if (t > 10 || t < -45) palm(98 + R() * 4, t + R() * 3); }
+  for (let t = -100; t <= 100; t += 9) { palm(t + R() * 3, 96 + R() * 5); { const px = -98 - R() * 4, pz = t + R() * 3; if (Math.abs(pz) > 8) palm(px, pz); } if (t < -45 || t > 5) palm(t + R() * 3, -98 - R() * 4); if (t > 10 || t < -45) palm(98 + R() * 4, t + R() * 3); }
+  for (let i = 0; i < GRASSP.flamboyants.length; i += 9) { const [x, z] = GRASSP.flamboyants[i]; if (!HOUSES.some(h => Math.abs(x - h.cx) < 8 && Math.abs(z - h.cz) < 8) && !HAB_ROADS.some(([a, b, c, d]) => x > a - 2 && x < c + 2 && z > b - 2 && z < d + 2)) palm(x, z, 6 + R() * 2.5); }
   for (let i = 0; i < 10; i++) { const x = -70 + i * 15, z = 100; box(x, 0, z, 1, .35, 2.2, '#ffffff', .3); cyl(x + 1.4, 0, z - .4, .05, 2.4, '#888', 1); add('op', UNIT.cone4, x + 1.4, 2.5, z - .4, 3, .6, 3, ['#ff5c8a', '#ffd84a', '#4fc3ff', '#3bd16f'][i % 4]); }
   box(-30, 0, 101, 2.4, 3, 2.4, '#ffffff'); box(-30, 3, 101, 3, .3, 3, '#e53945'); solid(-30, 101, 2.4, 2.4);
   cyl(100, 0, 100, 2.4, 3, '#ffffff'); for (let k = 0; k < 5; k++) cyl(100, 3 + k * 2.4, 100, 2 - k * .2, 2.4, k % 2 ? '#e53945' : '#ffffff'); glowBox(100, 15, 100, 1.6, 1.4, 1.6, '#ffe9a8'); cyl(100, 16.4, 100, 1.2, .6, '#e53945'); solid(100, 100, 4.8, 4.8); LABELS.push([100, 100, '🗼 Phare']);
@@ -376,8 +398,7 @@ export async function createVille(api) {
   const CIRC = (() => { const P = [[0, -142], [40, -142], [58, -150], [62, -168], [50, -181], [32, -178], [19, -189], [27, -204], [10, -213], [-28, -214], [-54, -206], [-62, -188], [-51, -171], [-31, -167], [-40, -151], [-24, -142]];
     const curve = new THREE.CatmullRomCurve3(P.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal'); const N = 480, pts = curve.getSpacedPoints(N).slice(0, N).map(v => [v.x, v.z]);
     let L = 0; for (let i = 0; i < N; i++) { const a = pts[i], b = pts[(i + 1) % N]; L += Math.hypot(b[0] - a[0], b[1] - a[1]); } return { pts, N, L, W: 11 }; })();
-  box(0, -1.2, -171, 152, 1.17, 104, '#c9b37a'); texPlane(TEX.grass, 0, -.02, -171, 146, 98, 9); mapR(0, -171, 146, 98, '#7cc873');
-  box(0, -1.2, -114, 13, 1.17, 16, '#9aa0aa'); texPlane(TEX.road, 0, .02, -111, 9, 46, 6); mapR(0, -111, 9, 46, '#e9edf4'); for (const sx of [-6, 6]) box(sx, 0, -114, .3, .9, 14, '#e8e2d4');
+  box(0, -1.2, -115, 13, 1.17, 18, '#9aa0aa'); texPlane(TEX.road, 0, .02, -110, 9, 48, 6); mapR(0, -110, 9, 48, '#e9edf4'); for (const sx of [-6, 6]) box(sx, 0, -115, .3, .9, 14, '#e8e2d4');
   { const C = CIRC, pos = [], col = [], idx = [], cA = new THREE.Color('#3c4048'), cR = new THREE.Color('#e53945'), cW = new THREE.Color('#f4f4f4'), cL = new THREE.Color('#e9e9e9');
     const push = (x, y, z, c) => { pos.push(x, y, z); col.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
     // bandes : [décalage intérieur, décalage extérieur, couleur] (vers l'extérieur de chaque côté)
@@ -420,16 +441,17 @@ export async function createVille(api) {
   LAMPS.forEach(([x, z], i) => { _m.makeTranslation(x, .25, z); halos.setMatrixAt(i, _m); }); scene.add(halos);
   // mer animée
   const seaG = new THREE.PlaneGeometry(700, 700, 70, 70).rotateX(-Math.PI / 2); const seaBase = seaG.attributes.position.array.slice();
-  { const pa = seaG.attributes.position.array, col = new Float32Array(pa.length), cA = new THREE.Color('#5fe8d8'), cB = new THREE.Color('#1fb4cf'), cC = new THREE.Color('#0f6fa3'), tmp = new THREE.Color();
-    for (let i = 0; i < pa.length; i += 3) { const d = Math.max(Math.abs(pa[i]), Math.abs(pa[i + 2])) - 108; if (d < 18) tmp.copy(cA).lerp(cB, clamp(d / 18, 0, 1)); else tmp.copy(cB).lerp(cC, clamp((d - 18) / 70, 0, 1)); col[i] = tmp.r; col[i + 1] = tmp.g; col[i + 2] = tmp.b; }
+  { const pa = seaG.attributes.position.array, col = new Float32Array(pa.length), cA = new THREE.Color('#25bfc0'), cB = new THREE.Color('#1798bd'), cC = new THREE.Color('#0f6fa3'), tmp = new THREE.Color();
+    const CP = Object.values(ISLANDS).flat().filter((_, q) => q % 2 === 0); for (let i = 0; i < pa.length; i += 3) { const x = pa[i], z = pa[i + 2]; let d = 1e9; for (const [cx, cz] of CP) { const e = (cx - x) ** 2 + (cz - z) ** 2; if (e < d) d = e; } d = onLand(x, z) ? -1 : Math.sqrt(d); if (d < 18) tmp.copy(cA).lerp(cB, clamp(d / 18, 0, 1)); else tmp.copy(cB).lerp(cC, clamp((d - 18) / 70, 0, 1)); col[i] = tmp.r; col[i + 1] = tmp.g; col[i + 2] = tmp.b; }
     seaG.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
-  const sea = new THREE.Mesh(seaG, new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: '#d8f6ff', transparent: true, opacity: .9, flatShading: true })); sea.position.y = -.45; scene.add(sea);
+  const sea = new THREE.Mesh(seaG, new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 40, specular: '#2c4a54', transparent: true, opacity: .9, flatShading: true })); sea.position.y = -.45; scene.add(sea);
   // fond sableux sous le lagon (visible par transparence)
-  { const f = new THREE.Mesh(new THREE.PlaneGeometry(320, 320).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#e6d39a' })); f.position.y = -2.2; scene.add(f); }
+  { const f = new THREE.Mesh(new THREE.PlaneGeometry(700, 700).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#e6d39a' })); f.position.y = -2.2; scene.add(f); }
   const foamMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .5, depthWrite: false });
-  const FOAM = []; for (const [x, z, w, d] of [[0, 109.2, 220, 1.6], [0, -109.2, 220, 1.6], [109.2, 0, 1.6, 220], [-109.2, 0, 1.6, 220]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), foamMat); m.position.set(x, -.28, z); scene.add(m); FOAM.push(m); }
+  const FOAM = []; for (const P of Object.values(ISLANDS)) { const O = inset(P, -1.2), I = inset(P, .4), pos = [], idx = []; for (let i = 0; i < P.length; i++) { pos.push(O[i][0], 0, O[i][1], I[i][0], 0, I[i][1]); const q = i * 2, r2 = ((i + 1) % P.length) * 2; idx.push(q, r2, q + 1, q + 1, r2, r2 + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const m = new THREE.Mesh(g, foamMat); foamMat.side = THREE.DoubleSide; m.position.y = -.28; scene.add(m); FOAM.push(m); }
   // bateaux qui flottent
-  for (const [x, z, col] of [[108, -28, '#ffffff'], [116, -12, '#e53945'], [126, -26, '#3b7bff'], [-112, 30, '#ffd84a'], [40, 116, '#ffffff']]) {
+  for (const [x, z, col] of [[108, -28, '#ffffff'], [116, -12, '#e53945'], [126, -26, '#3b7bff'], [-120, 40, '#ffd84a'], [40, 130, '#ffffff']]) {
     const g = new THREE.Group(); const hull = new THREE.Mesh(new THREE.BoxGeometry(6, 1.2, 2.4), new THREE.MeshLambertMaterial({ color: col })); hull.position.y = .3; g.add(hull);
     const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 1.8), new THREE.MeshLambertMaterial({ color: '#f0f0f0' })); cab.position.set(-.6, 1.5, 0); g.add(cab);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 4), new THREE.MeshLambertMaterial({ color: '#888' })); mast.position.set(1.2, 2.6, 0); g.add(mast);
@@ -662,8 +684,8 @@ export async function createVille(api) {
       for (const x of [-62.5, -47.5, -32.5, 27.5, 42.5, 57.5, 72.5]) { lounger(g, x - .9, 104.5, C[k % 6]); lounger(g, x + .9, 104.5, C[(k + 2) % 6]); parasol(g, x, 103.6, C[(k + 3) % 6]); k++; } MAIRIE.transats = g; }
     // 🛶 jet-skis, bouées et cabane de location
     { const g = new THREE.Group(); const JS = [];
-      for (let i = 0; i < 4; i++) { const j = new THREE.Group(); mBox(j, .9, .45, 2.4, ['#ffd84a', '#ff3b5c', '#3bd16f', '#ffffff'][i], 0, -.1, 0); mBox(j, .6, .25, .9, '#1b1b2e', 0, .35, .2); mBox(j, .7, .08, .08, '#2b2b2b', 0, .7, -.35); j.position.set(-52 + i * 4.5, -.25, 113.5); j.rotation.y = .3 * i; g.add(j); JS.push(j); }
-      for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.35, 10, 8), mat(i % 2 ? '#ffffff' : '#ff8a3d')); b.position.set(-64 + i * 4, -.3, 121); g.add(b); JS.push(b); }
+      for (let i = 0; i < 4; i++) { const j = new THREE.Group(); mBox(j, .9, .45, 2.4, ['#ffd84a', '#ff3b5c', '#3bd16f', '#ffffff'][i], 0, -.1, 0); mBox(j, .6, .25, .9, '#1b1b2e', 0, .35, .2); mBox(j, .7, .08, .08, '#2b2b2b', 0, .7, -.35); j.position.set(-52 + i * 4.5, -.25, 125.5); j.rotation.y = .3 * i; g.add(j); JS.push(j); }
+      for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.35, 10, 8), mat(i % 2 ? '#ffffff' : '#ff8a3d')); b.position.set(-64 + i * 4, -.3, 133); g.add(b); JS.push(b); }
       mBox(g, 3, 2.4, 2.2, '#4fc3ff', -47.5, 0, 96.5); mBox(g, 3.4, .25, 2.6, '#ffffff', -47.5, 2.4, 96.5); mBox(g, 2.2, .6, .05, glowM('#fff6c8'), -47.5, 1.5, 95.38);
       g.userData.bob = JS; MAIRIE.jetski = g; }
     // 🎤 scène de concert
@@ -857,8 +879,8 @@ export async function createVille(api) {
   // ================================================================ collisions
   function free(x, z, rad = .45) {
     if (inside) { if (x - rad < inside.ax - inside.W / 2 + .1 || x + rad > inside.ax + inside.W / 2 - .1 || z - rad < inside.az - inside.D / 2 + .1 || z + rad > inside.az + inside.D / 2 + .3) return false; for (const c of INT.coll) if (x + rad > c[0] && x - rad < c[2] && z + rad > c[1] && z - rad < c[3]) return false; return true; }
-    const onPier = x > 99 && x < 124.5 && Math.abs(z + 20) < 2.4, land = (Math.abs(x) < 107.5 && Math.abs(z) < 107.5) || (Math.abs(x) < 75 && z < -121 && z > -220) || (Math.abs(x) < 5.6 && z <= -107 && z >= -122);
-    if (!land && !onPier && !onPrivPier(x, z)) { if (ride || Math.abs(x) > 150 || Math.abs(z) > 150) return false; }
+    const onPier = x > 99 && x < 124.5 && Math.abs(z + 20) < 2.4, land = onLand(x, z);
+    if (!land && !onPier && !onPrivPier(x, z)) { if (ride || x < -300 || x > 160 || z > 160 || z < -245) return false; }
     for (const c of COLL) if (x + rad > c[0] && x - rad < c[2] && z + rad > c[1] && z - rad < c[3]) return false; return true;
   }
   // ================================================================ interactions (touche E)
@@ -992,8 +1014,9 @@ export async function createVille(api) {
     el.querySelectorAll('[data-j]').forEach(e => e.onclick = () => { const k = e.dataset.j; if (M.job === k) return; const j = J[k]; if (j.names.length >= j.places) return toast('Plus de place pour ce métier'); api.send({ t: 'mg', g: 'ville', a: 'take', job: k }); toast(`${j.e} Tu deviens ${j.n.toLowerCase()} !`); });
   }
   // carte (image pré-dessinée)
-  const OX = 180, OZ = 232, MSZ = 360; // la carte couvre x -180..180 et z -232..128 (ville + île du circuit)
-  const MAPC = document.createElement('canvas'); MAPC.width = MAPC.height = 1024; { const g = MAPC.getContext('2d'); const s = 1024 / MSZ; g.fillStyle = '#2aa7cc'; g.fillRect(0, 0, 1024, 1024);
+  const OX = 292, OZ = 245, MSZ = 440; // la carte couvre x -292..148 et z -245..195 (les trois îles)
+  const MAPC = document.createElement('canvas'); MAPC.width = MAPC.height = 1024; { const g = MAPC.getContext('2d'); const s = 1024 / MSZ; g.fillStyle = '#2aa7cc'; g.fillRect(0, 0, 1024, 1024); const poly = (P, c) => { g.fillStyle = c; g.beginPath(); P.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); g.closePath(); g.fill(); };
+    for (const P of Object.values(ISLANDS)) poly(P, '#e9d49b'); for (const P of Object.values(GRASSP)) poly(P, '#86cf7e'); for (const [a, b, c, d] of BRIDGES) { g.fillStyle = '#c9ccd4'; g.fillRect((a + OX) * s, (b + OZ) * s, (c - a) * s, (d - b) * s); }
     for (const [x, z, w, d, c] of MAPR) { g.fillStyle = c; g.fillRect((x + OX) * s, (z + OZ) * s, w * s, d * s); }
     g.strokeStyle = '#4a4e57'; g.lineWidth = CIRC.W * s; g.lineJoin = 'round'; g.beginPath(); CIRC.pts.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); g.closePath(); g.stroke(); }
   function mapLabels(g, s, o, big) { g.textAlign = 'center'; g.font = `800 ${big ? 15 : 11}px system-ui`; for (const [x, z, t] of LABELS) { const tw = g.measureText(t).width; g.fillStyle = 'rgba(15,20,40,.75)'; g.fillRect((x + OX) * s - tw / 2 - 4, (z + OZ) * s - 10, tw + 8, 18); g.fillStyle = '#fff'; g.fillText(t, (x + OX) * s, (z + OZ) * s + 4); } }
@@ -1091,7 +1114,7 @@ export async function createVille(api) {
       if (free(nx, nz) || !free(me.x, me.z)) { me.x = nx; me.z = nz; } else if (free(nx, me.z)) me.x = nx; else if (free(me.x, nz)) me.z = nz; else speed = 0; // si on est déjà coincé dans un meuble, on peut toujours s'en dégager
       const tr = Math.atan2(wx, wz); let d = tr - me.r; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; me.r += d * Math.min(1, dt * 12);
       if (dlg && !dlg.opts) hideDlg(); }
-    { const onPier = me.x > 99 && me.x < 124.5 && Math.abs(me.z + 20) < 2.4; const was = swimming; swimming = !ride && !inside && !onPier && !onPrivPier(me.x, me.z) && !(Math.abs(me.x) < 107.5 && Math.abs(me.z) < 107.5) && !(Math.abs(me.x) < 75 && me.z < -121 && me.z > -220) && !(Math.abs(me.x) < 5.6 && me.z <= -107 && me.z >= -122);
+    { const onPier = me.x > 99 && me.x < 124.5 && Math.abs(me.z + 20) < 2.4; const was = swimming; swimming = !ride && !inside && !onPier && !onPrivPier(me.x, me.z) && !onLand(me.x, me.z);
       if (swimming && !was && !swimToast) { swimToast = true; toast('🏊 Tu nages dans le lagon ! Cherche les coquillages au bord de l\'eau'); } if (swimming && speed > .3 && (splT += dt) > .35) { splT = 0; splash(me.x, me.z); } }
     if (me.g) { me.g.position.set(me.x, (swimming ? -1.62 : groundY(me.x, me.z)) + (ride ? (ride.k === 'trott' ? .22 : VSPEC[ride.k].r > 1 ? 0 : .35) : 0), me.z); me.g.rotation.y = me.r; if (ride) { const u = me.g.userData; u.L.rotation.x = u.R.rotation.x = ride.k === 'trott' ? 0 : -1.3; u.AL.rotation.x = u.AR.rotation.x = -1.1; u.body.position.y = ride.k === 'trott' ? 0 : -.45; } else if (emote && speed < .1) { emoteT += dt; emotePose(me.g, emote, emoteT); } else if (swimming) { const u = me.g.userData; u.ph += dt * 6; u.AL.rotation.x = u.ph % 6.283 - Math.PI; u.AR.rotation.x = (u.ph + Math.PI) % 6.283 - Math.PI; u.L.rotation.x = Math.sin(u.ph * 2) * .3; u.R.rotation.x = -Math.sin(u.ph * 2) * .3; u.body.position.y = Math.sin(u.ph) * .05; } else animHuman(me.g, speed, dt); }
     // envoi de la position
@@ -1213,5 +1236,5 @@ export async function createVille(api) {
     setTimeout(() => { const l = $('#vLoad'); if (l) l.remove(); }, 300); if (!api.seen()) setTimeout(() => showDlg({ who: '🌴 Bienvenue en ville !', text: `Déplace-toi avec ${TOUCH ? 'le joystick' : '**ZQSD** (ou les flèches), **Maj** pour courir'}. 🛴 **Une trottinette t'est offerte** : appuie sur ${TOUCH ? '🛵' : '**F**'} pour monter dessus. Va au **tableau des métiers** devant la mairie pour choisir un travail, parle aux habitants avec ${TOUCH ? '✋' : '**E**'}, et suis les colonnes jaunes. Les autres joueurs se baladent avec toi !` }), 600); }
   function close() { if (!open) return; open = false; cancelAnimationFrame(raf); removeEventListener('resize', resize); removeEventListener('keydown', kd); removeEventListener('keyup', ku); for (const k in keys) keys[k] = false;
     api.send({ t: 'mg', g: 'ville', a: 'leave' }); for (const id of Object.keys(others)) dropOther(id); if (AUD.ctx) AUD.ctx.suspend(); root.remove(); api.onClose && api.onClose(); }
-  return { open: openV, close, onMsg, isOpen: () => open, _dbg: () => ({ CIRC, LAP, showLv: (i, lv) => { const d = DYN.house[i]; scene.remove(d.lvG); d.lvG = buildLevel(lv, HOUSES[i]); scene.add(d.lvG); d.key = 'dbg'; }, me, others, HOUSES, party: () => VS && VS.party, PARTYV: () => PARTY.visible, disco: () => disco.visible, inside: () => inside, mission, alarm, VS, yaw, nearest: nearest() && nearest().label, npcs: NPCS.map(n => [n.n, n.x, n.z]), coll: COLL.length, cars: CARS.length, setPos: (x, z) => { me.x = x; me.z = z; camTarget.set(x, 1, z); }, swim: () => swimming, ride: () => ride && { k: ride.k, v: ride.v, vl: ride.vl, h: ride.h, drift: drifting }, toggleRide, mount, openPanel, VS: () => VS, setHour: h => { hourOverride = h; }, setYaw: y => { yaw = y; }, setD: d => { camD = d; } }) };
+  return { open: openV, close, onMsg, isOpen: () => open, _dbg: () => ({ scene, FOAM, sea, CIRC, LAP, showLv: (i, lv) => { const d = DYN.house[i]; scene.remove(d.lvG); d.lvG = buildLevel(lv, HOUSES[i]); scene.add(d.lvG); d.key = 'dbg'; }, me, others, HOUSES, party: () => VS && VS.party, PARTYV: () => PARTY.visible, disco: () => disco.visible, inside: () => inside, mission, alarm, VS, yaw, nearest: nearest() && nearest().label, npcs: NPCS.map(n => [n.n, n.x, n.z]), coll: COLL.length, cars: CARS.length, setPos: (x, z) => { me.x = x; me.z = z; camTarget.set(x, 1, z); }, swim: () => swimming, ride: () => ride && { k: ride.k, v: ride.v, vl: ride.vl, h: ride.h, drift: drifting }, toggleRide, mount, openPanel, VS: () => VS, setHour: h => { hourOverride = h; }, setYaw: y => { yaw = y; }, setD: d => { camD = d; } }) };
 }

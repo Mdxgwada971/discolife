@@ -33,3 +33,8 @@
 - Habitants de la ville : 12 conversations récompensées par jour.
 - Essence : plein à 20 🪙 (0,2 🪙 par %), réservoirs ≈ 6 fois plus grands : rouler coûte ≈ 15 à 70 🪙/h selon la voiture.
 - Stands : 4 / 6 / 8 🪙 par minute, plafonds 200 / 300 / 400 🪙 par jour.
+
+## Carte en îles (décembre 2026)
+- Plan partagé serveur/client : `public/ville_map.js` (formes des îles lissées, ponts, terrains `LOTS`, rues de l'île des Flamboyants, `onLand`).
+- Île du Centre (travail, plage du sud), île des Flamboyants à l'ouest (tous les terrains à bâtir, pont sur z = 0), île du Circuit au nord (digue sur x = 0).
+- Les terrains gardent leur numéro (les maisons achetées sont enregistrées par numéro) : seules leurs positions ont changé. 0-5 rue des Flamboyants (1500), 6-13 boulevard du Lagon (3000), 14-19 plage (4500).

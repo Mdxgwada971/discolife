@@ -5,6 +5,7 @@
 // Pièces Discolife uniquement (aucun vrai argent). Messages : { t: 'mg', g: 'ville', a, ... } → réponse { t: 'ville', s, dlg }.
 
 import { card, txt, sep, row, btn } from './plus.js';
+import { LOTS, lotPrice, onLand } from '../public/ville_map.js';
 
 const SHIFT = 30 * 60e3, DUTY = 60 * 60e3, JAIL = 60 * 60e3, MAX_DAY = 6, IDLE = 3 * 864e5, MANDAT = 3 * 864e5, TALK_CD = 30 * 60e3;
 const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
@@ -110,19 +111,15 @@ export const SPOTS = { mairie: [-20, -16.5, '🏛️ la mairie'], commissariat: 
 const JOBSPOT = { maire: 'mairie', policier: 'commissariat', medecin: 'hopital', infirmier: 'hopital', banquier: 'banque', epicier: 'epicerie', mecanicien: 'garage',
   pecheur: 'ponton', docker: 'port', serveur: 'kafe', vendeur: 'concession' };
 const HEIST = { banque: [13, -31.5, 'la banque', 1], epicerie: [-66, -30.5, 'l\'épicerie', 0] };
-const RES = [[0, 0, 'rue des Flamboyants'], [3, 0, 'chemin du Morne'], [0, 2, 'rue des Cannes'], [0, 3, 'allée des Manguiers'], [1, 3, 'rue de l\'École'], [2, 3, 'rue du Lagon'], [3, 3, 'boulevard de la Plage']];
-// terrains à bâtir : un emplacement sur deux de chaque quartier (les autres sont les cases des habitants)
-export const HOUSES = []; RES.forEach(([i, j, rue]) => { const cx = -60 + 40 * i, cz = -60 + 40 * j; [[-7, -6], [7, -6], [-7, 6], [7, 6]].forEach(([dx, dz], k) => { if ((k + i + j) % 2 === 0) HOUSES.push({ x: cx + dx, z: cz + dz + 5, cx: cx + dx, cz: cz + dz, addr: `${2 + k * 2 + i * 10} ${rue}` }); }); });
-// 🏖️ terrains en bord de plage (plage ouest, face au lagon) : entrée côté route, arrière sur la mer
-export const BEACH_LOTS = [[-97, -60], [-97, -36], [-97, -12], [-97, 12], [-97, 36], [-97, 60]];
-BEACH_LOTS.forEach(([cx, cz], k) => HOUSES.push({ x: cx + 5.5, z: cz, cx, cz, beach: true, addr: `${1 + k * 2} plage des Raisins-Clairs` }));
+// 🏝️ terrains à bâtir : sur l'île des Flamboyants (plan partagé avec le client, public/ville_map.js). Le numéro d'un terrain ne change jamais.
+export const HOUSES = LOTS.map(l => ({ ...l }));
 const NEAR = 7, HEIST_T = 20000;
 // 🏗️ construire sa maison : du terrain nu jusqu'au domaine de luxe
 export const HLEVELS = [['terrain', '🟫', 'Terrain', 1500], ['mobil', '🚐', 'Mobil-home', 800], ['prefa', '🏗️', 'Préfabriqué', 1500], ['petite', '🏡', 'Petite maison', 2500], ['maison', '🏠', 'Maison', 4000],
   ['grande', '🏘️', 'Grande maison', 6000], ['pvilla', '🏖️', 'Petite villa', 9000], ['pvillap', '🏊', 'Petite villa avec piscine', 12000], ['gvilla', '🏰', 'Grande villa', 18000], ['domaine', '👑', 'Domaine de luxe', 30000]];
 export const HLEVELS_B = ['Terrain de sable', 'Cabane de plage', 'Bungalow en bois', 'Petite case de plage', 'Maison de plage', 'Grande maison de plage', 'Petite villa de plage', 'Villa pieds dans l\'eau', 'Grande villa de plage', 'Domaine de plage'];
 export const BEACH_MULT = 1.3;
-export const housePrice = i => HOUSES[i].beach ? 4500 : HOUSES[i].z > 50 ? 3000 : 1500;
+export const housePrice = i => lotPrice(HOUSES[i]);
 const levelOf = (i, lv) => { const L = HLEVELS[lv]; if (!L) return null; if (!HOUSES[i] || !HOUSES[i].beach) return L; return [L[0], L[1], HLEVELS_B[lv], Math.round(L[3] * BEACH_MULT / 50) * 50]; };
 
 // ------------------------------------------------------------------ 5 façons de dépenser ses pièces en ville
@@ -267,7 +264,7 @@ export function installVille(House) {
     vNear(id, spot, r = NEAR) { const q = this.vIn(id); return q && dist(q, spot[0], spot[1]) <= r; },
     vPosMsg(a, p, m) {
       const P = this.vPos(), now = Date.now(), prev = P[a.id]; if (prev && now - prev.t < 90 && !m.f) return;
-      const x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z) || ((Math.abs(x) > 150 || z > 150 || z < -230) && !(x > 380 && x < 1300 && z > 380 && z < 460))) return;
+      const x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z) || ((x < -295 || x > 150 || z > 150 || z < -235) && !(x > 380 && x < 1300 && z > 380 && z < 460))) return;
       const r = +m.r || 0, mv = [0, 1, 2, 3, 4].includes(m.m) ? m.m : 0, vk = (m.v === 'car' ? !!p.car && this.vVip(p) : (this.vilP(p).veh || []).includes(m.v)) ? m.v : '', enter = !prev || now - prev.t > 12000;
       const em = ['wave', 'dance', 'sit', 'clap', 'cheer'].includes(m.e) ? m.e : ''; P[a.id] = { x, z, r, m: mv, v: vk, e: em, t: now };
       this.vLap(a, p, x, z, vk, now);
