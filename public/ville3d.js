@@ -202,9 +202,10 @@ export async function createVille(api) {
   function lamp(x, z) { cyl(x, 0, z, .09, 4.2, '#2b2f3a', 1); box(x, 4.1, z, .9, .12, .2, '#2b2f3a'); glowBox(x + .35, 3.9, z, .4, .2, .3, '#fff1c2'); LAMPS.push([x + .35, z]); solid(x, z, .3, .3); }
   const shadeHex = (h, f) => '#' + new THREE.Color(h).multiplyScalar(f).getHexString();
   const LAMPS = []; const CAR_PARK = ['#e53945', '#3b7bff', '#ffffff', '#3bd16f', '#ffd84a', '#1b1b2e', '#c0c0c0', '#ff8a3d'];
+  const PARKED = []; // voitures garées dessinées avec l'ancien modèle en attendant le chargement des nouveaux
   function car(x, z, col, ry = 0, y = 0, model) { // voiture garée (décor)
-    const PM = ['citadine', 'berline', 'suv', 'pickup', 'van']; const src = MODELS['veh_' + (model || PM[Math.floor(R() * PM.length)])] || MODELS.car;
-    if (src && !NOSOLID) { const c = src.scene.clone(true); const pm = new THREE.MeshStandardMaterial({ color: col, roughness: .35, metalness: .25 }); c.traverse(n => { if (n.isMesh) { if (n.material.name === 'paint') n.material = pm; n.castShadow = true; } }); c.position.set(x, y + .15 * (y > 0 ? 0 : 1) * 0, z); c.rotation.y = ry + Math.PI / 2; scene.add(c); const cc = Math.cos(ry), ss = Math.sin(ry); COLL.push([x - (Math.abs(cc) * 4.3 + Math.abs(ss) * 2) / 2, z - (Math.abs(ss) * 4.3 + Math.abs(cc) * 2) / 2, x + (Math.abs(cc) * 4.3 + Math.abs(ss) * 2) / 2, z + (Math.abs(ss) * 4.3 + Math.abs(cc) * 2) / 2]); return; }
+    const PM = ['citadine', 'berline', 'suv', 'pickup', 'van']; const mname = model || PM[Math.floor(R() * PM.length)]; const src = MODELS['veh_' + mname] || MODELS.car;
+    if (src && !NOSOLID) { const c = src.scene.clone(true); const pm = new THREE.MeshStandardMaterial({ color: col, roughness: .35, metalness: .25 }); c.traverse(n => { if (n.isMesh) { if (n.material.name === 'paint') n.material = pm; n.castShadow = true; } }); c.position.set(x, y + .15 * (y > 0 ? 0 : 1) * 0, z); c.rotation.y = ry + Math.PI / 2; scene.add(c); if (!MODELS['veh_' + mname]) PARKED.push({ c, mname, pm }); const cc = Math.cos(ry), ss = Math.sin(ry); COLL.push([x - (Math.abs(cc) * 4.3 + Math.abs(ss) * 2) / 2, z - (Math.abs(ss) * 4.3 + Math.abs(cc) * 2) / 2, x + (Math.abs(cc) * 4.3 + Math.abs(ss) * 2) / 2, z + (Math.abs(ss) * 4.3 + Math.abs(cc) * 2) / 2]); return; }
     const c = Math.cos(ry), s = Math.sin(ry); const P = (dx, dz) => [x + dx * c + dz * s, z - dx * s + dz * c];
     let [a, b] = P(0, 0); box(a, y + .35, b, 4.2, .75, 1.9, col, ry); [a, b] = P(-.3, 0); box(a, y + 1.1, b, 2.3, .65, 1.7, '#bfe6ff', ry);
     for (const [dx, dz] of [[-1.35, .95], [1.35, .95], [-1.35, -.95], [1.35, -.95]]) { [a, b] = P(dx, dz); add('op', UNIT.cyl, a, y + .4, b, .8, .32, .8, '#151515', ry, Math.PI / 2); }
@@ -507,6 +508,11 @@ export async function createVille(api) {
     const hl = new THREE.Mesh(new THREE.BoxGeometry(1.5, .2, .05), new THREE.MeshBasicMaterial({ color: '#fff6c8' })); hl.position.set(0, .8, 2.12); g.add(hl); b.castShadow = true; return g; }
   const ROUTES = [[[-38, -38], [38, -38], [38, 38], [-38, 38]], [[-42, 42], [42, 42], [42, -42], [-42, -42]], [[-78, -78], [78, -78], [78, 78], [-78, 78]], [[-82, 82], [82, 82], [82, -82], [-82, -82]], [[-2, -78], [-2, 78], [2, 78], [2, -78]]];
   for (let i = 0; i < 11; i++) { const g = carMesh(CAR_COLS[i % CAR_COLS.length]); scene.add(g); CARS.push({ g, route: ROUTES[i % ROUTES.length], d: i * 37, v: 9 + (i % 3) * 2, cur: 0 }); }
+  // dès que les voitures Blender sont chargées : on remplace l'ancien modèle (circulation + voitures garées)
+  if (MODELS.vehReady) MODELS.vehReady.then(() => { const TM = ['citadine', 'berline', 'suv', 'pickup', 'van', 'citadine', 'berline', 'sportive'];
+    const dress = (name, pm) => { const n = MODELS['veh_' + name].scene.clone(true); n.traverse(o => { if (o.isMesh) { if (o.material.name === 'paint') o.material = pm; o.castShadow = true; } }); return n; };
+    CARS.forEach((c, i) => { const old = c.g.children[0]; const pm = new THREE.MeshStandardMaterial({ color: CAR_COLS[i % CAR_COLS.length], roughness: .35, metalness: .25 }); const n = dress(TM[i % TM.length], pm); if (old) { n.position.copy(old.position); n.rotation.copy(old.rotation); n.scale.copy(old.scale); c.g.remove(old); } c.g.add(n); });
+    PARKED.forEach(P => { if (!MODELS['veh_' + P.mname]) return; const n = dress(P.mname, P.pm); n.position.copy(P.c.position); n.rotation.copy(P.c.rotation); scene.remove(P.c); scene.add(n); }); PARKED.length = 0; }).catch(() => { });
 
   // ================================================================ objets qui changent avec l'état du serveur (maisons, stands, projets)
   const DYN = { house: [], stand: {}, proj: {}, projSign: {} };
@@ -815,7 +821,7 @@ export async function createVille(api) {
       <div style="display:flex;gap:5px;flex-wrap:wrap;margin:8px 0">${VCOL.map((c, i) => `<button class="vb" data-col="${i}" style="background:${c};width:30px;height:30px;padding:0;${i === Math.max(0, srCol) ? 'outline:3px solid #ffd84a' : ''}"></button>`).join('')}</div>
       <div style="display:flex;gap:6px">${own ? `<button class="vb pri" id="srCol">🎨 Garder cette couleur</button><button class="vb" id="srRide">Monter dedans</button>` : `<button class="vb pri" id="srBuy">Acheter (${it[3]} 🪙)</button>`}</div></div>
       <div style="flex:1 1 220px"><div class="vjbs" style="grid-template-columns:repeat(auto-fill,minmax(100px,1fr))">${L.map(v => `<button class="vjb ${v[0] === it[0] ? 'mine' : ''}" data-sr="${v[0]}"><div class="e">${v[1]}</div><b>${esc(v[2])}</b>${M.veh.includes(v[0]) ? '✅ à toi' : v[3] + ' 🪙'}</button>`).join('')}</div>
-      <div class="vm" style="margin-top:6px">${M.hasCar ? '🚗 Ta voiture du garage Discolife est aussi dispo (touche F).' : ''}</div></div></div><div style="margin-top:12px"><button class="vb" id="vbClose">Fermer</button></div>`;
+      <div class="vm" style="margin-top:6px">${M.hasCar ? '⭐ VIP : ta voiture du garage Discolife est aussi dispo (touche F).' : M.garageCar ? '⭐ Ta voiture du garage Discolife ne roule en ville que pour les VIP.' : ''}</div></div></div><div style="margin-top:12px"><button class="vb" id="vbClose">Fermer</button></div>`;
     el.querySelector('#srCv').appendChild(srEnsure().r.domElement); srShow(it[0], col); srLoop();
     el.querySelectorAll('[data-sr]').forEach(e => e.onclick = () => { srSel = e.dataset.sr; srCol = VS.me.vc[srSel] ?? 0; renderBoard(); });
     el.querySelectorAll('[data-col]').forEach(e => e.onclick = () => { srCol = +e.dataset.col; renderBoard(); });

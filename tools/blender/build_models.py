@@ -556,7 +556,9 @@ def build_vehicles():
         o = [rounded_box('wing', (w, .14, .025), .02, V['trim'], segs=2, loc=(0, y, z + h))]
         for sx in (-1, 1): o.append(rounded_box('wst', (.025, .05, h / 2), .015, V['trim'], segs=1, loc=(sx * w * .7, y, z + h / 2)))
         return o
-    specs = {
+    from cars import build_cars  # voitures : coque lissée unique (voir cars.py)
+    build_cars()
+    specs = {} and {
         'citadine': lambda V: car_v2(V, 3.7, 1.72, .32, .95, [(0, .86), (.12, .96), (.3, 1.02), (.42, 1.58), (.74, 1.62), (.9, 1.45), (1, 1.02)], .32, (.16, .83)),
         'berline': lambda V: car_v2(V, 4.5, 1.82, .3, .96, [(0, .84), (.18, .96), (.34, 1.02), (.47, 1.46), (.72, 1.46), (.86, 1.12), (1, 1.02)], .35, (.17, .8)),
         'suv': lambda V: car_v2(V, 4.65, 1.98, .48, 1.25, [(0, 1.12), (.17, 1.25), (.3, 1.32), (.41, 1.98), (.88, 2.0), (1, 1.62)], .44, (.17, .8), tumble=.1,

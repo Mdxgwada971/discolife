@@ -196,6 +196,7 @@ export function installVille(House) {
       if (TUTO.every(x => s.tuto.includes(x[0]))) { s.tutoDone = true; p.coins += TUTO_BONUS; p.lims = p.lims || []; p.lims.push({ e: '🌴', n: 'Citoyen de la ville', no: 0, wk: 'tuto' }); txt += `\n🎉 Toutes les missions de départ sont faites : +${TUTO_BONUS} 🪙 et le badge 🌴 Citoyen de la ville !`; this.villeNews(`🌴 ${p.name} devient citoyen de la ville !`); }
       this.pushProf(p); this.save(); this.toUser(p.id, { t: 'vtuto', k: key, text: txt }); },
     villeNews(text) { const v = this.world.ville; v.news.unshift([Date.now(), text]); v.news = v.news.slice(0, 6); },
+    vVip(p) { return !!(this.world.teams && this.world.teams[p.id]) || this.isAdmin(p); }, // la voiture du garage Discolife en ville : réservée aux VIP (et aux admins)
     vilP(p) { const s = p.vil = p.vil || { next: 0, day: '', n: 0, jail: 0, talk: {}, jorel: 0 }; if (!s.freeTrott) { s.freeTrott = 1; s.veh = s.veh || []; if (!s.veh.includes('trott')) s.veh.push('trott'); } const d = parisDay(); if (s.day !== d) { s.day = d; s.n = 0; } s.talk = s.talk || {}; return s; },
     villeView(p) {
       const v = this.V(), s = this.vilP(p), now = Date.now(), mine = v.jobs[p.id], day = parisDay();
@@ -210,7 +211,7 @@ export function installVille(House) {
       const proj = PROJ.map(([k, e, n, goal]) => { const P = E.proj[k] || { got: 0, d: {} }; return { k, e, n, goal, got: P.got, done: P.got >= goal, top: Object.entries(P.d).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, c]) => [(this.profiles[id] || {}).name || '?', c]) }; });
       const party = v.party && v.party.end > now ? { i: v.party.i, owner: (this.profiles[v.party.owner] || {}).name || '?', end: v.party.end, mine: v.party.owner === p.id } : null;
       return { party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: HLEVELS, hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)) },
-        me: { tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
+        me: { tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car && this.vVip(p), vip: this.vVip(p), garageCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
     },
     villeBcast() { for (const ws of this.sockets()) { const id = this.att(ws).id; if (id && this.profiles[id]) this.send(ws, { t: 'ville', s: this.villeView(this.profiles[id]) }); } },
     villeTo(ws, p, dlg) { this.send(ws, { t: 'ville', s: this.villeView(p), ...(dlg ? { dlg } : {}) }); },
@@ -226,7 +227,7 @@ export function installVille(House) {
     vPosMsg(a, p, m) {
       const P = this.vPos(), now = Date.now(), prev = P[a.id]; if (prev && now - prev.t < 90 && !m.f) return;
       const x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z) || ((Math.abs(x) > 150 || Math.abs(z) > 150) && !(x > 380 && x < 1300 && z > 380 && z < 460))) return;
-      const r = +m.r || 0, mv = [0, 1, 2, 3, 4].includes(m.m) ? m.m : 0, vk = (m.v === 'car' || VEH.some(x => x[0] === m.v)) ? m.v : '', enter = !prev || now - prev.t > 12000;
+      const r = +m.r || 0, mv = [0, 1, 2, 3, 4].includes(m.m) ? m.m : 0, vk = (m.v === 'car' ? !!p.car && this.vVip(p) : (this.vilP(p).veh || []).includes(m.v)) ? m.v : '', enter = !prev || now - prev.t > 12000;
       const em = ['wave', 'dance', 'sit', 'clap', 'cheer'].includes(m.e) ? m.e : ''; P[a.id] = { x, z, r, m: mv, v: vk, e: em, t: now };
       this.vBcastTown({ t: 'vp', id: a.id, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, r: Math.round(r * 100) / 100, m: mv, v: vk, e: em, j: (this.V().jobs[a.id] || {}).k || '' }, a.id);
       if (enter) { const all = []; for (const [id, q] of Object.entries(P)) if (id !== a.id && now - q.t < 12000) all.push([id, q.x, q.z, q.r, (this.V().jobs[id] || {}).k || '']); this.toUser(a.id, { t: 'vall', l: all }); }
