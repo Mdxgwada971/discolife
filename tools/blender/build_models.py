@@ -330,6 +330,9 @@ def build_human():
     for nm, objs in styles.items():
         o = join(objs, nm) if len(objs) > 1 else objs[0]
         o.name = nm
+        o.modifiers.clear(); nf = len(o.data.polygons)
+        if nf > 3500:  # coiffures en mèches : allégées pour que des dizaines de passants restent fluides sur téléphone
+            dm = o.modifiers.new('dec', 'DECIMATE'); dm.ratio = 3500 / nf
         set_origin(o, (0, 0, 1.9))
         parts.append(o)
     root = bpy.data.objects.new('Human', None)

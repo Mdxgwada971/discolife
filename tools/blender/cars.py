@@ -405,6 +405,8 @@ def build_cars(only=None):
         o = join(build_car(P, M), 'Veh')
         while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
         dm = o.modifiers.new('dec', 'DECIMATE'); dm.decimate_type = 'DISSOLVE'; dm.angle_limit = math.radians(1.5); dm.delimit = {'MATERIAL'}
+        apply_all(o); nf = len(o.data.polygons)
+        if nf > 7000: dm2 = o.modifiers.new('dec2', 'DECIMATE'); dm2.ratio = 7000 / nf  # ≈ 7000 faces par voiture (circulation fluide)
         export(os.path.join(OUT, 'veh_%s.glb' % name), [o])
         print(name, len(o.data.polygons), 'faces')
 

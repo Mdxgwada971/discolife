@@ -102,7 +102,7 @@ def make_tree(kind, M):
             parts.append(blob('fl', (math.cos(u) * rr, math.sin(u) * rr, .55 + rnd.random() * .6), .14 + rnd.random() * .08, M['pink' if i % 3 else 'flower'], 900 + i, sub=1, rough=.15))
     o = join(parts, kind)
     while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
-    dm = o.modifiers.new('dec', 'DECIMATE'); dm.ratio = .8  # moins de triangles (téléphones)
+    dm = o.modifiers.new('dec', 'DECIMATE'); dm.ratio = .42  # moins de triangles (téléphones)
     return o
 
 
