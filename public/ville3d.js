@@ -273,7 +273,7 @@ export async function createVille(api) {
   for (const [k, P] of Object.entries(ISLANDS)) {
     const sg = new THREE.ExtrudeGeometry(shapeOf(P), { depth: 1.2, bevelEnabled: false, curveSegments: 1 }).rotateX(-Math.PI / 2).translate(0, -1.23, 0); const st = TEX.sand.clone(); st.needsUpdate = true; st.wrapS = st.wrapT = THREE.RepeatWrapping; st.repeat.set(.1, .1);
     const sm = new THREE.Mesh(sg, macroVary(new THREE.MeshLambertMaterial({ map: st }), '.9, .87, .8', '1.04, 1.02, .98', .05)); sm.receiveShadow = true; scene.add(sm);
-    let G = inset(P, k === 'circuit' ? 5 : 11); if (k === 'centre') G = G.map(([x, z]) => z > 86 && Math.abs(x) < 116 ? [x, 86 + 2.5 * Math.sin(x * .07) + 1.5 * Math.sin(x * .23)] : [x, z]); GRASSP[k] = G; /* grande plage de sable au sud */ const gg = new THREE.ShapeGeometry(shapeOf(G)).rotateX(-Math.PI / 2); const gt = TEX.grass.clone(); gt.needsUpdate = true; gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(1 / 9, 1 / 9);
+    let G = inset(P, 11); if (k === 'ile') G = G.map(([x, z]) => z > 86 && x > -116 && x < 116 ? [x, 86 + 2.5 * Math.sin(x * .07) + 1.5 * Math.sin(x * .23)] : [x, z]); GRASSP[k] = G; /* grande plage de sable au sud */ const gg = new THREE.ShapeGeometry(shapeOf(G)).rotateX(-Math.PI / 2); const gt = TEX.grass.clone(); gt.needsUpdate = true; gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(1 / 9, 1 / 9);
     const gm = new THREE.Mesh(gg, macroVary(new THREE.MeshLambertMaterial({ map: gt }), '.78, .86, .66', '1.12, 1.06, .86', .02)); gm.position.y = -.005; gm.receiveShadow = true; scene.add(gm); }
   { const G = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); } 
   for (const g of GRID) { texPlane(TEX.road, 0, .045, g, 172, 8.2, 6); texPlane(TEX.road, g, .046, 0, 8.2, 172, 6); mapR(0, g, 172, 8, '#e9edf4'); mapR(g, 0, 8, 172, '#e9edf4'); }
@@ -413,10 +413,10 @@ export async function createVille(api) {
     for (const [w, d] of [[V.r * 1.5, V.r * 1.5], [V.r * 1.9, V.r * .9], [V.r * .9, V.r * 1.9]]) COLL.push([V.x - w / 2, V.z - d / 2, V.x + w / 2, V.z + d / 2]); mapR(V.x, V.z, V.r * 1.4, V.r * 1.4, '#5f9e55');
     LABELS.push([V.x, V.z, '⛰️ La Soufrière']); }
   // croix au bout de la pointe de l'est
-  box(184, 0, 54, .5, 6, .5, '#ffffff'); box(184, 4.2, 54, 2.6, .5, .5, '#ffffff'); solid(184, 54, 1, 1); LABELS.push([170, 66, '✝️ Pointe des Châteaux']); LABELS.push([-160, -96, '🌊 Grand Cul-de-Sac']);
+  box(184, 0, 54, .5, 6, .5, '#ffffff'); box(184, 4.2, 54, 2.6, .5, .5, '#ffffff'); solid(184, 54, 1, 1); LABELS.push([170, 66, '✝️ Pointe des Châteaux']);
   // pont entre l'île du Centre et l'île des Flamboyants
-  box(-118, -.5, 0, 36, .55, 10.5, '#9aa0aa'); for (const sz of [-5.1, 5.1]) { box(-118, .05, sz, 36, .9, .3, '#e8e2d4'); for (let x = -134; x <= -102; x += 4) box(x, .05, sz, .35, 1.15, .35, '#c9ccd4'); } for (let x = -130; x <= -106; x += 8) for (const sz of [-4, 4]) cyl(x, -3, sz, .45, 3, '#8a8f99');
-  LABELS.push([-205, 52, '🏝️ Île des Flamboyants']); LABELS.push([-205, 122, '🏠 boulevard du Lagon']); LABELS.push([-222, -62, '🏠 rue des Flamboyants']); LABELS.push([-282, 18, '🏖️ Plage des Raisins-Clairs']); LABELS.push([0, -60, '🏙️ Île du Centre']);
+
+  LABELS.push([-205, 52, '🏘️ Quartier des Flamboyants']); LABELS.push([-205, 122, '🏠 boulevard du Lagon']); LABELS.push([-222, -62, '🏠 rue des Flamboyants']); LABELS.push([-282, 18, '🏖️ Plage des Raisins-Clairs']); LABELS.push([0, -60, '🏙️ Centre-ville']); LABELS.push([-128, -150, '🌊 Baie du Grand Cul-de-Sac']); LABELS.push([-128, -92, '🌿 Mangrove']);
   // ---------------------------------------------------------------- quartier commerçant (1,0) : Mode Caraïbes, agence immobilière, station-service
   building({ x: -28, z: -52, w: 10, d: 8, h: 5, col: '#ff8fb1', floors: 1, label: '👕 Mode Caraïbes', mapCol: '#ffb3c8', win: 'ew' });
   glowBox(-28, .2, -47.97, 8.4, 3.6, .1, '#bfe6ff'); sign('MODE CARAÏBES', -28, 4.4, -47.85, 7, .9, 0, '#2b1b3b', '#ffd84a');
@@ -454,7 +454,7 @@ export async function createVille(api) {
   for (const g of GRID) for (let t = -70; t <= 70; t += 20) { lamp(t, g - 5.4); lamp(g + 5.4, t); }
   // ---------------------------------------------------------------- plage, palmiers du bord de mer, phare
   for (let t = -100; t <= 100; t += 9) { palm(t + R() * 3, 96 + R() * 5); { const px = -98 - R() * 4, pz = t + R() * 3; if (Math.abs(pz) > 8) palm(px, pz); } if (t < -45 || t > 5) palm(t + R() * 3, -98 - R() * 4); if (t > 10 || t < -45) palm(98 + R() * 4, t + R() * 3); }
-  for (let i = 0; i < GRASSP.flamboyants.length; i += 9) { const [x, z] = GRASSP.flamboyants[i]; if (!HOUSES.some(h => Math.abs(x - h.cx) < 8 && Math.abs(z - h.cz) < 8) && !nearRoad(x, z, 3)) palm(x, z, 6 + R() * 2.5); }
+  for (let i = 0; i < GRASSP.ile.length; i += 9) { const [x, z] = GRASSP.ile[i]; if (!HOUSES.some(h => Math.abs(x - h.cx) < 8 && Math.abs(z - h.cz) < 8) && !nearRoad(x, z, 3)) palm(x, z, 6 + R() * 2.5); }
   for (let i = 0; i < 10; i++) { const x = -70 + i * 15, z = 100; box(x, 0, z, 1, .35, 2.2, '#ffffff', .3); cyl(x + 1.4, 0, z - .4, .05, 2.4, '#888', 1); add('op', UNIT.cone4, x + 1.4, 2.5, z - .4, 3, .6, 3, ['#ff5c8a', '#ffd84a', '#4fc3ff', '#3bd16f'][i % 4]); }
   box(-30, 0, 101, 2.4, 3, 2.4, '#ffffff'); box(-30, 3, 101, 3, .3, 3, '#e53945'); solid(-30, 101, 2.4, 2.4);
   cyl(100, 0, 100, 2.4, 3, '#ffffff'); for (let k = 0; k < 5; k++) cyl(100, 3 + k * 2.4, 100, 2 - k * .2, 2.4, k % 2 ? '#e53945' : '#ffffff'); glowBox(100, 15, 100, 1.6, 1.4, 1.6, '#ffe9a8'); cyl(100, 16.4, 100, 1.2, .6, '#e53945'); solid(100, 100, 4.8, 4.8); LABELS.push([100, 100, '🗼 Phare']);
@@ -464,7 +464,7 @@ export async function createVille(api) {
   const CIRC = (() => { const P = [[0, -142], [40, -142], [58, -150], [62, -168], [50, -181], [32, -178], [19, -189], [27, -204], [10, -213], [-28, -214], [-54, -206], [-62, -188], [-51, -171], [-31, -167], [-40, -151], [-24, -142]];
     const curve = new THREE.CatmullRomCurve3(P.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal'); const N = 480, pts = curve.getSpacedPoints(N).slice(0, N).map(v => [v.x, v.z]);
     let L = 0; for (let i = 0; i < N; i++) { const a = pts[i], b = pts[(i + 1) % N]; L += Math.hypot(b[0] - a[0], b[1] - a[1]); } return { pts, N, L, W: 11 }; })();
-  box(0, -1.2, -115, 13, 1.17, 18, '#9aa0aa'); texPlane(TEX.road, 0, .02, -110, 9, 48, 6); mapR(0, -110, 9, 48, '#e9edf4'); for (const sx of [-6, 6]) box(sx, 0, -115, .3, .9, 14, '#e8e2d4');
+  texPlane(TEX.road, 0, .045, -110, 8.2, 48, 6); mapR(0, -110, 8.2, 48, '#e9edf4'); // route du circuit (sur la terre ferme)
   { const C = CIRC, pos = [], col = [], idx = [], cA = new THREE.Color('#3c4048'), cR = new THREE.Color('#e53945'), cW = new THREE.Color('#f4f4f4'), cL = new THREE.Color('#e9e9e9');
     const push = (x, y, z, c) => { pos.push(x, y, z); col.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
     // bandes : [décalage intérieur, décalage extérieur, couleur] (vers l'extérieur de chaque côté)
@@ -489,10 +489,11 @@ export async function createVille(api) {
     for (let t = -70; t <= 70; t += 14) palm(t + R() * 3, -217 - R() * 2, 5 + R() * 2);
     LABELS.push([0, -178, '🏁 Circuit']); }
   // 🌳 végétation : forêt autour du volcan, bosquets et buissons dans les grands espaces vides des Flamboyants
-  { const V = VOLCAN, okSpot = (x, z, m) => onLand(x, z) && inPoly(GRASSP.flamboyants, x, z) && !nearRoad(x, z, m) && !HOUSES.some(h => Math.hypot(h.cx - x, h.cz - z) < 10) && !COLL.some(c => x > c[0] - 1 && x < c[2] + 1 && z > c[1] - 1 && z < c[3] + 1);
+  { const V = VOLCAN, okSpot = (x, z, m) => onLand(x, z) && inPoly(GRASSP.ile, x, z) && !nearRoad(x, z, m) && !HOUSES.some(h => Math.hypot(h.cx - x, h.cz - z) < 10) && !COLL.some(c => x > c[0] - 1 && x < c[2] + 1 && z > c[1] - 1 && z < c[3] + 1);
     for (let k = 0; k < (PC ? 2600 : 900) && TREES.length < (PC ? 900 : 320); k++) { const x = -290 + R() * 160, z = -115 + R() * 250; const dv = Math.hypot(x - V.x, z - V.z); const dense = dv < V.r + 18 ? .9 : .28; if (R() > dense || !okSpot(x, z, 3)) continue;
       const r = R(); TREES.push([x, z, .8 + R() * .5, r < .45 ? 'mango' : r < .6 ? 'breadfruit' : r < .7 ? 'flamboyant' : r < .88 ? 'bush' : 'bushF', R() * 6.28]); if (r < .7) solid(x, z, .7, .7); } }
-  if (PC) { const okC = (x, z) => onLand(x, z) && inPoly(GRASSP.centre, x, z) && (Math.abs(x) > 92 || Math.abs(z) > 92) && !nearRoad(x, z, 3) && !COLL.some(c => x > c[0] - 1.5 && x < c[2] + 1.5 && z > c[1] - 1.5 && z < c[3] + 1.5);
+  { const P = ISLANDS.ile; for (let i = 0; i < P.length; i++) { const [x, z] = P[i]; if (!(x > -170 && x < -80 && z < -55 && z > -230)) continue; for (let q = 0; q < (PC ? 3 : 1); q++) { const a = R() * 6.28, r = 2 + R() * 7, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (onLand(px, pz) && !nearRoad(px, pz, 2)) TREES.push([px, pz, .55 + R() * .3, R() < .6 ? 'mango' : 'bush', R() * 6.28, -.1]); } } }
+  if (PC) { const okC = (x, z) => onLand(x, z) && inPoly(GRASSP.ile, x, z) && (Math.abs(x) > 92 || Math.abs(z) > 92) && !nearRoad(x, z, 3) && !COLL.some(c => x > c[0] - 1.5 && x < c[2] + 1.5 && z > c[1] - 1.5 && z < c[3] + 1.5);
     for (let k = 0; k < 1400; k++) { const x = -120 + R() * 320, z = -125 + R() * 215; if (z > 84 && Math.abs(x) < 116 || !okC(x, z)) continue; const r = R(); TREES.push([x, z, .7 + R() * .5, r < .35 ? 'mango' : r < .5 ? 'flamboyant' : r < .6 ? 'breadfruit' : r < .85 ? 'bush' : 'bushF', R() * 6.28]); if (r < .6) solid(x, z, .7, .7); } }
   // ---------------------------------------------------------------- assemblage
   if (!MODELS.trees) for (const [x, z, sc] of TREES) treeOld(x, z, sc);

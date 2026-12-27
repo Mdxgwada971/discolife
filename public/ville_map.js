@@ -24,15 +24,13 @@ function smoothOpen(ctrl, per = 8) { const ext = [ctrl[0], ...ctrl, ctrl[ctrl.le
   out.push(ctrl[ctrl.length - 1]); return out; }
 
 export const ISLANDS = {
-  // mélange inspiré de la Guadeloupe : l'île du Centre façon Grande-Terre (ville en damier près du port, plages au sud,
-  // longue pointe à l'est comme la Pointe des Châteaux), l'île des Flamboyants façon Basse-Terre (plus haute, avec un volcan au milieu
-  // et une route qui en fait le tour), séparées par un étroit bras de mer façon Rivière Salée qui s'ouvre au nord sur une baie (Grand Cul-de-Sac).
-  centre: smooth([[0, -114], [30, -118], [60, -112], [88, -108], [104, -96], [110, -70], [106, -44], [102, -24], [104, -6], [110, 20], [118, 37], [142, 43], [166, 45], [186, 49], [190, 55], [184, 60], [160, 61], [134, 63], [117, 72], [121, 90], [114, 106], [100, 116], [70, 118], [40, 121], [10, 120], [-20, 122], [-50, 118], [-80, 116], [-102, 106], [-110, 84], [-108, 60], [-112, 36], [-108, 14], [-106, 0], [-110, -14], [-111, -32], [-104, -50], [-101, -70], [-99, -90], [-86, -106], [-56, -112], [-26, -116]]),
-  flamboyants: smooth([[-134, -4], [-129, -24], [-140, -46], [-148, -70], [-166, -92], [-186, -104], [-206, -116], [-230, -110], [-252, -106], [-268, -88], [-284, -74], [-283, -50], [-292, -30], [-288, -4], [-293, 22], [-287, 46], [-291, 70], [-280, 92], [-268, 108], [-262, 128], [-244, 140], [-224, 132], [-204, 136], [-184, 126], [-166, 118], [-150, 100], [-142, 80], [-134, 62], [-138, 40], [-129, 16]]),
-  circuit: smooth([[0, -121], [30, -127], [58, -130], [74, -146], [84, -170], [76, -194], [60, -214], [30, -226], [0, -230], [-34, -224], [-62, -216], [-80, -196], [-86, -170], [-76, -146], [-52, -128], [-26, -124]]),
+  // une seule grande île en fer à cheval autour d'une baie (façon Grand Cul-de-Sac) : centre-ville et port au fond de la baie,
+  // quartier des Flamboyants et son volcan sur le bras ouest, presqu'île du circuit sur le bras nord-est, mangrove dans la baie
+  ile: smooth([[0, -232], [40, -228], [70, -216], [86, -190], [86, -160], [74, -138], [92, -122], [106, -104], [112, -76], [108, -48], [102, -24], [104, -6], [110, 20], [118, 37], [142, 43], [166, 45], [186, 49], [190, 55], [184, 60], [160, 61], [134, 63], [117, 72], [121, 90], [114, 106], [100, 116], [70, 118], [40, 121], [10, 120], [-20, 122], [-50, 118], [-80, 116], [-104, 112], [-128, 108], [-150, 104], [-166, 118], [-184, 126], [-204, 136], [-224, 132], [-244, 140], [-262, 128], [-268, 108], [-280, 92], [-291, 70], [-287, 46], [-293, 22], [-288, -4], [-292, -30], [-283, -50], [-284, -74], [-268, -88], [-252, -106], [-230, -110], [-206, -116], [-186, -104], [-166, -92], [-150, -80], [-136, -66], [-122, -70], [-112, -88], [-104, -106], [-94, -124], [-88, -150], [-86, -175], [-78, -205], [-60, -222], [-30, -230]]),
 };
+export const BAIE = { x: -125, z: -150 }; // centre de la baie (mangrove sur ses rives)
 // ponts / digues (rectangles x0, z0, x1, z1)
-export const BRIDGES = [[-5.6, -124, 5.6, -106], [-136, -4.8, -100, 4.8]];
+export const BRIDGES = []; // plus de ponts : tout est sur la même île
 
 export function inPoly(P, x, z) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; }
 export function onLand(x, z) { return BRIDGES.some(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d) || Object.values(ISLANDS).some(P => inPoly(P, x, z)); }
@@ -57,7 +55,7 @@ function lotsAlong(L) {
   const n = L.length, seg = [], cum = [0]; for (let i = 0; i < n; i++) { const a = L[i], b = L[(i + 1) % n]; seg.push(Math.hypot(b[0] - a[0], b[1] - a[1])); cum.push(cum[i] + seg[i]); }
   const tot = cum[n], at = s => { s = ((s % tot) + tot) % tot; let i = 0; while (cum[i + 1] < s) i++; const k = (s - cum[i]) / (seg[i] || 1), a = L[i], b = L[(i + 1) % n]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, (b[0] - a[0]) / (seg[i] || 1), (b[1] - a[1]) / (seg[i] || 1)]; };
   let A = 0; for (let i = 0, j = n - 1; i < n; j = i++) A += (L[j][0] + L[i][0]) * (L[j][1] - L[i][1]); const o = A > 0 ? 1 : -1; // côté extérieur
-  const out = { outer: [], inner: [], beach: [] }, P = ISLANDS.flamboyants, ok = (cx, cz, r) => [[1, 1], [1, -1], [-1, 1], [-1, -1], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]].every(([u, v]) => inPoly(P, cx + u * r, cz + v * r));
+  const out = { outer: [], inner: [], beach: [] }, P = ISLANDS.ile, ok = (cx, cz, r) => [[1, 1], [1, -1], [-1, 1], [-1, -1], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]].every(([u, v]) => inPoly(P, cx + u * r, cz + v * r));
   const free = (list, cx, cz, m) => list.every(l => Math.hypot(l.cx - cx, l.cz - cz) >= m);
   for (let s = 6; s < tot; s += 1) { const [x, z, tx, tz] = at(s), nx = -tz * o, nz = tx * o; if (Math.hypot(x + 151, z) < 16) continue; // pas devant la bretelle du pont
     const all = [...out.outer, ...out.inner, ...out.beach];
