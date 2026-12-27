@@ -38,7 +38,7 @@ export function islandOf(x, z) { for (const [k, P] of Object.entries(ISLANDS)) i
 
 // 🛣️ routes courbes (lissées) : boucle de l'île des Flamboyants, bretelle du pont, corniche de l'île du Centre
 export const HAB_LOOP = smooth([[-151, 0], [-152, -30], [-162, -58], [-184, -80], [-214, -88], [-242, -78], [-260, -50], [-264, -14], [-264, 22], [-260, 58], [-244, 90], [-216, 104], [-186, 98], [-164, 80], [-154, 52], [-151, 26]], 10);
-export const VOLCAN = { x: -208, z: 8, r: 27, h: 40 }; // « La Soufrière » au milieu de l'île des Flamboyants
+export const VOLCAN = { x: -208, z: 8, r: 44, h: 42 }; // « La Soufrière » au milieu de l'île des Flamboyants
 export const CURVES = [
   { pts: HAB_LOOP, closed: true, w: 8 },
   { pts: [[-86, 0], [-110, 0], [-136, 0], [-145, 1], [-151, 2]], closed: false, w: 8 },
