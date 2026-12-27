@@ -609,6 +609,69 @@ export async function createVille(api) {
   for (const [k, [x, z]] of Object.entries(PROJ_AT)) { const g = projModel(k); g.position.set(x, groundY(x, z) + (k === 'statue' ? 0 : 0), z); g.visible = false; scene.add(g); DYN.proj[k] = g;
     const sg = textPlane(4.4, 1.6); sg.position.set(x + (k === 'statue' ? 4.5 : 0), 2.2, z + (k === 'statue' ? 3.5 : k === 'feu' ? -12 : k === 'kiosque' ? 0 : 0)); const post = new THREE.Mesh(new THREE.BoxGeometry(.15, 1.6, .15), mat('#7a4a1c')); post.position.set(sg.position.x, .8, sg.position.z - .05);
     const sgg = new THREE.Group(); sgg.add(sg, post); scene.add(sgg); DYN.projSign[k] = { g: sgg, pl: sg, key: '' }; }
+  // ================================================================ 🏛️ ce que le maire change dans la ville (plage, décors, événements)
+  const MAIRIE = {}, MSOL = { paillote: [[-2, 96, 6.5, 4.5]], scene: [[-86, 103, 6.5, 10.5]] };
+  function mBox(g, w, h, d, c, x, y, z, ry = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof c === 'string' ? mat(c) : c); m.position.set(x, y + h / 2, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; g.add(m); return m; }
+  function mCyl(g, r, h, c, x, y, z, r2 = r, seg = 10) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, seg), typeof c === 'string' ? mat(c) : c); m.position.set(x, y + h / 2, z); m.castShadow = true; g.add(m); return m; }
+  const glowM = c => new THREE.MeshBasicMaterial({ color: c });
+  function lounger(g, x, z, c) { mBox(g, .75, .12, 1.9, '#f4f1ea', x, .28, z); mBox(g, .75, .5, .1, c, x, .38, z - .9, 0).rotation.x = -.5; mBox(g, .7, .02, 1.6, c, x, .41, z + .1); for (const dx of [-.3, .3]) for (const dz of [-.8, .8]) mBox(g, .05, .28, .05, '#cfcfcf', x + dx, 0, z + dz); }
+  function parasol(g, x, z, c) { mCyl(g, .05, 2.4, '#e8e2d4', x, 0, z); const r = new THREE.Mesh(new THREE.ConeGeometry(1.5, .6, 8), mat(c)); r.position.set(x, 2.55, z); r.castShadow = true; g.add(r); }
+  function buildMairie() {
+    // 🍹 paillote-bar
+    { const g = new THREE.Group(), x = -2, z = 96; for (const dx of [-2.8, 2.8]) for (const dz of [-1.8, 1.8]) mCyl(g, .12, 3, '#8a5a2b', x + dx, 0, z + dz);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 1.9, 4, 1), mat('#d8b56a')); roof.rotation.y = Math.PI / 4; roof.position.set(x, 3.8, z); roof.castShadow = true; g.add(roof);
+      const fr = new THREE.Mesh(new THREE.ConeGeometry(4.75, .25, 4, 1, true), mat('#b8913f')); fr.rotation.y = Math.PI / 4; fr.position.set(x, 2.95, z); g.add(fr);
+      mBox(g, 5, 1.1, .7, '#a8743f', x, 0, z - 1.3); mBox(g, 5.3, .1, .9, '#6b4420', x, 1.1, z - 1.3); mBox(g, 4.2, 1.4, .3, '#f2d79a', x, 0, z + 1.6);
+      for (let i = 0; i < 5; i++) mCyl(g, .09, .4, ['#ff5c8a', '#ffd84a', '#3bd16f', '#4fc3ff', '#ff8a3d'][i], x - 1.8 + i * .9, 1.2, z - 1.25, .07, 6);
+      for (const dx of [-1.6, 0, 1.6]) { mCyl(g, .06, .8, '#3a3f4a', x + dx, 0, z - 2.3); mCyl(g, .28, .1, '#e53945', x + dx, .8, z - 2.3); }
+      const sg = mBox(g, 3, .55, .08, glowM('#ffe7a0'), x, 2.35, z - 1.95); sg.castShadow = false; MAIRIE.paillote = g; }
+    // ⛱️ transats et parasols en plus
+    { const g = new THREE.Group(); const C = ['#ff5c8a', '#ffd84a', '#4fc3ff', '#3bd16f', '#ff8a3d', '#c06bff']; let k = 0;
+      for (const x of [-62.5, -47.5, -32.5, 27.5, 42.5, 57.5, 72.5]) { lounger(g, x - .9, 104.5, C[k % 6]); lounger(g, x + .9, 104.5, C[(k + 2) % 6]); parasol(g, x, 103.6, C[(k + 3) % 6]); k++; } MAIRIE.transats = g; }
+    // 🛶 jet-skis, bouées et cabane de location
+    { const g = new THREE.Group(); const JS = [];
+      for (let i = 0; i < 4; i++) { const j = new THREE.Group(); mBox(j, .9, .45, 2.4, ['#ffd84a', '#ff3b5c', '#3bd16f', '#ffffff'][i], 0, -.1, 0); mBox(j, .6, .25, .9, '#1b1b2e', 0, .35, .2); mBox(j, .7, .08, .08, '#2b2b2b', 0, .7, -.35); j.position.set(-52 + i * 4.5, -.25, 113.5); j.rotation.y = .3 * i; g.add(j); JS.push(j); }
+      for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.35, 10, 8), mat(i % 2 ? '#ffffff' : '#ff8a3d')); b.position.set(-64 + i * 4, -.3, 121); g.add(b); JS.push(b); }
+      mBox(g, 3, 2.4, 2.2, '#4fc3ff', -47.5, 0, 96.5); mBox(g, 3.4, .25, 2.6, '#ffffff', -47.5, 2.4, 96.5); mBox(g, 2.2, .6, .05, glowM('#fff6c8'), -47.5, 1.5, 95.38);
+      g.userData.bob = JS; MAIRIE.jetski = g; }
+    // 🎤 scène de concert
+    { const g = new THREE.Group(), x = 0, z = 0; g.position.set(-86, 0, 103); g.rotation.y = -Math.PI / 2; mBox(g, 10, 1, 6, '#2b2f3a', x, 0, z); mBox(g, 10, 5, .3, '#1b1b2e', x, 1, z + 2.85); for (const dx of [-5, 5]) mBox(g, .25, 6.5, .25, '#9aa0aa', x + dx, 0, z + 2.6);
+      mBox(g, 10.3, .25, .25, '#9aa0aa', x, 6.4, z + 2.6); mBox(g, 10.3, .25, .25, '#9aa0aa', x, 6.4, z - 2); for (const dx of [-5, 5]) mBox(g, .25, 5.4, .25, '#9aa0aa', x + dx, 1, z - 2);
+      for (const dx of [-4.2, 4.2]) { mBox(g, 1.2, 2, 1, '#151515', x + dx, 1, z - 2.2); for (const yy of [1.5, 2.4]) mCyl(g, .35, .05, '#3a3f4a', x + dx, yy, z - 2.72).rotation.x = Math.PI / 2; }
+      mBox(g, 6, 1.2, .1, glowM('#ff4fd8'), x, 4.2, z + 2.68); const SP = []; for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.4, 7, 14, 1, true).translate(0, -3.5, 0), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); c.position.set(x - 3.6 + i * 2.4, 6.3, z - 2); c.visible = false; g.add(c); SP.push(c); }
+      g.userData.spots = SP; MAIRIE.scene = g; }
+    // 🌴 palmiers sur la grande avenue
+    { const g = new THREE.Group(); if (MODELS.palm) for (const xx of [-5.8, 5.8]) for (const zz of [-60, -20, 20, 60]) { const p = MODELS.palm.scene.clone(true); p.position.set(xx, 0, zz); p.rotation.y = zz * .7; p.scale.setScalar(.85); g.add(p); mCyl(g, .9, .35, '#9a9fa8', xx, 0, zz); } MAIRIE.palmiers = g; }
+    // 🌺 massifs fleuris
+    { const g = new THREE.Group(), FL = ['#ff3b5c', '#ff8a3d', '#ffd84a', '#ff5cc8', '#ffffff', '#c06bff']; const fl = new THREE.InstancedMesh(new THREE.SphereGeometry(.16, 6, 5), new THREE.MeshLambertMaterial(), 6 * 26); let n = 0; const col = new THREE.Color();
+      for (const zz of [-50, -30, -10, 10, 30, 50]) { mBox(g, 1.2, .35, 3.2, '#a8743f', -5.8, 0, zz); mBox(g, 1.05, .05, 3.05, '#5a3a24', -5.8, .35, zz); for (let i = 0; i < 26; i++) { _m.makeTranslation(-5.8 + (Math.random() - .5) * .9, .5 + Math.random() * .25, zz + (Math.random() - .5) * 2.8); fl.setMatrixAt(n, _m); fl.setColorAt(n++, col.set(FL[(i + zz) % 6 < 0 ? 0 : (i + Math.abs(zz)) % 6])); } }
+      g.add(fl); MAIRIE.fleurs = g; }
+    // 💡 lampadaires du front de mer
+    { const g = new THREE.Group(); for (let x = -90; x <= 90; x += 15) { if (Math.abs(x - 10) < 4) continue; mCyl(g, .07, 3.6, '#2b2f3a', x, 0, 92); const b = new THREE.Mesh(new THREE.SphereGeometry(.3, 10, 8), glowM('#fff1c2')); b.position.set(x, 3.75, 92); g.add(b); mCyl(g, .35, .12, '#2b2f3a', x, 3.95, 92, .1); } MAIRIE.lampes = g; }
+    // 🎏 guirlandes et fanions sur l'avenue
+    { const g = new THREE.Group(); const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.18, 0, 0, .18, 0, 0, 0, -.4, 0]), 3)); fg.computeVertexNormals();
+      const FC = ['#ff3b5c', '#ffd84a', '#3bd16f', '#4fc3ff', '#ff8a3d', '#c06bff'], fl = new THREE.InstancedMesh(fg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 14 * 12); let n = 0; const col = new THREE.Color();
+      for (const zz of [-70, -60, -50, -30, -20, -10, 10, 20, 30, 50, 60, 70]) { const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14, x = -5.8 + 11.6 * t, y = 5.6 - Math.sin(Math.PI * t) * .9; pts.push(new THREE.Vector3(x, y, zz)); if (i < 14) { _m.makeTranslation(x + .41, y - Math.sin(Math.PI * (t + .035)) * .0, zz); fl.setMatrixAt(n, _m); fl.setColorAt(n++, col.set(FC[i % 6])); } }
+        g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#555' }))); for (const xx of [-5.8, 5.8]) mCyl(g, .06, 5.7, '#3a3f4a', xx, 0, zz); }
+      g.add(fl); MAIRIE.guirlandes = g; }
+    for (const g of Object.values(MAIRIE)) { g.visible = false; scene.add(g); }
+    // feu d'artifice d'événement (indépendant du projet « feu »)
+    { const pts = new THREE.BufferGeometry(), N = 600; pts.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3).fill(-99), 3)); pts.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+      const fw = new THREE.Points(pts, new THREE.PointsMaterial({ size: .6, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); fw.frustumCulled = false; fw.position.set(0, 0, 100); scene.add(fw); MAIRIE.fw = { pts, N, bursts: [], o: fw }; }
+    // confettis du carnaval (autour du joueur)
+    { const N = 500, pts = new THREE.BufferGeometry(), P = new Float32Array(N * 3), C = new Float32Array(N * 3), col = new THREE.Color(); for (let i = 0; i < N; i++) { P[i * 3] = (Math.random() - .5) * 40; P[i * 3 + 1] = Math.random() * 14; P[i * 3 + 2] = (Math.random() - .5) * 40; col.setHSL(Math.random(), 1, .6); C[i * 3] = col.r; C[i * 3 + 1] = col.g; C[i * 3 + 2] = col.b; }
+      pts.setAttribute('position', new THREE.BufferAttribute(P, 3)); pts.setAttribute('color', new THREE.BufferAttribute(C, 3)); const cf = new THREE.Points(pts, new THREE.PointsMaterial({ size: .22, vertexColors: true })); cf.frustumCulled = false; cf.visible = false; scene.add(cf); MAIRIE.confetti = cf; }
+  }
+  buildMairie();
+  function fwTick(F, dt) { const P = F.pts.attributes.position.array, C = F.pts.attributes.color.array; if (Math.random() < dt * 1.6 && F.bursts.length < 6) F.bursts.push({ x: (Math.random() - .5) * 70, y: 20 + Math.random() * 16, z: (Math.random() - .5) * 10, t: 0, c: new THREE.Color().setHSL(Math.random(), 1, .6), s: Math.random() * 1000 });
+    let n = 0; F.bursts = F.bursts.filter(b => (b.t += dt) < 2.2); for (const b of F.bursts) for (let i = 0; i < 100 && n < F.N; i++, n++) { const a = (i * 2.399 + b.s), el = Math.acos(1 - 2 * ((i + .5) / 100)), r = b.t * 9 * (1 - b.t * .2); P[n * 3] = b.x + Math.sin(el) * Math.cos(a) * r; P[n * 3 + 1] = b.y + Math.cos(el) * r - b.t * b.t * 2; P[n * 3 + 2] = b.z + Math.sin(el) * Math.sin(a) * r; const f = Math.max(0, 1 - b.t / 2.2); C[n * 3] = b.c.r * f; C[n * 3 + 1] = b.c.g * f; C[n * 3 + 2] = b.c.b * f; }
+    for (; n < F.N; n++) P[n * 3 + 1] = -99; F.pts.attributes.position.needsUpdate = F.pts.attributes.color.needsUpdate = true; }
+  const evOn = k => VS && VS.mairie && VS.mairie.ev && VS.mairie.ev.k === k && VS.mairie.ev.end > Date.now();
+  function mairieTick(t, dt) { if (!VS || !VS.mairie) return;
+    if (MAIRIE.jetski.visible) MAIRIE.jetski.userData.bob.forEach((o, i) => { o.position.y = -.28 + Math.sin(t * 1.6 + i) * .08; });
+    const conc = evOn('concert'); MAIRIE.scene.userData.spots.forEach((c, i) => { c.visible = conc && MAIRIE.scene.visible; if (conc) { c.rotation.z = Math.sin(t * 1.4 + i * 1.3) * .5; c.rotation.x = -.35 + Math.cos(t * 1.1 + i) * .3; c.material.color.setHSL((t * .2 + i / 4) % 1, 1, .6); } });
+    if (evOn('feu')) fwTick(MAIRIE.fw, dt); else if (MAIRIE.fw.bursts.length) { MAIRIE.fw.bursts = []; fwTick(MAIRIE.fw, 0); }
+    const cf = MAIRIE.confetti; cf.visible = evOn('carnaval') && !inside; if (cf.visible) { cf.position.set(me.x, 0, me.z); const P = cf.geometry.attributes.position.array; for (let i = 0; i < P.length; i += 3) { P[i + 1] -= dt * (1.2 + (i % 7) * .15); P[i] += Math.sin(t * 2 + i) * dt * .4; if (P[i + 1] < 0) P[i + 1] = 14; } cf.geometry.attributes.position.needsUpdate = true; } }
   let projSolids = []; const COLL0 = COLL.length;
   function refreshDyn() { if (!VS) return;
     const hs = []; PIERS.length = 0; HOUSES.forEach((h, i) => { const d = DYN.house[i], o = VS.houses && VS.houses[i]; const lv = o ? o[2] || 0 : -1; const fr = lv >= 0 ? footRect(h, lv) : null; if (fr) hs.push(fr); if (h.beach && lv === 9) PIERS.push([h.cx - 16.8, h.cz - 1.25, h.cx - 6, h.cz + 1.25]); if (lv >= 7) hs.push(h.beach ? [h.cx - 6.5, h.cz - 5, h.cx - 2.8, h.cz + 5] : [h.cx - 4.5, h.cz + 1, h.cx + 4.5, h.cz + 4.2]);
@@ -619,7 +682,9 @@ export async function createVille(api) {
       if (o) d.pl.userData.draw([`${e} ${n}`, `chez ${o.o} · niv. ${o.lvl}`], 'rgba(255,248,230,.95)', '#3a2a1a'); else d.pl.userData.draw([`${e} ${n}`, 'À VENDRE · 3000 🪙'], 'rgba(229,57,69,.95)', '#ffffff'); }
     projSolids = []; for (const P of VS.proj || []) { DYN.proj[P.k].visible = P.done; const sg = DYN.projSign[P.k]; sg.g.visible = !P.done; const key = P.got + '/' + P.goal; if (sg.key !== key) { sg.key = key; sg.pl.userData.draw(['🚧 Projet de la ville', `${P.e} ${P.n}`, `${P.got} / ${P.goal} 🪙 · dons à la mairie`], 'rgba(255,216,74,.96)', '#1b1b2e'); }
       const so = DYN.proj[P.k].userData.solid; if (P.done && so) { const [x, z] = PROJ_AT[P.k]; projSolids.push([x - so[0] / 2, z - so[1] / 2, x + so[0] / 2, z + so[1] / 2]); } }
-    COLL.length = COLL0; COLL.push(...projSolids, ...hs); }
+    const MS = []; if (VS.mairie) { for (const k of ['paillote', 'transats', 'jetski', 'scene']) { MAIRIE[k].visible = VS.mairie.beach.includes(k); if (MAIRIE[k].visible && MSOL[k]) for (const [x, z, w, d] of MSOL[k]) MS.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]); }
+      for (const k of ['palmiers', 'fleurs', 'lampes', 'guirlandes']) MAIRIE[k].visible = VS.mairie.decor.includes(k); if (MAIRIE.palmiers.visible) for (const xx of [-5.8, 5.8]) for (const zz of [-60, -20, 20, 60]) MS.push([xx - .5, zz - .5, xx + .5, zz + .5]); }
+    COLL.length = COLL0; COLL.push(...projSolids, ...hs, ...MS); }
   // ================================================================ intérieur des maisons (une pièce qui grandit avec le niveau)
   function interiorSize(lv) { return lv <= 2 ? [7, 5] : lv <= 4 ? [10, 7.5] : lv === 5 ? [12, 9] : [15, 11]; }
   function buildInterior(i, lv, owner) { if (INT.g) scene.remove(INT.g); const ax = 400 + i * 35, az = 420; const [W, D] = interiorSize(lv); const g = new THREE.Group(); g.position.set(ax, 0, az); INT.coll = [];
@@ -692,7 +757,8 @@ export async function createVille(api) {
     if (!night && Math.random() < dt * .5) { const n = 2 + Math.floor(Math.random() * 3), f = 2200 + Math.random() * 1500; for (let i = 0; i < n; i++) blip(f, .09, 'sine', .02, t + i * .13, null, f * 1.35); }
     if (night && Math.random() < dt * 3) blip(4400 + Math.random() * 300, .04, 'square', .004, t);
     if (Math.random() < dt * .08 && shore > .6) blip(1400, .35, 'triangle', .02, t, null, 900); // mouette
-    let dk = Math.hypot(me.x + 53, me.z + 20), mv = .5; const PP = VS && VS.party; if (PP && PP.end > Date.now() && HOUSES[PP.i]) { const dp = inside && inside.i === PP.i ? 0 : Math.hypot(me.x - HOUSES[PP.i].x, me.z - HOUSES[PP.i].z); if (dp < dk) { dk = dp; mv = .9; } }
+    let dk = Math.hypot(me.x + 53, me.z + 20), mv = .5; const PP = VS && VS.party; if (evOn('concert') || evOn('carnaval')) { const dc = evOn('concert') ? Math.hypot(me.x + 76, me.z - 103) : 8; if (dc < dk) { dk = dc; mv = 1; } }
+    if (PP && PP.end > Date.now() && HOUSES[PP.i]) { const dp = inside && inside.i === PP.i ? 0 : Math.hypot(me.x - HOUSES[PP.i].x, me.z - HOUSES[PP.i].z); if (dp < dk) { dk = dp; mv = .9; } }
     AUD.music.gain.setTargetAtTime(clamp(1 - dk / 35, 0, 1) * mv, t, .3);
     if (dk < 40) while (AUD.mNext < t + .3) { const st = AUD.mStep++, ch = CHORDS[Math.floor(st / 8) % 4], w = AUD.mNext; if ([0, 3, 6].includes(st % 8)) blip(mf(ch[0] - 24), .25, 'sine', .25, w, AUD.music); if (st % 2 === 0) blip(mf(ch[(st / 2) % 3] + 12), .18, 'triangle', .08, w, AUD.music); if (st % 4 === 2) blip(3000, .03, 'square', .02, w, AUD.music); AUD.mNext += .19; } else AUD.mNext = t; }
   // ================================================================ drift : traces de gomme, fumée, crissement
@@ -802,6 +868,20 @@ export async function createVille(api) {
     if (panelKind === 'veh_old') { el.innerHTML = `<h3>🛵 Auto Caraïbes</h3><div class="vm">Une fois acheté, monte dessus n'importe où en ville avec <b>F</b> (ou 🛵 sur téléphone). Ta voiture du garage Discolife est aussi disponible ici${M.hasCar ? '' : ' (gare d\'abord une voiture dans le garage Discolife)'}. Le scooter, la moto et la voiture roulent à l'essence (station au nord).</div>
         <div class="vjbs">${VS.prices.veh.map(([k, e, n, pr]) => `<button class="vjb ${M.veh.includes(k) ? 'mine' : ''}" data-v="${k}"><div class="e">${e}</div><b>${esc(n)}</b>${M.veh.includes(k) ? '✅ à toi' : pr + ' 🪙'}</button>`).join('')}<button class="vjb ${M.hasCar ? 'mine' : 'full'}"><div class="e">🚗</div><b>Ta voiture Discolife</b>${M.hasCar ? '✅ dispo' : 'au garage'}</button></div>` + close;
       b('[data-v]', d => { if (!M.veh.includes(d.v)) api.send({ t: 'mg', g: 'ville', a: 'buyVeh', k: d.v }); }); }
+    if (panelKind === 'maire') { const Mr = VS.mairie || {}, D = Mr.defs; if (!D) { el.innerHTML = '<h3>🏛️ Bureau du maire</h3><div class="vm">Seul le maire a accès au bureau.</div>' + close; }
+      else { const rk = Mr.rank, nx = D.ranks[rk + 1], now2 = Date.now(), lock = r => r > rk ? ` · 🔒 ${D.ranks[r][1]}` : '';
+        const row = (cat, k, e, n, cost, r, done, extra = '') => `<button class="vjb ${done ? 'mine' : ''} ${r > rk ? 'full' : ''}" data-cat="${cat}" data-k="${k}"><div class="e">${e}</div><b>${esc(n)}</b>${done ? '✅ fait' : cost + ' ⭐'}${lock(r)}${extra}</button>`;
+        el.innerHTML = `<h3>🏛️ Bureau du maire</h3><div class="vm">Plus tu joues (services de maire, temps en ville), plus tu gagnes d'influence ⭐ et plus ton rang monte. Si tu ne joues plus, ton influence baisse chaque jour. La plage et les décors restent après ton mandat.</div>
+          <div style="margin:10px 0;padding:10px;border-radius:12px;background:#ffffff10"><b>${D.ranks[rk][1]}</b> · <b>${Mr.inf} ⭐</b> à dépenser<div style="height:8px;background:#ffffff1a;border-radius:6px;margin:6px 0;overflow:hidden"><i style="display:block;height:100%;width:${nx ? Math.min(100, Mr.earned / nx[0] * 100) : 100}%;background:linear-gradient(90deg,#ffd84a,#ff8a3d)"></i></div><div class="vm">${nx ? `${Mr.earned} / ${nx[0]} ⭐ gagnées pour devenir ${nx[1]}` : 'Rang maximum atteint !'}</div></div>
+          <h4 style="margin:10px 0 4px">🏖️ La plage</h4><div class="vjbs">${D.beach.map(([k, e, n, c, r]) => row('beach', k, e, n, c, r, Mr.beach.includes(k))).join('')}</div>
+          <h4 style="margin:10px 0 4px">🎉 Événements (15 min, toute la ville)</h4><div class="vjbs">${D.events.map(([k, e, n, c, r]) => row('event', k, e, n, c, r, false, (Mr.cd || {})[k] > now2 ? `<div class="vm">⏳ ${Math.ceil((Mr.cd[k] - now2) / 60e3)} min</div>` : Mr.ev && Mr.ev.k === k ? '<div class="vm">▶️ en cours</div>' : '')).join('')}</div>
+          <h4 style="margin:10px 0 4px">⚖️ Budget de la ville</h4><div class="vm">Impôt chantier : une part des salaires va au projet de la ville en cours (il se construit plus vite). Salaires en plus : coûte de l'influence, dure 24 h.</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">Impôt : ${[0, 5, 10].map(t => `<button class="vb ${Mr.tax === t ? 'pri' : ''}" data-tax="${t}">${t} %</button>`).join('')}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">Salaires : ${[0, 5, 10].map(t => `<button class="vb ${Mr.sal === t ? 'pri' : ''}" data-sal="${t}">+${t} %${D.sal[t] ? ` (${D.sal[t]} ⭐)` : ''}</button>`).join('')}${rk < 1 ? ' <span class="vm">🔒 ' + D.ranks[1][1] + '</span>' : ''}</div>
+          <h4 style="margin:10px 0 4px">🌺 Décors de la ville</h4><div class="vjbs">${D.decor.map(([k, e, n, c, r]) => row('decor', k, e, n, c, r, Mr.decor.includes(k))).join('')}</div>` + close;
+        b('[data-cat]', d => api.send({ t: 'mg', g: 'ville', a: 'mPower', cat: d.cat, k: d.k }));
+        b('[data-tax]', d => api.send({ t: 'mg', g: 'ville', a: 'mPower', cat: 'policy', tax: +d.tax, sal: Mr.sal }));
+        b('[data-sal]', d => api.send({ t: 'mg', g: 'ville', a: 'mPower', cat: 'policy', tax: Mr.tax, sal: +d.sal })); } }
     if (panelKind === 'proj') { el.innerHTML = `<h3>🏛️ Projets de la ville</h3><div class="vm">Tout le monde peut donner. Quand un projet atteint son objectif, il est construit en ville pour toujours et annoncé sur le serveur. Les plus gros donateurs sont affichés.</div>` +
         VS.proj.map(P => `<div style="margin-top:10px;padding:10px;border-radius:12px;background:#ffffff10"><b>${P.e} ${esc(P.n)}</b> ${P.done ? '· ✅ construit' : ''}<div style="height:8px;background:#ffffff1a;border-radius:6px;margin:6px 0;overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, P.got / P.goal * 100)}%;background:linear-gradient(90deg,#3bd16f,#ffd84a)"></i></div><div class="vm">${P.got} / ${P.goal} 🪙${P.top.length ? ' · ❤️ ' + P.top.map(t => esc(t[0]) + ' (' + t[1] + ')').join(', ') : ''}</div>${P.done ? '' : `<div style="display:flex;gap:6px;margin-top:6px">${[10, 50, 100, 500].map(n => `<button class="vb" data-p="${P.k}" data-n="${n}">🎁 ${n}</button>`).join('')}</div>`}</div>`).join('') + close;
       b('[data-p]', d => api.send({ t: 'mg', g: 'ville', a: 'donate', k: d.p, n: +d.n })); }
@@ -854,12 +934,12 @@ export async function createVille(api) {
   function closeBoard() { board = false; $('#vBoard').style.display = 'none'; }
   function renderBoard() { const el = $('#vBoard'); if (!VS) { el.innerHTML = '<h3>📋 Tableau des métiers</h3><div class="vm">Chargement…</div>'; return; } if (panelKind === 'look') return renderLook(el); if (panelKind === 'set') return renderSettings(el); if (panelKind !== 'jobs') return renderShop(el);
     const M = VS.me, J = Object.fromEntries(VS.jobs.map(j => [j.k, j])), hon = VS.bonus && J[VS.bonus];
-    el.innerHTML = `<h3>📋 Tableau des métiers · Mairie</h3><div class="vm">${M.job ? `Tu es <b>${J[M.job].e} ${esc(J[M.job].n)}</b>.` : 'Tu es sans emploi : choisis un métier (ou fais des petits boulots au panneau du marché).'} Places limitées ; une place se libère après 3 jours sans travailler. ${hon ? `⭐ Aujourd'hui, <b>${hon.e} ${esc(hon.n)}</b> est à l'honneur (paie ×1,5).` : ''}</div>
-      ${M.job === 'maire' ? `<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="vb pri" id="vbWork">💼 Service du maire</button>${M.canBonus ? `<select id="vbSel" class="vb">${VS.jobs.filter(j => j.k !== 'maire' && j.k !== 'casseur').map(j => `<option value="${j.k}">${j.e} ${esc(j.n)}</option>`).join('')}</select><button class="vb" id="vbBonus">⭐ Mettre à l'honneur</button>` : ''}</div>` : ''}
+    el.innerHTML = `<h3>📋 Tableau des métiers · Mairie</h3><div class="vm">${M.job ? `Tu es <b>${J[M.job].e} ${esc(J[M.job].n)}</b>.` : 'Tu es sans emploi : choisis un métier (ou fais des petits boulots au panneau du marché).'} Places limitées ; une place se libère après 3 jours sans travailler. ${VS.mairie && VS.mairie.mayor ? `🏛️ Maire : <b>${esc(VS.mairie.mayor)}</b>${VS.mairie.sal ? ` · salaires +${VS.mairie.sal} %` : ''}${VS.mairie.tax ? ` · impôt chantier ${VS.mairie.tax} %` : ''}.` : ''} ${hon ? `⭐ Aujourd'hui, <b>${hon.e} ${esc(hon.n)}</b> est à l'honneur (paie ×1,5).` : ''}</div>
+      ${M.job === 'maire' ? `<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="vb pri" id="vbWork">💼 Service du maire</button><button class="vb pri" id="vbMairie">🏛️ Bureau du maire</button>${M.canBonus ? `<select id="vbSel" class="vb">${VS.jobs.filter(j => j.k !== 'maire' && j.k !== 'casseur').map(j => `<option value="${j.k}">${j.e} ${esc(j.n)}</option>`).join('')}</select><button class="vb" id="vbBonus">⭐ Mettre à l'honneur</button>` : ''}</div>` : ''}
       <div class="vjbs">${VS.jobs.map(j => `<button class="vjb ${M.job === j.k ? 'mine' : ''} ${j.names.length >= j.places && M.job !== j.k ? 'full' : ''} ${VS.bonus === j.k ? 'hon' : ''}" data-j="${j.k}"><div class="e">${j.e}</div><b>${esc(j.n)}</b>${j.names.length}/${j.places} · ${j.pay ? j.pay + ' 🪙' : 'butin ?'}<div class="vm">${esc(j.names.join(', ') || 'libre')}</div><div class="vm">📍 ${j.k === 'casseur' ? 'portes arrière' : esc((SPOTS[JOBSPOT[j.k]] || [0, 0, ''])[2])}</div></button>`).join('')}</div>
       <div style="display:flex;gap:6px;margin-top:12px">${M.job ? '<button class="vb" id="vbQuit">Démissionner</button>' : ''}<button class="vb pri" id="vbProj">🏛️ Projets de la ville</button><button class="vb" id="vbClose">Fermer</button></div>`;
     const b = (id, f) => { const e = el.querySelector('#' + id); if (e) e.onclick = f; };
-    b('vbClose', closeBoard); b('vbProj', () => openPanel('proj')); b('vbQuit', () => { api.send({ t: 'mg', g: 'ville', a: 'quit' }); }); b('vbWork', () => { closeBoard(); work(); }); b('vbBonus', () => api.send({ t: 'mg', g: 'ville', a: 'bonus', job: el.querySelector('#vbSel').value }));
+    b('vbClose', closeBoard); b('vbProj', () => openPanel('proj')); b('vbMairie', () => openPanel('maire')); b('vbQuit', () => { api.send({ t: 'mg', g: 'ville', a: 'quit' }); }); b('vbWork', () => { closeBoard(); work(); }); b('vbBonus', () => api.send({ t: 'mg', g: 'ville', a: 'bonus', job: el.querySelector('#vbSel').value }));
     el.querySelectorAll('[data-j]').forEach(e => e.onclick = () => { const k = e.dataset.j; if (M.job === k) return; const j = J[k]; if (j.names.length >= j.places) return toast('Plus de place pour ce métier'); api.send({ t: 'mg', g: 'ville', a: 'take', job: k }); toast(`${j.e} Tu deviens ${j.n.toLowerCase()} !`); });
   }
   // carte (image pré-dessinée)
@@ -993,7 +1073,7 @@ export async function createVille(api) {
     for (const G of GULLS) { G.ph += dt * G.sp; const a = G.ph; G.g.position.set(G.cx + Math.cos(a) * G.r, G.h + Math.sin(a * 2) * .6, G.cz + Math.sin(a) * G.r); G.g.rotation.y = -a; G.g.children.forEach(w => { if (w.userData.sd) w.rotation.z = w.userData.sd * Math.sin(now / 140 + G.cx) * .5; }); }
     for (const S2 of SPL) { if (S2.t < 1.2) { S2.t += dt; const k = S2.t / 1.2; S2.m.scale.setScalar(1 + k * 3); S2.m.material.opacity = .6 * (1 - k); } }
     if (frameN % 4 === 0) audioTick(dt * 4, wasNight);
-    partyTick(now / 1000, dt);
+    partyTick(now / 1000, dt); mairieTick(now / 1000, dt);
     BOATS.forEach((b, i) => { b.position.y = -.35 + Math.sin(now / 900 + i) * .15; b.rotation.z = Math.sin(now / 1100 + i) * .05; });
     // jour / nuit (horloge commune à tous)
     const T = Date.now() / 1000 / DAY_LEN, hour = hourOverride !== null ? hourOverride : ((T % 1) * 24 + 8) % 24, day = DAYS[Math.floor(T + 8 / 24) % 7];
@@ -1050,6 +1130,7 @@ export async function createVille(api) {
     else if (VS) { const M = VS.me; if (M.jail) m = `🚔 En cellule encore ${Math.ceil((M.jail - Date.now()) / 60e3)} min`; else if (M.n >= M.max) m = '😴 Journée de travail terminée, profite de la ville !';
       else if (M.next > Date.now()) m = `⏳ Prochain service dans ${Math.ceil((M.next - Date.now()) / 60e3)} min`;
       else if (J === 'casseur') m = '🦹 Va derrière la banque ou l\'épicerie (colonnes rouges)'; else if (J && JOBSPOT[J]) { const s = SPOTS[JOBSPOT[J]]; m = `💼 Service prêt : va à ${s[2]} · ${dist(s[0], s[1])} m`; } else m = '📋 Trouve un métier au tableau de la mairie, ou un petit boulot au marché'; }
+    if (VS && VS.mairie && VS.mairie.ev && VS.mairie.ev.end > Date.now()) { const N = { feu: '🎆 Feu d\'artifice', carnaval: '🎭 Carnaval : salaires +20 %', happy: '💸 Happy hour : salaires ×2', concert: '🎤 Concert sur la plage (+20 🪙)' }; m = `${N[VS.mairie.ev.k] || '🎉'} · encore ${Math.ceil((VS.mairie.ev.end - Date.now()) / 60e3)} min` + (m ? ' · ' + m : ''); }
     $('#vMis').innerHTML = m ? `<span class="vc">${esc(m)}</span>` : '';
     { const T = tutoNext(); $('#vTuto').innerHTML = T && !inside ? `<span class="vc">🎯 Mission ${VS.me.tuto.length + 1}/7<br>${T[1]} ${esc(T[2])}${(() => { const tg = tutoTarget(T[0]); return tg ? ` · ${Math.round(Math.hypot(tg[0] - me.x, tg[1] - me.z))} m` : ''; })()}</span>` : ''; }
     if (inside) $('#vMis').innerHTML = '<span class="vc">🏠 À l\'intérieur · approche-toi de la porte et appuie sur E pour sortir</span>';
@@ -1061,6 +1142,7 @@ export async function createVille(api) {
   function onMsg(m) {
     if (m.t === 'vall') { for (const [id, x, z, r, j] of m.l) upsertOther(id, x, z, r, 0, j); return; }
     if (m.t === 'vp') { upsertOther(m.id, m.x, m.z, m.r, m.m, m.j, m.v); if (others[m.id]) others[m.id].e = m.e || ''; return; }
+    if (m.t === 'vev') { const E = { feu: '🎆 Feu d\'artifice sur la plage !', carnaval: '🎭 Carnaval en ville : salaires +20 % !', happy: '💸 Happy hour : salaires ×2 !', concert: '🎤 Concert sur la plage : viens, +20 🪙 !' }; toast(E[m.k] || '🎉 Événement en ville !'); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
     if (m.t === 'vparty') { toast(`🎉 Fête chez ${m.owner} ! Suis la colonne rose 💃`); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
     if (m.t === 'vtuto') { showDlg({ who: '🎯 Mission réussie !', text: m.text }); setTimeout(() => api.send({ t: 'mg', g: 'ville', a: 'sync' }), 300); return; }
     if (m.t === 'vleave') { dropOther(m.id); return; }
