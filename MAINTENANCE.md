@@ -45,6 +45,11 @@
 - Radio de voiture (touche R) : musique générée (zouk lent, biguine), pas de fichier ni de droits.
 - Cohérence « vraie vie » (se renseigner avant de créer) : sentier de la Soufrière d'après la fiche du Parc national (Bains Jaunes 950 m, Pas du Roy pavé, Ravine à Vache, Savane à Mulets 1142 m, Grande Faille, abri, La Découverte 1467 m), balisage PR jaune FFRandonnée, poteaux à lames jaune d'or avec temps de marche réels, panneau de départ, balises de secours « SOU 01… », barrières « gaz toxiques ». Routes : panneaux de direction en flèche (blanc local, marron touristique), confirmation après carrefour, EB10/EB20 « LES ALIZÉS », cédez-le-passage AB3a sur les routes secondaires, priorité à droite dans le quadrillage (pas de panneau), plaques de rue bleues. Quartiers : clôtures, boîtes aux lettres, poubelles, citernes, voitures garées, bananeraie.
 
+## Personnages réalistes (décembre 2026)
+- `tools/blender/human2.py` remplace le personnage « chibi » : vraies proportions (~1,78 m, tête ~24 cm), corps habillé par le modificateur Skin (cuisses, genoux, mollets, hanches, buste, épaules, bras), tête sculptée (mâchoire, menton, yeux blanc + iris, paupières, nez, lèvres, oreilles), baskets. Mêmes noms d'objets/matériaux que l'ancien modèle (LegL, LegR, Torso, ArmL, ArmR, Head, Hair_*, Beard_* ; skin, shirt, pants…) : le jeu l'anime et le recolore sans changement. Les coiffures de l'ancien modèle sont remises à l'échelle.
+- Dans `human()` du client, les accessoires (casquette, chapeaux, lunettes, chaîne) sont remis à l'échelle de la vraie tête ; la nage descend de 1,40 m au lieu de 1,62 m.
+- Textures : `tools/textures/gen_textures.py` (bitume, dalles, herbe, roche, sable + normal maps) → `public/tex/`.
+
 ## Réalisme et PC d'abord (décembre 2026)
 - Le jeu vise d'abord le PC : modèles détaillés `human_hd.glb` et `trees_hd.glb` (versions allégées `human.glb` / `trees.glb` pour les téléphones, choisies au chargement), ombres 4096 px, résolution native jusqu'à ×2, végétation bien plus dense.
 - Arbres : `tools/blender/trees.py` (manguier, flamboyant, arbre à pain, buissons) ; instanciés par zones de 60 m pour que seules les zones à l'écran soient dessinées.

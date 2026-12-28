@@ -1,0 +1,129 @@
+# Discolife — personnage réaliste (proportions humaines réelles, ~1,78 m), fabriqué avec Blender (bpy 5.3).
+# Lancer :  python tools/blender/human2.py   → public/models/human.glb et human_hd.glb
+# Garde les mêmes noms d'objets et de matériaux que l'ancien modèle, pour que le jeu l'anime et le recolore sans changement :
+#   LegL, LegR, Torso, ArmL, ArmR, Head, Hair_*, Beard_*  ·  matériaux skin, shirt, pants, hair, brow, shoe, eye, mouth.
+# Corps : chaînes d'os habillées par le modificateur « Skin » puis lissées (subdivision) → formes organiques (mollets, genoux,
+# hanches, buste, épaules, bras). Tête sculptée par déformation (crâne, mâchoire, menton, pommettes), yeux, nez, lèvres, oreilles.
+# Les coiffures de l'ancien modèle sont réutilisées, remises à l'échelle d'une vraie tête.
+import bpy, bmesh, math, os, sys
+from mathutils import Vector, Matrix
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_models as BM
+from build_models import reset, mat, hexc, join, set_origin, ellipsoid, OUT
+
+HEAD_C = Vector((0, 0, 1.655))   # centre de la tête (menton ~1,54, sommet ~1,78)
+
+
+def skin_chain(name, pts, radii, material, sub=2, loop=False):
+    """chaîne de sommets + rayons (rx, ry) habillée par le modificateur Skin, puis subdivisée et appliquée."""
+    me = bpy.data.meshes.new(name); me.from_pydata([tuple(p) for p in pts], [(i, i + 1) for i in range(len(pts) - 1)], [])
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
+    o.modifiers.new('skin', 'SKIN')
+    for v, r in zip(me.skin_vertices[0].data, radii):
+        v.radius = r if isinstance(r, (tuple, list)) else (r, r)
+    me.skin_vertices[0].data[0].use_root = True
+    s = o.modifiers.new('sub', 'SUBSURF'); s.levels = sub; s.render_levels = sub
+    bpy.context.view_layer.objects.active = o; o.select_set(True)
+    for m in list(o.modifiers): bpy.ops.object.modifier_apply(modifier=m.name)
+    o.select_set(False)
+    o.data.materials.append(material)
+    for p in o.data.polygons: p.use_smooth = True
+    return o
+
+
+def deform(o, fn):
+    for v in o.data.vertices: v.co = fn(v.co.copy())
+
+
+def head_mesh(M):
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=28, radius=1.0)
+    for v in bm.verts:
+        x, y, z = v.co
+        sx, sy, sz = .078, .098, .118
+        if z < 0:  # bas du visage : mâchoire plus étroite, menton
+            t = -z; sx *= 1 - .32 * t ** 1.6; sy *= 1 - .18 * t
+        if y > .2: sy *= 1 + .1 * y   # arrière du crâne plus volumineux
+        if y < -.3 and -.6 < z < .2: sy *= 1 + .05  # pommettes / visage légèrement en avant
+        px, py, pz = x * sx, y * sy, z * sz
+        if z < -.55 and y < -.4: py -= .012 * (1 - abs(x) * 2)   # menton
+        if z > .05 and y < -.5: py += .006 * z   # front légèrement fuyant
+        v.co = Vector((px, py, pz)) + HEAD_C
+    o = BM.obj_from_bm('Head_h', bm, M['skin'], smooth=True)
+    return o
+
+
+def build(hair_max, fname):
+    # 1) on construit l'ancien modèle juste pour récupérer ses coiffures et barbes (sans l'exporter)
+    saved = BM.export; BM.export = lambda *a, **k: None
+    BM.build_human(hair_max, fname)
+    BM.export = saved
+    keep = [o for o in bpy.data.objects if o.name.startswith('Hair_') or o.name.startswith('Beard_')]
+    for o in list(bpy.data.objects):
+        if o not in keep: bpy.data.objects.remove(o, do_unlink=True)
+    M = {m.name: m for m in bpy.data.materials}
+    for k, c, r in [('skin', '#a86a40', .55), ('shirt', '#3b7bff', .85), ('pants', '#2b3a67', .85), ('shoe', '#f2f2f2', .45), ('eye', '#1a1410', .2), ('mouth', '#7a3a2c', .55), ('brow', '#1b1410', .9), ('white', '#f2efe9', .3), ('sole', '#e9e6df', .6)]:
+        if k not in M: M[k] = mat(k, hexc(c), r)
+    # coiffures : ancienne tête ~0,48 m de large centrée à 1,90 → vraie tête ~0,16 m centrée à 1,655
+    for o in keep:
+        o.parent = None; bpy.context.view_layer.update()
+        mw = o.matrix_world.copy()
+        for v in o.data.vertices:
+            w = mw @ v.co; d = w - Vector((0, 0, 1.9))
+            v.co = Vector((d.x * .335, d.y * .45, d.z * (.48 if d.z > 0 else .62))) + HEAD_C + Vector((0, .004, .012))
+        o.matrix_world = Matrix.Identity(4)
+        set_origin(o, HEAD_C)
+
+    parts = []
+    # 2) jambes : hanche → genou → cheville (cuisse ronde, genou, mollet), pantalon ; baskets
+    for side, nm in ((-1, 'LegL'), (1, 'LegR')):
+        x = .095 * side
+        pts = [Vector((x, 0, .96)), Vector((x * 1.02, -.005, .74)), Vector((x * 1.0, -.012, .5)), Vector((x * .98, .008, .32)), Vector((x * .96, 0, .1))]
+        leg = skin_chain(nm + '_l', pts, [(.094, .098), (.078, .082), (.058, .062), (.06, .066), (.04, .044)], M['pants'])
+        shoe = skin_chain(nm + '_s', [Vector((x * .96, .04, .05)), Vector((x * .96, -.02, .055)), Vector((x * .96, -.1, .04)), Vector((x * .96, -.13, .032))], [(.045, .045), (.05, .055), (.047, .04), (.036, .028)], M['shoe'])
+        sole = skin_chain(nm + '_o', [Vector((x * .96, .06, .012)), Vector((x * .96, -.14, .012))], [(.044, .012), (.04, .012)], M['sole'], sub=1)
+        o = join([leg, shoe, sole], nm); set_origin(o, Vector((x, 0, .94))); parts.append(o)
+    # 3) bassin (pantalon) + buste (t-shirt) : taille marquée, poitrine, épaules ; cou
+    hips = skin_chain('T_hips', [Vector((0, .005, .9)), Vector((0, .0, .97)), Vector((0, .0, 1.04))], [(.138, .1), (.145, .102), (.142, .098)], M['pants'])
+    chest = skin_chain('T_chest', [Vector((0, 0, .955)), Vector((0, -.005, 1.12)), Vector((0, -.012, 1.27)), Vector((0, -.005, 1.38)), Vector((0, .005, 1.45))],
+                       [(.152, .107), (.15, .104), (.178, .122), (.2, .118), (.17, .1)], M['shirt'])
+    deform(chest, lambda c: Vector((c.x, c.y - (.012 if c.y < 0 and 1.2 < c.z < 1.36 else 0), c.z - .01 * max(0, abs(c.x) - .12) * 6 if c.z > 1.4 else c.z)))  # pectoraux, épaules légèrement tombantes
+    neck = skin_chain('T_neck', [Vector((0, .012, 1.44)), Vector((0, .014, 1.51)), Vector((0, .012, 1.57))], [(.056, .058), (.053, .055), (.052, .056)], M['skin'])
+    o = join([hips, chest, neck], 'Torso'); set_origin(o, Vector((0, 0, 1.2))); parts.append(o)
+    # 4) bras : épaule → coude → poignet (biceps, avant-bras), manche courte, main avec pouce
+    for side, nm in ((-1, 'ArmL'), (1, 'ArmR')):
+        sx = side
+        sh = Vector((.2 * sx, .005, 1.415)); el = Vector((.245 * sx, .028, 1.14)); wr = Vector((.262 * sx, -.004, .895))
+        arm = skin_chain(nm + '_a', [sh, sh.lerp(el, .5), el, el.lerp(wr, .45), wr], [(.058, .062), (.05, .053), (.039, .041), (.04, .039), (.028, .032)], M['skin'])
+        sleeve = skin_chain(nm + '_s', [sh + Vector((-.045 * sx, 0, .015)), sh, sh.lerp(el, .3), sh.lerp(el, .5)], [(.05, .06), (.066, .068), (.064, .066), (.06, .062)], M['shirt'])
+        hand = ellipsoid(nm + '_h', (.019, .042, .075), M['skin'], loc=(wr.x * 1.0, wr.y - .004, wr.z - .068))
+        thumb = ellipsoid(nm + '_t', (.012, .012, .03), M['skin'], loc=(wr.x - .006 * sx, wr.y - .036, wr.z - .05))
+        o = join([arm, sleeve, hand, thumb], nm); set_origin(o, sh); parts.append(o)
+    # 5) tête : crâne sculpté, yeux (blanc + iris), paupières, sourcils, nez, lèvres, oreilles
+    hc = HEAD_C; head = head_mesh(M)
+    eyes = []
+    for s in (-1, 1):
+        ex = s * .032
+        eyes.append(ellipsoid('H_ew%d' % s, (.0125, .008, .0105), M['white'], loc=(ex, hc.y - .086, hc.z + .012)))
+        eyes.append(ellipsoid('H_ei%d' % s, (.0065, .004, .0068), M['eye'], loc=(ex, hc.y - .093, hc.z + .012)))
+        eyes.append(BM.rounded_box('H_lid%d' % s, (.016, .006, .003), .002, M['skin'], segs=1, loc=(ex, hc.y - .091, hc.z + .023)))
+        eyes.append(BM.rounded_box('H_br%d' % s, (.019, .005, .0035), .003, M['brow'], segs=1, loc=(ex, hc.y - .093, hc.z + .036)))
+        eyes.append(ellipsoid('H_ear%d' % s, (.009, .02, .03), M['skin'], loc=(s * .079, hc.y + .008, hc.z + .002)))
+    nose = BM.capsule('H_nose', hc.z + .018, hc.z - .022, .011, M['skin'], segs=10)
+    nose.location = (0, hc.y - .1, 0)
+    nos = [ellipsoid('H_nos%d' % s, (.012, .012, .009), M['skin'], loc=(s * .01, hc.y - .1, hc.z - .026)) for s in (-1, 1)]
+    lipU = ellipsoid('H_lu', (.021, .008, .0055), M['mouth'], loc=(0, hc.y - .094, hc.z - .047))
+    lipL = ellipsoid('H_ll', (.019, .008, .0065), M['mouth'], loc=(0, hc.y - .091, hc.z - .058))
+    o = join([head, *eyes, nose, *nos, lipU, lipL], 'Head'); set_origin(o, hc); parts.append(o)
+    parts += keep
+    for p in parts:
+        for poly in p.data.polygons: poly.use_smooth = True
+    root = bpy.data.objects.new('Human', None); bpy.context.collection.objects.link(root)
+    for p in parts: p.parent = root
+    print(fname, {p.name: len(p.data.polygons) for p in parts if not p.name.startswith('Hair_')})
+    BM.export(os.path.join(OUT, fname), [root, *parts])
+
+
+if __name__ == '__main__':
+    build(3500, 'human.glb')
+    build(14000, 'human_hd.glb')
