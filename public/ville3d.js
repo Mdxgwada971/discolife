@@ -1200,7 +1200,7 @@ export async function createVille(api) {
   function toggleRide() { if (swimming && !ride) return toast('🏊 Sors de l\'eau pour monter sur un véhicule'); if (ride) { lastSend = 0; lastSent = null; scene.remove(ride.mesh); const off = VSPEC[ride.k].r > 1 ? 1.8 : .8; me.x += Math.cos(ride.h) * off; me.z -= Math.sin(ride.h) * off; if (!free(me.x, me.z)) { me.x -= Math.cos(ride.h) * 1.6; me.z += Math.sin(ride.h) * 1.6; } ride = null; me.g.visible = true; resetPose(); return; }
     const L = rideKinds(); if (!L.length) return showDlg({ who: '🛵 Pas de véhicule', text: 'Choisis ton véhicule à la concession **Auto Caraïbes** (au nord, à côté du garage) : trottinette, scooter, moto, citadine, SUV, pick-up, van, sportive… Ta voiture du garage Discolife marche aussi.' });
     if (L.length === 1) return mount(L[0]); showDlg({ who: '🛵 Quel véhicule ?', text: 'Choisis ta monture :', opts: L.slice(0, 9).map(k => `${VSPEC[k].e} ${VSPEC[k].n}`), cb: i => mount(L[i]) }); }
-  function mount(k) { const col = vehColor(api.me(), k); ride = { k, mesh: vehMesh(k, col), v: 0, h: me.r }; scene.add(ride.mesh); lastSend = 0; lastSent = null; me.g.visible = VSPEC[k].r < 1;
+  function mount(k) { if (!VSPEC[k]) return; const col = vehColor(api.me(), k); ride = { k, mesh: vehMesh(k, col), v: 0, h: me.r }; scene.add(ride.mesh); lastSend = 0; lastSent = null; me.g.visible = VSPEC[k].r < 1;
     if (VSPEC[k].fuel && VS.me.fuel <= 0) toast('⛽ Réservoir vide : va faire le plein à la station (au nord)'); }
   function resetPose() { const u = me.g.userData; u.L.rotation.x = u.R.rotation.x = 0; u.body.position.y = 0; }
   let emote = '', emoteT = 0; function setEmote(e) { if (ride || swimming) return; emote = emote === e ? '' : e; emoteT = 0; lastSend = 0; lastSent = null; }
@@ -1273,7 +1273,7 @@ export async function createVille(api) {
     el.innerHTML = `<h4>${esc(d.who)}</h4><div class="t">${md(d.text)}</div>${d.opts ? `<div class="o">${d.opts.map((o, i) => `<button data-o="${i}"><b>${i + 1}</b>${esc(o)}</button>`).join('')}</div>` : `<div class="x">${TOUCH ? 'Touche pour fermer' : 'E ou Échap pour fermer'}</div>`}`;
     el.style.display = 'block'; el.querySelectorAll('[data-o]').forEach(b => b.onclick = e => { e.stopPropagation(); answer(+b.dataset.o, tN); });
     el.onclick = () => { if (!d.opts) hideDlg(); }; dlg.tN = tN; }
-  function answer(o, tN) { if (!dlg || !dlg.opts) return; if (dlg.cb) { const cb = dlg.cb; dlg = null; $('#vDlg').style.display = 'none'; return cb(o); } const t = tN !== undefined ? tN : dlg.tN; if (t) api.send({ t: 'mg', g: 'ville', a: 'talk', n: t, o }); else api.send({ t: 'mg', g: 'ville', a: 'ans', o }); dlg = null; $('#vDlg').style.display = 'none'; }
+  function answer(o, tN) { if (!dlg || !dlg.opts || !(o >= 0 && o < dlg.opts.length)) return; if (dlg.cb) { const cb = dlg.cb; dlg = null; $('#vDlg').style.display = 'none'; return cb(o); } const t = tN !== undefined ? tN : dlg.tN; if (t) api.send({ t: 'mg', g: 'ville', a: 'talk', n: t, o }); else api.send({ t: 'mg', g: 'ville', a: 'ans', o }); dlg = null; $('#vDlg').style.display = 'none'; }
   let pendingLook = false; function hideDlg() { dlg = null; $('#vDlg').style.display = 'none'; if (pendingLook && !board) { pendingLook = false; openPanel('look'); } }
   let panelKind = 'jobs';
   function openPanel(k) { panelKind = k; board = true; renderBoard(); $('#vBoard').style.display = 'block'; }
