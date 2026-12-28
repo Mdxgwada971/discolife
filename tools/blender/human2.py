@@ -87,10 +87,10 @@ def build(hair_max, fname):
         kn = join([shin, shoe, sole], 'Shin' + nm[-1]); set_origin(kn, pts[2]); kn.parent = o; kn.matrix_parent_inverse = o.matrix_world.inverted(); parts.append(kn)
     # 3) bassin (pantalon) + buste (t-shirt) : taille marquée, poitrine, épaules ; cou
     hips = skin_chain('T_hips', [Vector((0, .005, .92)), Vector((0, .0, .975)), Vector((0, .0, 1.04))], [(.125, .092), (.142, .1), (.14, .097)], M['pants'])
-    chest = skin_chain('T_chest', [Vector((0, 0, .955)), Vector((0, -.005, 1.12)), Vector((0, -.012, 1.27)), Vector((0, -.005, 1.38)), Vector((0, .005, 1.45))],
+    chest = skin_chain('T_chest', [Vector((0, 0, .955)), Vector((0, -.005, 1.12)), Vector((0, -.012, 1.27)), Vector((0, -.005, 1.38)), Vector((0, .008, 1.475))],
                        [(.152, .107), (.15, .104), (.178, .122), (.2, .118), (.17, .1)], M['shirt'])
     deform(chest, lambda c: Vector((c.x, c.y - (.012 if c.y < 0 and 1.2 < c.z < 1.36 else 0), c.z - .01 * max(0, abs(c.x) - .12) * 6 if c.z > 1.4 else c.z)))  # pectoraux, épaules légèrement tombantes
-    neck = skin_chain('T_neck', [Vector((0, .014, 1.43)), Vector((0, .018, 1.5)), Vector((0, .02, 1.56))], [(.05, .05), (.041, .043), (.04, .043)], M['skin'])  # cou fin (≈ 2/3 de la largeur de la tête)
+    neck = skin_chain('T_neck', [Vector((0, .016, 1.45)), Vector((0, .02, 1.505)), Vector((0, .022, 1.56))], [(.042, .042), (.034, .036), (.033, .036)], M['skin'])  # cou fin et court
     o = join([hips, chest, neck], 'Torso'); set_origin(o, Vector((0, 0, 1.2))); parts.append(o)
     # 4) bras : épaule → coude → poignet (biceps, avant-bras), manche courte, main avec pouce
     for side, nm in ((-1, 'ArmL'), (1, 'ArmR')):
