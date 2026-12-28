@@ -198,7 +198,7 @@ export function installVille(House) {
       if (M.ev && M.ev.end < now) M.ev = null;
       return M; },
     vLap(a, p, x, z, vk, now) { // 🏁 chrono du circuit, mesuré ici à partir des positions reçues
-      const LP = this._laps = this._laps || {}; let L = LP[a.id]; if (!vk || z > -125) { delete LP[a.id]; return; }
+      const LP = this._laps = this._laps || {}; let L = LP[a.id]; const [CX, CZ] = CIRCUIT_OFF; if (!vk || !(x > CX - 80 && x < CX + 80 && z > CZ - 228 && z < CZ - 112)) { delete LP[a.id]; return; } /* zone du circuit (décalé sur la pointe est) */
       const inStart = Math.abs(x - CIRCUIT_OFF[0]) < 4.5 && Math.abs(z - CIRCUIT_OFF[1] + 142) < 7;
       if (L) { const k = L.cp === 0 ? 0 : L.cp === 1 ? 1 : L.cp === 3 ? 2 : -1; if (k >= 0 && Math.hypot(x - CIRCUIT_CP[k][0], z - CIRCUIT_CP[k][1]) < 14) L.cp |= 1 << k; }
       if (inStart && !(L && L.inS)) { if (L && L.cp === 7 && now - L.t0 >= CIRCUIT_MIN) this.vLapDone(p, now - L.t0, vk); LP[a.id] = L = { t0: now, cp: 0, inS: true }; }
