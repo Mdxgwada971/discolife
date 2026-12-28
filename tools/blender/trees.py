@@ -14,7 +14,8 @@ random.seed(11)
 def materials():
     return dict(bark=mat('bark', hexc('#6b4a2e'), .95), barkL=mat('barkL', hexc('#8a6a4a'), .95),
                 leafD=mat('leafD', hexc('#2f6b2c'), .85), leaf=mat('leaf', hexc('#3f8a35'), .85), leafL=mat('leafL', hexc('#5fa645'), .85),
-                leafY=mat('leafY', hexc('#7db54a'), .85), flower=mat('flower', hexc('#e8401f'), .8), flowerO=mat('flowerO', hexc('#ff7a1a'), .8),
+                leafY=mat('leafY', hexc('#7db54a'), .85), banL=mat('banL', hexc('#6fae3a'), .6), banD=mat('banD', hexc('#4f8f2c'), .6), banDry=mat('banDry', hexc('#9a7b45'), .9),
+                stem=mat('stem', hexc('#8a9a4a'), .8), bud=mat('bud', hexc('#6b2140'), .6), banFr=mat('banFr', hexc('#7fa03a'), .7), flower=mat('flower', hexc('#e8401f'), .8), flowerO=mat('flowerO', hexc('#ff7a1a'), .8),
                 pink=mat('pink', hexc('#ff4f8b'), .8), fruit=mat('fruit', hexc('#c9a43a'), .7))
 
 
@@ -72,6 +73,50 @@ def trunk(parts, M, base_r, height, lean, branches, seed):
     return top, ends
 
 
+def banana_leaf(name, base, ang, length, width, droop, material, seed, torn=True):
+    """feuille de bananier : longue et large, nervure centrale, s'arque et retombe, souvent déchirée en lanières."""
+    rnd = random.Random(seed); bm = bmesh.new(); nU, nV = 14, 4
+    d = Vector((math.cos(ang), math.sin(ang), 0)); side = Vector((-d.y, d.x, 0)); rows = []
+    for i in range(nU + 1):
+        u = i / nU; w = width * math.sin(math.pi * min(1, u * 1.15)) ** .7 * (1 - .25 * u)
+        z = math.sin(u * math.pi * .5) * length * .62 - droop * length * u ** 2.4
+        c = Vector(base) + d * (u * length) + Vector((0, 0, z)); row = []
+        for j in range(-nV, nV + 1):
+            v = j / nV; tear = 0.0
+            if torn and abs(v) > .2 and (int(u * 9 + seed) % 3 == 0): tear = .035 * rnd.random()
+            p = c + side * (v * w) + Vector((0, 0, -abs(v) * w * .25 - tear))
+            row.append(bm.verts.new(p))
+        rows.append(row)
+    for i in range(nU):
+        for j in range(2 * nV):
+            if torn and j != nV - 1 and j != nV and (i + j + seed) % 5 == 0 and i > 3: continue  # lanières déchirées par le vent
+            bm.faces.new((rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]))
+    return obj_from_bm(name, bm, material, smooth=True)
+
+
+def make_banana(M, seed=3):
+    """bananier : faux-tronc (gaines de feuilles), 7-9 grandes feuilles arquées, 1-2 feuilles sèches pendantes, régime et fleur violette."""
+    rnd = random.Random(seed); parts = []
+    H = 2.6
+    parts.append(branch('ps', (0, 0, 0), (.04, 0, H), .17, .11, M['stem'], 10))
+    for k in range(3): parts.append(branch('ps2', (0, 0, 0), (.0, .0, H * (.55 + .15 * k)), .19 - k * .02, .13, M['banD'], 9))
+    for k in range(9):
+        a = k / 9 * 2 * math.pi + rnd.random() * .4
+        parts.append(banana_leaf('bl', (.04, 0, H - .05 + rnd.random() * .2), a, 2.0 + rnd.random() * .6, .4 + rnd.random() * .07, .3 + rnd.random() * .3, M['banL' if k % 2 else 'banD'], seed * 10 + k))
+    for k in range(2):
+        a = rnd.random() * 2 * math.pi
+        parts.append(banana_leaf('bd', (.04, 0, H - .35), a, 1.2, .2, 1.4, M['banDry'], seed * 10 + 50 + k))
+    # régime de bananes qui pend + fleur (popote) violette
+    s = Vector((.15, .05, H - .1)); e = Vector((.45, .1, H - .9)); parts.append(branch('rg', s, e, .03, .025, M['stem'], 6))
+    for i in range(5):
+        c = s.lerp(e, .3 + i * .12)
+        for k in range(6):
+            a = k / 6 * 2 * math.pi
+            parts.append(branch('bn', c + Vector((math.cos(a) * .05, math.sin(a) * .05, 0)), c + Vector((math.cos(a) * .13, math.sin(a) * .13, .1)), .022, .016, M['banFr'], 5))
+    parts.append(blob('bud', tuple(e + Vector((0, 0, -.12))), .11, M['bud'], 99, sub=1, squash=(.8, .8, 1.5), rough=.1))
+    return parts
+
+
 def make_tree(kind, M, ratio=.42):
     parts = []
     if kind == 'mango':  # manguier : grosse couronne ronde et dense, vert foncé
@@ -92,6 +137,8 @@ def make_tree(kind, M, ratio=.42):
         for i in range(8):
             u = rnd.random() * 2 * math.pi
             parts.append(blob('fr', (math.cos(u) * 1.6, math.sin(u) * 1.6, 4.4 + rnd.random()), .22, M['fruit'], 700 + i, sub=1, rough=.1))
+    elif kind == 'banana':  # bananier
+        parts += make_banana(M)
     elif kind == 'bush':  # buisson
         canopy(parts, M, (0, 0, .55), 1.0, 0, .7, 10, ('leafD', 'leaf', 'leafL'), 13, size=(.45, .7), flat=.8)
     elif kind == 'bushF':  # buisson fleuri (hibiscus / bougainvillier)
@@ -102,13 +149,13 @@ def make_tree(kind, M, ratio=.42):
             parts.append(blob('fl', (math.cos(u) * rr, math.sin(u) * rr, .55 + rnd.random() * .6), .14 + rnd.random() * .08, M['pink' if i % 3 else 'flower'], 900 + i, sub=1, rough=.15))
     o = join(parts, kind)
     while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
-    dm = o.modifiers.new('dec', 'DECIMATE'); dm.ratio = ratio  # moins de triangles (téléphones)
+    dm = o.modifiers.new('dec', 'DECIMATE'); dm.ratio = ratio * (.3 if kind == 'banana' else 1)  # moins de triangles (téléphones) ; bananier très allégé (planté en nombre)
     return o
 
 
 def build(ratio, fname):
     reset(); M = materials(); objs = []
-    for i, k in enumerate(['mango', 'flamboyant', 'breadfruit', 'bush', 'bushF']):
+    for i, k in enumerate(['mango', 'flamboyant', 'breadfruit', 'bush', 'bushF', 'banana']):
         o = make_tree(k, M, ratio); o.location.x = i * 12; objs.append(o)
     export(os.path.join(OUT, fname), objs)
 

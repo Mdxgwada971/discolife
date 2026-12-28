@@ -95,10 +95,11 @@ def build(hair_max, fname):
         sx = side
         sh = Vector((.2 * sx, .005, 1.415)); el = Vector((.245 * sx, .028, 1.14)); wr = Vector((.262 * sx, -.004, .895))
         arm = skin_chain(nm + '_a', [sh, sh.lerp(el, .5), el, el.lerp(wr, .45), wr], [(.058, .062), (.05, .053), (.039, .041), (.04, .039), (.028, .032)], M['skin'])
-        sleeve = skin_chain(nm + '_s', [sh + Vector((-.045 * sx, 0, .015)), sh, sh.lerp(el, .3), sh.lerp(el, .5)], [(.05, .06), (.066, .068), (.064, .066), (.06, .062)], M['shirt'])
-        hand = ellipsoid(nm + '_h', (.019, .042, .075), M['skin'], loc=(wr.x * 1.0, wr.y - .004, wr.z - .068))
-        thumb = ellipsoid(nm + '_t', (.012, .012, .03), M['skin'], loc=(wr.x - .006 * sx, wr.y - .036, wr.z - .05))
-        o = join([arm, sleeve, hand, thumb], nm); set_origin(o, sh); parts.append(o)
+        sleeve = skin_chain(nm + '_s', [sh + Vector((-.045 * sx, 0, .015)), sh, sh.lerp(el, .3), sh.lerp(el, .5)], [(.045, .055), (.06, .063), (.059, .061), (.056, .058)], M['shirt'])
+        palm = skin_chain(nm + '_h', [wr + Vector((0, 0, -.005)), wr + Vector((0, -.004, -.075))], [(.017, .036), (.016, .04)], M['skin'], sub=1)
+        fingers = [skin_chain(nm + '_f%d' % k, [wr + Vector((0, -.03 + k * .02, -.075)), wr + Vector((.004 * sx, -.032 + k * .021, -.115 - (.008 if k in (1, 2) else 0))), wr + Vector((.012 * sx, -.033 + k * .021, -.15 - (.012 if k in (1, 2) else 0)))], [(.0085, .0085), (.0075, .0075), (.0065, .0065)], M['skin'], sub=1) for k in range(4)]
+        thumb = skin_chain(nm + '_t', [wr + Vector((-.006 * sx, -.03, -.03)), wr + Vector((-.006 * sx, -.05, -.065)), wr + Vector((-.002 * sx, -.055, -.09))], [(.011, .011), (.009, .009), (.008, .008)], M['skin'], sub=1)
+        o = join([arm, sleeve, palm, *fingers, thumb], nm); set_origin(o, sh); parts.append(o)
     # 5) tête : crâne sculpté, yeux (blanc + iris), paupières, sourcils, nez, lèvres, oreilles
     hc = HEAD_C; head = head_mesh(M)
     eyes = []

@@ -646,6 +646,7 @@ export async function createVille(api) {
             const mx = cx0 + px * 1.7 + fx * .25, mz = cz0 + pz * 1.7 + fz * .25; box(mx, 0, mz, .07, 1, .07, '#5a5f66'); box(mx, 1, mz, .34, .3, .44, ['#2f6fa8', '#3f8f4a', '#f2c230', '#b8443a'][Math.floor(R() * 4)], rot);
             const bx2 = cx0 - px * 2 + fx * .45, bz2 = cz0 - pz * 2 + fz * .45; box(bx2, 0, bz2, .55, .95, .6, R() < .5 ? '#2f7d3a' : '#4a4e57', rot); box(bx2, .95, bz2, .6, .06, .66, '#22252a', rot);
             if (R() < .55) { const tx2 = x - fx * 3.8 + px * 4.6, tz2 = z - fz * 3.8 + pz * 4.6; cyl(tx2, 0, tz2, .7, .25, '#9aa0aa'); cyl(tx2, .25, tz2, .6, 1.5, R() < .6 ? '#1d1f22' : '#eef0f2'); }
+            if (R() < .45) TREES.push([x - fx * 4.5 - px * 4.2, z - fz * 4.5 - pz * 4.2, .75 + R() * .3, 'banana', R() * 6.28]); /* bananier au fond du jardin, comme dans les cours antillaises */
             if (R() < .3 && parkedN < 16) { parkedN++; car(x + fx * 3.6 - px * 3.6, z + fz * 3.6 - pz * 3.6, CAR_PARK[Math.floor(R() * CAR_PARK.length)], rot + Math.PI / 2); } }
           placed.push([x, z, ty, rot, { wall: WALLS[Math.floor(R() * WALLS.length)], roof: ROOFS[Math.floor(R() * ROOFS.length)], shut: SHUT[Math.floor(R() * SHUT.length)] }]); solid(x, z, 10, 10); mapR(x, z, 9, 8, '#f6c9a0');
           if (R() < .6) palm(x + nx * -1 + tz * 6.5, z + nz * -1 - tx * 6.5, 5 + R() * 2); } } }
@@ -653,8 +654,8 @@ export async function createVille(api) {
     for (const q of placed) { const key = Math.floor(q[0] / 80) + ',' + Math.floor(q[1] / 80); (cells[key] = cells[key] || []).push(q); }
     for (const list of Object.values(cells)) { PARTS.op = []; for (const [x, z, ty, rot, tint] of list) houseModel(ty, x, z, tint, rot); const m = new THREE.Mesh(merge(PARTS.op), HMAT); m.castShadow = m.receiveShadow = true; scene.add(m); } PARTS.op = saved; }
   // 🍌 bananeraie (champ de bananiers en rangs) dans le grand terrain libre au cœur du quartier, comme dans les mornes de Basse-Terre
-  if (PC) { let n = 0; for (let gx = -232; gx <= -168; gx += 4.2) for (let gz = -48; gz <= -14; gz += 4.2) { const x = gx + (R() - .5) * 1.2, z = gz + (R() - .5) * 1.2; if (nearRoad(x, z, 4) || COLL.some(c => x + 1.5 > c[0] && x - 1.5 < c[2] && z + 1.5 > c[1] && z - 1.5 < c[3]) || n > 150) continue; n++;
-      const h = 2.2 + R() * .9; cyl(x, 0, z, .14, h, '#7c8a3a'); for (let l = 0; l < 6; l++) { const a = l / 6 * 6.283 + R() * .5; add('op', UNIT.box, x + Math.cos(a) * .75, h - .1, z + Math.sin(a) * .75, 1.7, .04, .5, l % 2 ? '#4f9a3a' : '#3f8a32', -a, 0, -.45); } if (R() < .35) ball(x + .25, h - .55, z, .22, '#5d7a2a', .8); solid(x, z, .5, .5); }
+  if (PC) { let n = 0; for (let gx = -232; gx <= -168; gx += 4.2) for (let gz = -48; gz <= -14; gz += 4.2) { const x = gx + (R() - .5) * 1.2, z = gz + (R() - .5) * 1.2; if (nearRoad(x, z, 4) || COLL.some(c => x + 1.5 > c[0] && x - 1.5 < c[2] && z + 1.5 > c[1] && z - 1.5 < c[3]) || n > 90) continue; n++;
+      TREES.push([x, z, .85 + R() * .35, MODELS.trees ? 'banana' : 'bush', R() * 6.28]); solid(x, z, .5, .5); }
     if (n) LABELS.push([-200, -32, '🍌 Bananeraie']); }
   // 🪧 signalisation à la française (code de la route) : panneaux de direction en flèche (blanc = local, marron = touristique),
   //    panneaux de confirmation après les carrefours, entrée/sortie d'agglomération « LES ALIZÉS » (EB10/EB20)
@@ -683,12 +684,27 @@ export async function createVille(api) {
     for (const g of list) { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); }
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('color', new THREE.BufferAttribute(C, 3)); G.computeBoundingSphere(); return G; }
   const city = new THREE.Mesh(merge(PARTS.op), new THREE.MeshLambertMaterial({ vertexColors: true })); city.castShadow = city.receiveShadow = true; scene.add(city);
-  const MATLC = {}, MATL = c => MATLC[c.getHexString()] || (MATLC[c.getHexString()] = new THREE.MeshLambertMaterial({ color: c }));
+  /* 🌬️ vent dans la végétation (d'après GPU Gems 3, ch. 16 « Crysis ») : flexion principale qui croît avec la hauteur (pied fixe),
+     phase différente par arbre, frémissement des feuilles en haut. Calculé dans le shader : aucun coût processeur. */
+  const WIND = { value: 0 };
+  function windify(m, bend = .12, amp = .045, leaf = .022) { m.onBeforeCompile = sh => { sh.uniforms.uWind = WIND;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+      #else
+        vec3 ip = vec3(0.0);
+      #endif
+      float hh = max(transformed.y, 0.0), bf = hh * ${bend.toFixed(3)} + 1.0; bf = bf * bf - 1.0;
+      float ph = dot(ip, vec3(0.13, 0.0, 0.17));
+      float sw = sin(uWind * 1.1 + ph) * 0.65 + sin(uWind * 2.27 + ph * 1.7) * 0.25 + sin(uWind * 0.37 + ph * 0.3) * 0.35;
+      transformed.x += sw * bf * ${amp.toFixed(3)}; transformed.z += sw * bf * ${(amp * .6).toFixed(3)};
+      transformed += objectNormal * sin(uWind * 7.9 + dot(transformed, vec3(3.1, 2.3, 1.7)) + ph) * ${leaf.toFixed(3)} * smoothstep(1.2, 3.5, hh);`); }; m.customProgramCacheKey = () => 'wind' + bend + amp + leaf; return m; }
+  const MATLC = {}, MATL = (c, ds) => MATLC[c.getHexString() + (ds ? 'd' : '')] || (MATLC[c.getHexString() + (ds ? 'd' : '')] = windify(new THREE.MeshLambertMaterial({ color: c, side: ds ? THREE.DoubleSide : THREE.FrontSide })));
   if (MODELS.trees && TREES.length) { const byK = {}; for (const t of TREES) (byK[t[3]] = byK[t[3]] || []).push(t);
     for (const [k, list] of Object.entries(byK)) { const node = MODELS.trees.scene.getObjectByName(k); if (!node) continue; const meshes = []; node.traverse(o => { if (o.isMesh) meshes.push(o); });
       const cells = {}; for (const t of list) { const key = Math.floor(t[0] / 60) + ',' + Math.floor(t[1] / 60); (cells[key] = cells[key] || []).push(t); } // par zones de 60 m : seules les zones à l'écran sont dessinées
-      for (const cl of Object.values(cells)) for (const o of meshes) { const im = new THREE.InstancedMesh(o.geometry, MATL(o.material.color), cl.length); cl.forEach(([x, z, sc, , ry], i) => { _q.setFromEuler(_e.set(0, ry, 0)); _m.compose(new THREE.Vector3(x, cl[i][5] ?? groundY(x, z), z), _q, new THREE.Vector3(sc, sc, sc)); im.setMatrixAt(i, _m); }); im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true; scene.add(im); } } }
-  if (MODELS.palm) { const parts = []; MODELS.palm.scene.updateMatrixWorld(true); MODELS.palm.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone().applyMatrix4(o.matrixWorld); parts.push([g, new THREE.MeshLambertMaterial({ color: o.material.color, side: THREE.DoubleSide })]); } });
+      for (const cl of Object.values(cells)) for (const o of meshes) { const im = new THREE.InstancedMesh(o.geometry, MATL(o.material.color, k === 'banana'), cl.length); cl.forEach(([x, z, sc, , ry], i) => { _q.setFromEuler(_e.set(0, ry, 0)); _m.compose(new THREE.Vector3(x, cl[i][5] ?? groundY(x, z), z), _q, new THREE.Vector3(sc, sc, sc)); im.setMatrixAt(i, _m); }); im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true; scene.add(im); } } }
+  if (MODELS.palm) { const parts = []; MODELS.palm.scene.updateMatrixWorld(true); MODELS.palm.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone().applyMatrix4(o.matrixWorld); parts.push([g, windify(new THREE.MeshLambertMaterial({ color: o.material.color, side: THREE.DoubleSide }), .09, .05, .03)]); } });
     const PL = PALMS.map(([x, z, h]) => [x, z, h / 7.5 * (.9 + R() * .2), R() * 6.28]), cells = {}; for (const t of PL) { const k = Math.floor(t[0] / 60) + ',' + Math.floor(t[1] / 60); (cells[k] = cells[k] || []).push(t); } // par zones : seules celles à l'écran sont dessinées
     for (const cl of Object.values(cells)) for (const [g, m] of parts) { const im = new THREE.InstancedMesh(g, m, cl.length); cl.forEach(([x, z, sc, ry], i) => { _q.setFromEuler(_e.set(0, ry, 0)); _m.compose(new THREE.Vector3(x, groundY(x, z), z), _q, new THREE.Vector3(sc, sc, sc)); im.setMatrixAt(i, _m); }); im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true; scene.add(im); } }
   else { const saved = PARTS.op; const variants = [[7.5, .14], [7.5, .3], [7.5, .45], [7.5, .22]].map(([h, l]) => { PARTS.op = []; palmGeo(h, l); return merge(PARTS.op); }); PARTS.op = saved;
@@ -1451,7 +1467,7 @@ export async function createVille(api) {
       for (const c2 of CARS) if (c2 !== c && c2.route === c.route) { const q2 = pathPos(c2.route, c2.d); const ox = q2.x - q.x, oz = q2.z - q.z; const a2 = ox * fx + oz * fz; if (a2 > 0 && a2 < 7 && Math.abs(ox * fz - oz * fx) < 1.5) block = true; }
       c.cur = lerp(c.cur, block ? 0 : c.v, Math.min(1, dt * (block ? 6 : 1.5))); c.d += c.cur * dt; c.g.position.set(q.x, 0, q.z); let dr = q.r - c.g.rotation.y; while (dr > Math.PI) dr -= 2 * Math.PI; while (dr < -Math.PI) dr += 2 * Math.PI; c.g.rotation.y += dr * Math.min(1, dt * 8); }
     // mer et bateaux
-    if (frameN % (LOW ? 4 : 2) === 0) { const p = seaG.attributes.position.array, t = now / 1000; for (let i = 0; i < p.length; i += 3) p[i + 1] = seaBase[i + 1] + Math.sin(seaBase[i] * .08 + t * 1.3) * .25 + Math.cos(seaBase[i + 2] * .1 + t * .9) * .2; seaG.attributes.position.needsUpdate = true; seaG.computeVertexNormals(); } waterN.offset.set((now / 1000 * .004) % 1, (now / 1000 * .0027) % 1); stepSteam(now / 1000);
+    if (frameN % (LOW ? 4 : 2) === 0) { const p = seaG.attributes.position.array, t = now / 1000; for (let i = 0; i < p.length; i += 3) p[i + 1] = seaBase[i + 1] + Math.sin(seaBase[i] * .08 + t * 1.3) * .25 + Math.cos(seaBase[i + 2] * .1 + t * .9) * .2; seaG.attributes.position.needsUpdate = true; seaG.computeVertexNormals(); } waterN.offset.set((now / 1000 * .004) % 1, (now / 1000 * .0027) % 1); stepSteam(now / 1000); WIND.value = now / 1000;
     { const rw = DYN.proj.roue; if (rw.visible) { rw.userData.spin.rotation.z += dt * .12; rw.userData.spin.children.forEach(c => { if (c.userData.cab) c.rotation.z = -rw.userData.spin.rotation.z; }); } }
     { const fg = DYN.proj.feu; if (fg.visible && (curHour > 20 || curHour < 1)) { const F = fg.userData.fw, P = F.pts.attributes.position.array, C = F.pts.attributes.color.array; if (Math.random() < dt * 1.2 && F.bursts.length < 5) F.bursts.push({ x: (Math.random() - .5) * 60, y: 22 + Math.random() * 14, z: (Math.random() - .5) * 10, t: 0, c: new THREE.Color().setHSL(Math.random(), 1, .6), s: Math.random() * 1000 });
         let n = 0; F.bursts = F.bursts.filter(b => (b.t += dt) < 2.2); for (const b of F.bursts) for (let i = 0; i < 120 && n < F.N; i++, n++) { const a = (i * 2.399 + b.s), el = Math.acos(1 - 2 * ((i + .5) / 120)), r = b.t * 9 * (1 - b.t * .2); P[n * 3] = b.x + Math.sin(el) * Math.cos(a) * r; P[n * 3 + 1] = b.y + Math.cos(el) * r - b.t * b.t * 2; P[n * 3 + 2] = b.z + Math.sin(el) * Math.sin(a) * r; const f = Math.max(0, 1 - b.t / 2.2); C[n * 3] = b.c.r * f; C[n * 3 + 1] = b.c.g * f; C[n * 3 + 2] = b.c.b * f; }
