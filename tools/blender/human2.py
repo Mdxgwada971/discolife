@@ -79,10 +79,12 @@ def build(hair_max, fname):
     for side, nm in ((-1, 'LegL'), (1, 'LegR')):
         x = .095 * side
         pts = [Vector((x, 0, .96)), Vector((x * 1.02, -.005, .74)), Vector((x * 1.0, -.012, .5)), Vector((x * .98, .008, .32)), Vector((x * .96, 0, .1))]
-        leg = skin_chain(nm + '_l', pts, [(.094, .098), (.078, .082), (.058, .062), (.06, .066), (.04, .044)], M['pants'])
+        thigh = skin_chain(nm + '_l', pts[:3], [(.094, .098), (.078, .082), (.06, .064)], M['pants'])
+        shin = skin_chain(nm + '_k', [pts[2] + Vector((0, 0, .03)), pts[2], pts[3], pts[4]], [(.058, .062), (.058, .062), (.06, .066), (.04, .044)], M['pants'])
         shoe = skin_chain(nm + '_s', [Vector((x * .96, .04, .05)), Vector((x * .96, -.02, .055)), Vector((x * .96, -.1, .04)), Vector((x * .96, -.13, .032))], [(.045, .045), (.05, .055), (.047, .04), (.036, .028)], M['shoe'])
         sole = skin_chain(nm + '_o', [Vector((x * .96, .06, .012)), Vector((x * .96, -.14, .012))], [(.044, .012), (.04, .012)], M['sole'], sub=1)
-        o = join([leg, shoe, sole], nm); set_origin(o, Vector((x, 0, .94))); parts.append(o)
+        o = join([thigh], nm); set_origin(o, Vector((x, 0, .94))); parts.append(o)
+        kn = join([shin, shoe, sole], 'Shin' + nm[-1]); set_origin(kn, pts[2]); kn.parent = o; kn.matrix_parent_inverse = o.matrix_world.inverted(); parts.append(kn)
     # 3) bassin (pantalon) + buste (t-shirt) : taille marquée, poitrine, épaules ; cou
     hips = skin_chain('T_hips', [Vector((0, .005, .9)), Vector((0, .0, .97)), Vector((0, .0, 1.04))], [(.138, .1), (.145, .102), (.142, .098)], M['pants'])
     chest = skin_chain('T_chest', [Vector((0, 0, .955)), Vector((0, -.005, 1.12)), Vector((0, -.012, 1.27)), Vector((0, -.005, 1.38)), Vector((0, .005, 1.45))],
@@ -94,12 +96,14 @@ def build(hair_max, fname):
     for side, nm in ((-1, 'ArmL'), (1, 'ArmR')):
         sx = side
         sh = Vector((.2 * sx, .005, 1.415)); el = Vector((.245 * sx, .028, 1.14)); wr = Vector((.262 * sx, -.004, .895))
-        arm = skin_chain(nm + '_a', [sh, sh.lerp(el, .5), el, el.lerp(wr, .45), wr], [(.058, .062), (.05, .053), (.039, .041), (.04, .039), (.028, .032)], M['skin'])
+        arm = skin_chain(nm + '_a', [sh, sh.lerp(el, .5), el], [(.058, .062), (.05, .053), (.04, .042)], M['skin'])
+        fore = skin_chain(nm + '_fo', [el + Vector((0, 0, .02)), el, el.lerp(wr, .45), wr], [(.04, .042), (.039, .041), (.04, .039), (.028, .032)], M['skin'])
         sleeve = skin_chain(nm + '_s', [sh + Vector((-.045 * sx, 0, .015)), sh, sh.lerp(el, .3), sh.lerp(el, .5)], [(.045, .055), (.06, .063), (.059, .061), (.056, .058)], M['shirt'])
         palm = skin_chain(nm + '_h', [wr + Vector((0, 0, -.005)), wr + Vector((0, -.004, -.075))], [(.017, .036), (.016, .04)], M['skin'], sub=1)
         fingers = [skin_chain(nm + '_f%d' % k, [wr + Vector((0, -.03 + k * .02, -.075)), wr + Vector((.004 * sx, -.032 + k * .021, -.115 - (.008 if k in (1, 2) else 0))), wr + Vector((.012 * sx, -.033 + k * .021, -.15 - (.012 if k in (1, 2) else 0)))], [(.0085, .0085), (.0075, .0075), (.0065, .0065)], M['skin'], sub=1) for k in range(4)]
         thumb = skin_chain(nm + '_t', [wr + Vector((-.006 * sx, -.03, -.03)), wr + Vector((-.006 * sx, -.05, -.065)), wr + Vector((-.002 * sx, -.055, -.09))], [(.011, .011), (.009, .009), (.008, .008)], M['skin'], sub=1)
-        o = join([arm, sleeve, palm, *fingers, thumb], nm); set_origin(o, sh); parts.append(o)
+        o = join([arm, sleeve], nm); set_origin(o, sh); parts.append(o)
+        fa = join([fore, palm, *fingers, thumb], 'Fore' + nm[-1]); set_origin(fa, el); fa.parent = o; fa.matrix_parent_inverse = o.matrix_world.inverted(); parts.append(fa)
     # 5) tête : crâne sculpté, yeux (blanc + iris), paupières, sourcils, nez, lèvres, oreilles
     hc = HEAD_C; head = head_mesh(M)
     eyes = []
@@ -119,10 +123,47 @@ def build(hair_max, fname):
     parts += keep
     for p in parts:
         for poly in p.data.polygons: poly.use_smooth = True
+    # UV en projection « boîte » (en mètres) pour les textures de tissu et de peau, et occlusion ambiante cuite dans les couleurs de sommets
+    # (aisselles, cou, entrejambe, plis plus sombres : c'est ce qui donne du volume aux personnages de jeu)
+    from mathutils.bvhtree import BVHTree
+    bpy.context.view_layer.update()
+    bm_all = bmesh.new()
+    for p in parts:
+        tmp = p.data.copy(); tmp.transform(p.matrix_world); bm_all.from_mesh(tmp); bpy.data.meshes.remove(tmp)
+    tree = BVHTree.FromBMesh(bm_all)
+    import random as _r; rr = _r.Random(3); dirs = []
+    while len(dirs) < 14:
+        v = Vector((rr.uniform(-1, 1), rr.uniform(-1, 1), rr.uniform(-1, 1)))
+        if .1 < v.length <= 1: dirs.append(v.normalized())
+    for p in parts:
+        me = p.data; mw = p.matrix_world; nm3 = mw.to_3x3().inverted().transposed()
+        if not me.uv_layers: me.uv_layers.new(name='UVMap')
+        uv = me.uv_layers.active.data
+        for poly in me.polygons:
+            n = poly.normal; ax = max(range(3), key=lambda i: abs(n[i]))
+            for li in poly.loop_indices:
+                co = mw @ me.vertices[me.loops[li].vertex_index].co
+                u, v = ((co.y, co.z) if ax == 0 else (co.x, co.z) if ax == 1 else (co.x, co.y))
+                uv[li].uv = (u * 4, v * 4)
+        ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+        for v in me.vertices:
+            w = mw @ v.co; nrm = (nm3 @ v.normal).normalized(); occ = 0; cnt = 0
+            for d in dirs:
+                if d.dot(nrm) <= 0: d = -d
+                cnt += 1
+                hit = tree.ray_cast(w + nrm * .004, d, .22)
+                if hit[0] is not None: occ += 1 - min(1, hit[3] / .22)
+            a = 1 - .75 * occ / max(1, cnt); ca.data[v.index].color = (a, a, a, 1)
+        me.color_attributes.active_color = ca
+    bm_all.free()
     root = bpy.data.objects.new('Human', None); bpy.context.collection.objects.link(root)
-    for p in parts: p.parent = root
+    for p in parts:
+        if p.parent is None: p.parent = root
     print(fname, {p.name: len(p.data.polygons) for p in parts if not p.name.startswith('Hair_')})
-    BM.export(os.path.join(OUT, fname), [root, *parts])
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in [root, *parts]: o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, fname), export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_animations=False, export_materials='EXPORT', export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+    print('->', fname, os.path.getsize(os.path.join(OUT, fname)) // 1024, 'Ko')
 
 
 if __name__ == '__main__':

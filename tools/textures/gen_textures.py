@@ -110,5 +110,31 @@ def sand():
     save('sand', rgb, h, 2)
 
 
+# 6) tissus et peau des personnages (gris neutre : le jeu les teinte avec la couleur choisie)
+def knit():
+    """jersey de coton (t-shirt) : mailles en V fines + légers plis doux."""
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float64); k = 2 * np.pi * 64 / N
+    v = np.abs(np.sin(xx * k / 2)) * .5 + .5 * (np.sin(yy * k + np.abs(np.sin(xx * k / 2)) * 2.2) * .5 + .5)
+    fold = fbm(2.6, 2, seed=40); fib = fbm(.4, 150, seed=41)
+    g = .82 + .1 * v + .06 * (fold - .5) + .04 * (fib - .5)
+    save('knit', np.dstack([g, g, g]), v * .6 + fold * .8, 2.5)
+
+
+def denim():
+    """toile de jean : sergé diagonal, fils clairs/foncés, usure."""
+    yy, xx = np.mgrid[0:N, 0:N].astype(np.float64); k = 2 * np.pi * 96 / N
+    tw = np.sin((xx + yy) * k) * .5 + .5; slub = fbm(.8, 40, seed=42); wear = fbm(2.3, 2, seed=43)
+    g = .62 + .2 * tw + .1 * (slub - .5) + .14 * np.clip(wear - .6, 0, 1)
+    save('denim', np.dstack([g, g, g * 1.02]), tw * .7 + slub * .3, 3)
+
+
+def skin():
+    """grain de peau : pores fins, légère variation (taches, rougeurs) — très subtil."""
+    pores = rng.random((N, N)) > .985; micro = fbm(.5, 120, seed=44); blot = fbm(2.2, 3, seed=45)
+    g = .94 + .05 * (micro - .5) - .05 * pores + .04 * (blot - .5)
+    rgb = np.dstack([g * 1.0, g * .985, g * .975])
+    save('skin', rgb, micro * .5 - pores * .6, 1.2)
+
+
 if __name__ == '__main__':
-    asphalt(); pavers(); grass(); rock(); sand()
+    asphalt(); pavers(); grass(); rock(); sand(); knit(); denim(); skin()
