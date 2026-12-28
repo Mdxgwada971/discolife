@@ -636,7 +636,7 @@ export async function createVille(api) {
   // 🏘️ quartiers vivants (PC) : cases créoles et villas des voisins le long des rues qui tournent — pas de quadrillage,
   //    retraits et orientations un peu irréguliers comme dans un vrai quartier antillais
   if (MODELS.houses && PC) { let parkedN = 0; const G = GRASSP.ile, V = VOLCAN, placed = [], TY = ['case3', 'case3', 'case4', 'case4', 'maison5', 'villa6', 'villa7'];
-    const SIGN_SPOTS = [[-94, 13], [-105, -11], [-116, 8], [-280, -11], [-106, 57], [112, 41], [224, 72], [243, 60], [-122, 10], [-118, 91], [121, 44], [-124, 14], [-112, -6], [-104, 76], [-288, -14], [94, 50], [-258, -14]]; /* les maisons laissent la place aux panneaux */
+    const SIGN_SPOTS = [[-94, 13], [-105, -11], [-116, 8], [-280, -11], [-106, 57], [112, 41], [224, 72], [243, 60], [-122, 10], [-118, 91], [121, 44], [-124, 14], [-112, -6], [-104, 76], [-288, -14], [94, 50], [-258, -14], [-128, .5], [-152, 79.5]]; /* les maisons laissent la place aux panneaux et aux arrêts de bus */
     const okH = (x, z) => !SIGN_SPOTS.some(([a, b]) => Math.hypot(a - x, b - z) < 9) && [[6, 6], [6, -6], [-6, 6], [-6, -6]].every(([u, v]) => inPoly(G, x + u, z + v)) && !LOTS.some(l => Math.hypot(l.cx - x, l.cz - z) < 16) && !placed.some(q => Math.hypot(q[0] - x, q[1] - z) < 15.5) && !nearRoad(x, z, 6.2) && Math.hypot(x - V.x, z - V.z) > V.r * 1.18 + 8 && !COLL.some(c => x + 6 > c[0] && x - 6 < c[2] && z + 6 > c[1] && z - 6 < c[3]) && (Math.abs(x) > 96 || Math.abs(z) > 96);
     for (const ci of [1, 4, 5, 0, 3]) { const C = CURV[ci], P = C.pts, n = P.length, m = C.closed ? n : n - 1;
       for (let i = 0; i < m; i++) { const a = P[i], b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l;
@@ -670,6 +670,15 @@ export async function createVille(api) {
   dirSign(112, 41, -Math.PI / 2, [['Circuit des Alizés', 0, 'b'], ['Pointe des Châteaux', 0, 'b']]);
   dirSign(224, 72, -Math.PI / 2, [['Circuit des Alizés', -1, 'b'], ['Pointe des Châteaux', 0, 'b']]);
   dirSign(243, 60, Math.PI / 2, [['Circuit des Alizés', 1, 'b'], ['Les Alizés · centre', 0, 'w']]);
+  /* mobilier urbain du centre (comme dans les bourgs de Guadeloupe) : potelets aux passages piétons, corbeilles à chaque coin de rue */
+  for (const gx of GRID) for (const gz of GRID) { if (Math.abs(gx) === 80 && Math.abs(gz) === 80) continue;
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { for (const q of [3.4, 7.2]) { for (const [px, pz] of [[gx + sx * 4.55, gz + sz * q], [gx + sx * q, gz + sz * 4.55]]) { if (Math.abs(px) > 84 || Math.abs(pz) > 84) continue; cyl(px, .16, pz, .055, .85, '#4a4e55'); cyl(px, .82, pz, .057, .06, '#e9e9e9'); } }
+      const bx = gx + sx * 5.6, bz = gz + sz * 5.6; if (Math.abs(bx) < 84 && Math.abs(bz) < 84 && (gx + gz + sx) % 80 === 0) { cyl(bx, .16, bz, .2, .75, '#2f6b3a'); cyl(bx, .9, bz, .22, .05, '#25552f'); } } }
+  /* abribus avec banc, plan du réseau et poteau d'arrêt */
+  for (const [x, z, ry] of [[-128, .5, 0], [-152, 79.5, 0]]) { const c = Math.cos(ry), sn = Math.sin(ry), P = (a, b) => [x + a * c + b * sn, z - a * sn + b * c];
+    box(x, 0, z, 3.6, .08, 1.6, '#b9b6ae', ry); for (const a of [-1.7, 1.7]) { const [px, pz] = P(a, -.65); box(px, 0, pz, .08, 2.4, .08, '#5a5f66'); } box(...P(0, .1).slice(0, 1), 2.4, P(0, .1)[1], 3.8, .08, 1.7, '#5a5f66', ry);
+    box(...P(0, -.72).slice(0, 1), .1, P(0, -.72)[1], 3.4, 2.1, .04, '#bfe0ea', ry); box(...P(0, -.45).slice(0, 1), .45, P(0, -.45)[1], 2.4, .08, .4, '#8a5a32', ry); for (const a of [-1, 1]) { const [px, pz] = P(a, -.45); box(px, 0, pz, .08, .45, .3, '#5a5f66', ry); }
+    const [sx2, sz2] = P(2.3, .6); cyl(sx2, 0, sz2, .04, 2.6, '#a9adb3'); plate((g, W, H) => { g.fillStyle = '#1f4e9c'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${H * .5}px system-ui`; g.fillText('BUS', W / 2, H * .55); }, sx2, 2.4, sz2, .5, .5, ry, 128); LABELS.push([x, z - 3, '🚌 Arrêt de bus']); solid(x, z, 3.8, 1.8); }
   /* plaques de rue (émail bleu, liseré blanc) aux carrefours */
   for (const [x, z, ry, t] of [[-124, 14, -Math.PI / 2, 'Rue des Flamboyants'], [-112, -6, Math.PI / 2, 'Route des Flamboyants'], [-104, 76, Math.PI, 'Boulevard du Lagon'], [-288, -14, Math.PI / 2, 'Route du Tour du Volcan'], [94, 50, -Math.PI / 2, 'Route de la Pointe'], [-258, -14, Math.PI / 2, 'Rue des Flamboyants']]) {
     cyl(x, 0, z, .04, 2.45, '#a9adb3'); box(x - Math.sin(ry) * .01, 2.09, z - Math.cos(ry) * .01, 1.32, .34, .02, '#8f949b', ry); plate((g, W, H) => { g.fillStyle = '#1f4e9c'; g.fillRect(0, 0, W, H); g.strokeStyle = '#fff'; g.lineWidth = H * .07; g.strokeRect(H * .08, H * .08, W - H * .16, H - H * .16); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; fitText(g, t, W * .86, H * .46, 800); g.fillText(t, W / 2, H / 2 + 1); }, x + Math.sin(ry) * .05, 2.25, z + Math.cos(ry) * .05, 1.3, .32, ry, 256); }
