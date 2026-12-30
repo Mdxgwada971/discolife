@@ -170,6 +170,7 @@ export const UNLOCK = { job: { maire: 1, pecheur: 1, serveur: 1, medecin: 1, inf
 export const lotLevel = () => 1; // tous les terrains sont achetables dès le village (Warren, 30/12/2026)
 // maisons de plage en nombre limité (la limite monte avec le niveau) ; les maisons chères ne s'améliorent pas à fond tout de suite
 export const BEACH_MAX = [2, 2, 3, 3, 4, 5, 6, 6];
+export const PREM_MAX = [3, 4, 5, 6, 7, 8, 8, 8]; // boulevard du Lagon (8 terrains) : limité aussi, mais moins ; rue des Flamboyants : libre
 export const houseCap = (h, lv) => h.beach ? Math.min(9, lv + 2) : h.prem ? Math.min(9, lv + 4) : 9;
 const PROJ_LV = { statue: 3, kiosque: 5, roue: 7, piscine: 7, feu: 8 };
 const CITY_DAY_CAP = 150; // points d'activité max par joueur et par jour (les dons et les dépenses du maire ne sont pas plafonnés)
@@ -208,6 +209,7 @@ export function installVille(House) {
     V() {
       const v = this.world.ville = this.world.ville || { jobs: {}, bonus: null, duty: {}, news: [] };
       if (!v.city) this.cityReset1(v);
+      if (!v.city.comp1) this.cityComp1(v);
       const now = Date.now(); let changed = false;
       for (const [id, j] of Object.entries(v.jobs)) {
         const gone = !this.profiles[id] || !J[j.k] || now - (j.w || j.t) > IDLE || (j.k === 'maire' && now - j.t > MANDAT);
@@ -248,7 +250,7 @@ export function installVille(House) {
     // 🏗️ niveaux de ville
     city() { const v = this.world.ville; return v.city = v.city || { n: 1, pts: 0, top: {} }; },
     cityLv() { return this.city().n; },
-    cityPublic() { const v = this.V(), C = this.city(), E = v.eco || { houses: {}, stands: {} }; return { niveau: C.n, points: C.pts, prochain: (CITY[C.n] || [null])[0], nouveauDepart: C.reset1 ? new Date(C.reset1).toISOString() : null, rembourses: C.refund || null, maisons: Object.keys(E.houses || {}).length, stands: Object.keys(E.stands || {}).length }; },
+    cityPublic() { const v = this.V(), C = this.city(), E = v.eco || { houses: {}, stands: {} }; return { niveau: C.n, points: C.pts, prochain: (CITY[C.n] || [null])[0], nouveauDepart: C.reset1 ? new Date(C.reset1).toISOString() : null, rembourses: C.refund || null, dedommages: (C.comp1Done || []).length, maisons: Object.keys(E.houses || {}).length, stands: Object.keys(E.stands || {}).length }; },
     cityAdd(p, n, free) { n = Math.max(0, Math.round(n)); if (!n) return; const C = this.city();
       if (p && !free) { const s = this.vilP(p), d = parisDay(); if (s.cpDay !== d) { s.cpDay = d; s.cpN = 0; } n = Math.min(n, CITY_DAY_CAP - s.cpN); if (n <= 0) return; s.cpN += n; const MB = this.world.ville.mairie; if (MB && MB.boost > Date.now()) n *= 2; } // 🏗️ grand chantier du maire : activités ×2
       C.pts += n; if (p) C.top[p.id] = (C.top[p.id] || 0) + n; let up = false;
@@ -259,6 +261,12 @@ export function installVille(House) {
       if (up) { this.save(); this.villeBcast(); } },
     cityView(p) { const C = this.city(), s = p ? (p.vil || {}) : {}, top = Object.entries(C.top).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, c]) => [(this.profiles[id] || {}).name || '?', c]);
       return { n: C.n, pts: C.pts, list: CITY, ages: AGES, unlock: UNLOCK, beachMax: BEACH_MAX[C.n - 1], caps: { beach: Math.min(9, C.n + 2), prem: Math.min(9, C.n + 4) }, top, mine: p ? C.top[p.id] || 0 : 0, today: s.cpDay === parisDay() ? s.cpN || 0 : 0, cap: CITY_DAY_CAP }; },
+    cityComp1(v) { // 30/12/2026, demandé par Warren : MD et Kuma perdent leur maison et reçoivent 50 000 🪙 de dédommagement (une seule fois)
+      v.city.comp1 = Date.now(); const E = v.eco = v.eco || { houses: {}, stands: {}, proj: {} }, done = [];
+      for (const nm of ['md', 'kuma']) { const L = Object.values(this.profiles).filter(p => String(p.name || '').trim().toLowerCase() === nm); if (L.length !== 1) { console.log('dédommagement', nm, L.length, 'profil(s) trouvé(s)'); continue; }
+        const p = L[0], s = this.vilP(p); if (s.house !== undefined && s.house !== null) delete E.houses[s.house]; for (const [i, id] of Object.entries(E.houses)) if (id === p.id) delete E.houses[i];
+        s.house = null; s.hl = 0; s.spent = 0; p.coins += 50000; s.refund1 = 50000; s.refundTxt = 'Nouveau départ de la ville : ta maison a été retirée et tu reçois **50 000 🪙 de dédommagement**. Choisis ton nouveau terrain quand tu veux !'; done.push(p.name); }
+      v.city.comp1Done = done; this.save(); },
     cityReset1(v) { // 🏗️ nouveau départ : sauvegarde complète, remboursement de tout ce qui a été dépensé en ville, l'île repart au niveau 1
       v.city = { n: 1, pts: 0, top: {}, reset1: Date.now() }; const E = v.eco || { houses: {}, stands: {}, proj: {} }, st = this.ctx.storage, refunds = {};
       const add = (id, n) => { if (id && n > 0) refunds[id] = (refunds[id] || 0) + Math.round(n); };
@@ -345,7 +353,7 @@ export function installVille(House) {
         ...(isMayor ? { inf: MM.inf, earned: MM.earned, cd: MM.evCd, policyT: MM.policyT || 0, decT: MM.decT || 0, primeT: MM.primeT || 0, boostCd: MM.boostCd || 0, defs: { ranks: M_RANKS, beach: M_BEACH, events: M_EVENTS, decor: M_DECOR, sal: M_SAL_COST, themes: M_THEMES } } : {}) };
       const circuit = { top: ((v.circuit || {}).top || []).map(r => [r[0], r[1], r[2]]), me: s.lapBest || 0 };
       return { city: this.cityView(p), race: this.vRaceView(), circuit, mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: HLEVELS, hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)) },
-        me: { refund1: s.refund1 || 0, tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car && this.vVip(p), vip: this.vVip(p), garageCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
+        me: { refund1: s.refund1 || 0, refundTxt: s.refundTxt || '', tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car && this.vVip(p), vip: this.vVip(p), garageCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
     },
     villeBcast() { for (const ws of this.sockets()) { const id = this.att(ws).id; if (id && this.profiles[id]) this.send(ws, { t: 'ville', s: this.villeView(this.profiles[id]) }); } },
     villeTo(ws, p, dlg) { this.send(ws, { t: 'ville', s: this.villeView(p), ...(dlg ? { dlg } : {}) }); },
@@ -429,6 +437,7 @@ export function installVille(House) {
       if (m.a === 'devinf' && this.env.DEV) { this.mGain(300); this.save(); return this.villeTo(ws, p); } // test local uniquement
       if (m.a === 'devlvl' && this.env.DEV) { const C = this.city(); C.n = Math.max(1, Math.min(8, +m.n || 1)); C.pts = CITY[C.n - 1][0]; this.save(); this.villeBcast(); return; } // test local uniquement
       if (m.a === 'devev' && this.env.DEV) { const M = this.mairie(); M.ev = { k: String(m.k), end: Date.now() + 15 * 60e3, seen: [] }; this.vBcastTown({ t: 'vev', k: M.ev.k, end: M.ev.end }); this.villeBcast(); return; } // test local uniquement
+      if (m.a === 'devcomp' && this.env.DEV) { delete this.world.ville.city.comp1; this.V(); this.villeBcast(); return; } // test local uniquement
       if (m.a === 'devreset' && this.env.DEV) { delete this.world.ville.city; this.V(); this.villeBcast(); return; } // test local uniquement
       if (m.a === 'devcoins' && this.env.DEV) { p.coins += 100000; this.pushProf(p); return this.villeTo(ws, p); } // test local uniquement
       if (m.a === 'leave') { delete this.vPos()[a.id]; this.vBcastTown({ t: 'vleave', id: a.id }); return; }
@@ -437,7 +446,7 @@ export function installVille(House) {
       const v = this.V(), s = this.vilP(p), now = Date.now(), mine = v.jobs[p.id];
       switch (m.a) {
         case 'sync': return this.villeTo(ws, p);
-        case 'refundSeen': delete s.refund1; this.save(); return;
+        case 'refundSeen': delete s.refund1; delete s.refundTxt; this.save(); return;
         case 'take': {
           const k = String(m.job || ''); const d = J[k]; if (!d) return;
           { const lk = UNLOCK.job[k] || 1; if (lk > this.cityLv()) return this.villeTo(ws, p, cityLock(lk, `Le métier ${d.e} ${d.n.toLowerCase()}`)); }
@@ -507,7 +516,7 @@ export function installVille(House) {
           s.wear[m.slot] = +m.i; this.pushProf(p); this.save(); return this.villeTo(ws, p); }
         case 'wear': { s.wear = s.wear || {}; if (!WEAR[m.slot]) return; if (m.i === null || m.i === undefined) delete s.wear[m.slot]; else if ((s.own || []).includes(m.slot + ':' + (+m.i))) s.wear[m.slot] = +m.i; this.pushProf(p); this.save(); return this.villeTo(ws, p); }
         // ---------------------------------------------------------------- 🏠 maisons
-        case 'buyHouse': { const i = +m.i, h = HOUSES[i]; const E = this.villeEco(); if (!h) return; if (h.beach) { const lvC = this.cityLv(), mx = BEACH_MAX[lvC - 1], n = HOUSES.filter((x, k) => x.beach && E.houses[k]).length; if (n >= mx) { const nx = BEACH_MAX.findIndex(v => v > n) + 1; return this.villeTo(ws, p, { who: '🏖️ Maisons de plage', text: `Les maisons de plage sont limitées : **${mx}** pour l'instant, et elles sont toutes prises.${nx ? ` Il y en aura plus au **niveau ${nx} de la ville** (${CITY[nx - 1][1]} ${CITY[nx - 1][2]}).` : ''} Les terrains de la rue des Flamboyants et du boulevard du Lagon sont libres !` }); } }
+        case 'buyHouse': { const i = +m.i, h = HOUSES[i]; const E = this.villeEco(); if (!h) return; if (h.beach || h.prem) { const lvC = this.cityLv(), T = h.beach ? BEACH_MAX : PREM_MAX, mx = T[lvC - 1], n = HOUSES.filter((x, k) => (h.beach ? x.beach : (x.prem && !x.beach)) && E.houses[k]).length, nm = h.beach ? 'maisons de plage' : 'maisons du boulevard du Lagon'; if (n >= mx) { const nx = T.findIndex(v => v > n) + 1; return this.villeTo(ws, p, { who: h.beach ? '🏖️ Maisons de plage' : '🏠 Boulevard du Lagon', text: `Les ${nm} sont limitées : **${mx}** pour l'instant, et elles sont toutes prises.${nx ? ` Il y en aura plus au **niveau ${nx} de la ville** (${CITY[nx - 1][1]} ${CITY[nx - 1][2]}).` : ''} Les terrains de la rue des Flamboyants sont libres !` }); } }
           if (!this.vNear(a.id, [h.x, h.z], 5)) return this.villeTo(ws, p, { who: '🟫 Terrain à vendre', text: 'Va devant le terrain pour l\'acheter.' });
           if (E.houses[i]) return this.villeTo(ws, p, { who: '🏠 Maison', text: 'Cette maison a déjà un propriétaire.' });
           if (s.house !== undefined && s.house !== null) return this.villeTo(ws, p, { who: '🏠 Agence immobilière', text: 'Tu as déjà une maison. Revends-la d\'abord (à moitié prix) si tu veux déménager.' });
