@@ -475,7 +475,7 @@ export async function createVille(api) {
   // ⛰️ « La Soufrière » : vrai volcan antillais — large base couverte de forêt tropicale, savane d'altitude, dôme de lave
   //    nu et raide au sommet (roche grise et ocre, soufre jaune), fumerolles qui fument et chapeau de nuages
   const VOLC_H = (() => { const V = VOLCAN, H = V.h * .72 + 4, rad = a => V.r * 1.2 * (1 + .05 * Math.sin(a * 3 + 1) + .03 * Math.sin(a * 7 + 2) + .015 * Math.sin(a * 13)); /* base large (piémont) qui s'arrête avant la route du Tour du Volcan */
-    const prof = t => { const u = Math.min(1, t), ss = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k), massif = Math.pow(1 - u, 1.5) * (1 - .12 * ss((u - .8) / .2)), dome = u < .2 ? 1 - .1 * Math.pow(u / .2, 2) : .9 * (1 - ss((u - .2) / .17)); return .5 * massif + .5 * dome; }; /* massif aux flancs creusés (concaves) + dôme trapu à flancs raides et sommet plat, comme La Soufrière */ /* massif large + dôme tronqué à flancs raides et sommet plat (« La Découverte ») */
+    const prof = t => { const u = Math.min(1, t), ss = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k); if (u < .3) return .6 + .35 * ss((u - .1) / .2); if (u < .35) return .95; return .95 * Math.pow((1 - u) / .65, 1.55); }; /* vrai volcan : cône aux flancs creusés, sommet plat (rebord) et cratère creux au milieu (fond à 60 % de la hauteur) */
     const rav = (a, t) => (t > .3 && t < .97 ? Math.sin(Math.PI * (t - .3) / .67) : 0) * (Math.pow(Math.abs(Math.sin(a * 8 + t * 3.2 + 1)), 10) * .08 + Math.pow(Math.abs(Math.sin(a * 13 - t * 4.5)), 14) * .045);
     const fiss = (a, t) => t < .3 ? .07 * Math.pow(Math.abs(Math.sin(a * 3 + .6)), 40) * Math.min(1, (.3 - t) * 8) : 0; /* fractures radiales du dôme */
     const bump = (a, t) => .025 * Math.sin(a * 17 + t * 21) * Math.sin(t * 29 - a * 5) + .02 * Math.sin(a * 31 + t * 9) + (t < .18 ? .035 * Math.sin(a * 23) * Math.sin(t * 70) : 0);
@@ -489,6 +489,12 @@ export async function createVille(api) {
       return (1 - fr) * ((1 - fa) * h(i0, A0) + fa * h(i0, A1)) + fr * ((1 - fa) * h(i1, A0) + fa * h(i1, A1)); };
     const surf = (x, z) => Math.max(at(x, z), meshY(x, z));
     return { H, rad, hAt, at, prof, rav, CONES, G, meshY, surf }; })(); VOLC_REF = VOLC_H;
+  /* fond du cratère : croûte sombre fissurée puis lave rougeoyante au centre */
+  const LAVA = (() => { const V = VOLCAN, y = VOLC_H.surf(V.x, V.z) + .25, g = new THREE.Group();
+    const crust = new THREE.Mesh(new THREE.CircleGeometry(10.5, 40), new THREE.MeshLambertMaterial({ color: '#2a2420' })); crust.rotation.x = -Math.PI / 2; crust.position.set(V.x, y, V.z); g.add(crust);
+    const lava = new THREE.Mesh(new THREE.CircleGeometry(6, 40), new THREE.MeshBasicMaterial({ color: '#ff5a14' })); lava.rotation.x = -Math.PI / 2; lava.position.set(V.x, y + .06, V.z); g.add(lava);
+    for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + .3, L = 2.5 + (k % 3), c = new THREE.Mesh(new THREE.PlaneGeometry(.35, L), new THREE.MeshBasicMaterial({ color: '#ff7a1a' })); c.rotation.x = -Math.PI / 2; c.rotation.z = -a; c.position.set(V.x + Math.cos(a) * (6 + L / 2), y + .04, V.z + Math.sin(a) * (6 + L / 2)); g.add(c); } /* fissures de lave dans la croûte */
+    const glow = new THREE.PointLight('#ff6a20', 30, 28, 1.6); glow.position.set(V.x, y + 3, V.z); g.add(glow); scene.add(g); return lava; })();
   { const V = VOLCAN, VH = VOLC_H, NR = PC ? 56 : 30, NS = PC ? 220 : 110, _g = (VH.G.NR = NR, VH.G.NS = NS), pos = [], col = [], idx = [], tc = new THREE.Color(), hx = s => new THREE.Color(s);
     const C = { f1: hx('#30702f'), f2: hx('#3d8337'), f3: hx('#4e9241'), sav: hx('#7a8a47'), sav2: hx('#8f8a58'), rock: hx('#7b7064'), rock2: hx('#8e8a84'), ox: hx('#8a5a3e'), sul: hx('#d8c24c'), ash: hx('#c9c3b5'), lich: hx('#a85f36'), lich2: hx('#b9823f'), dark: hx('#55504b') };
     const vent = [[Math.PI * .5, .1], [Math.PI * .62, .14], [Math.PI * .1, .16]]; /* gouffre Tarissan, gouffre Dupuy, fumerolles Lacroix (côté sud) */ /* Cratère Sud et fumerolles du centre (angle, distance relative) */
