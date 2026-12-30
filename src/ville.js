@@ -156,16 +156,19 @@ export const PROJ = [['statue', '🗽', 'Statue dorée sur la place', 5000], ['f
 // 🏗️ niveaux de ville (30/12/2026, demandé par Warren) : l'île démarre en petit village et grandit avec les dons, les activités et les fêtes
 export const CITY = [[0, '🛖', 'Village', 'La mairie, le ponton des pêcheurs et le Ti Kafé, au bout de chemins de terre.'],
   [3000, '🏘️', 'Bourg', 'Rues goudronnées, épicerie, port et docks, stands, boutique Mode Caraïbes, scooter.'],
-  [8000, '🏙️', 'Petite ville', 'Commissariat, électricité et lampadaires, parc, agence immobilière et premiers terrains rue des Flamboyants, statue dorée sur la place.'],
+  [8000, '🏙️', 'Petite ville', 'Commissariat, électricité et lampadaires, parc, agence immobilière, statue dorée sur la place. Plus de maisons de plage.'],
   [16000, '🚗', 'Ville motorisée', 'Garage, station-service et concession Auto Caraïbes : moto, citadine, berline. Les voisins s\'installent.'],
-  [28000, '🏦', 'Ville commerçante', 'Banque, stade, terrains du boulevard du Lagon, panneaux et abribus, van, kiosque à musique au parc.'],
+  [28000, '🏦', 'Ville commerçante', 'Banque, stade, panneaux et abribus, van, kiosque à musique au parc. Les maisons du boulevard du Lagon peuvent devenir des domaines.'],
   [45000, '🏥', 'Ville moderne', 'Hôpital (médecins, infirmiers), sentier balisé de la Soufrière, SUV et pick-up.'],
-  [70000, '🏖️', 'Station balnéaire', 'Plage aménagée, grande roue, piscine municipale, terrains en bord de plage.'],
+  [70000, '🏖️', 'Station balnéaire', 'Plage aménagée, grande roue, piscine municipale. Les 6 maisons de plage, et elles peuvent devenir des domaines.'],
   [100000, '🏁', 'Grande ville', 'Circuit des Alizés et ses courses, sportive et supercar, feu d\'artifice chaque soir.']];
 export const UNLOCK = { job: { maire: 1, pecheur: 1, serveur: 1, epicier: 2, docker: 2, policier: 3, casseur: 3, mecanicien: 4, vendeur: 4, banquier: 5, medecin: 6, infirmier: 6 },
   veh: { trott: 1, scoot: 2, moto: 4, citadine: 4, berline: 4, car: 4, van: 5, suv: 6, pickup: 6, sportive: 8, supercar: 8 },
   stand: 2, mode: 2, agence: 3, station: 4, circuit: 8, heist: { epicerie: 2, banque: 5 } };
-export const lotLevel = h => h.beach ? 7 : h.prem ? 5 : 3;
+export const lotLevel = () => 1; // tous les terrains sont achetables dès le village (Warren, 30/12/2026)
+// maisons de plage en nombre limité (la limite monte avec le niveau) ; les maisons chères ne s'améliorent pas à fond tout de suite
+export const BEACH_MAX = [2, 2, 3, 3, 4, 5, 6, 6];
+export const houseCap = (h, lv) => h.beach ? Math.min(9, lv + 2) : h.prem ? Math.min(9, lv + 4) : 9;
 const PROJ_LV = { statue: 3, kiosque: 5, roue: 7, piscine: 7, feu: 8 };
 const CITY_DAY_CAP = 150; // points d'activité max par joueur et par jour (les dons et les dépenses du maire ne sont pas plafonnés)
 const cityLock = (lv, what) => ({ who: '🔒 Pas encore', text: `${what} arrive au **niveau ${lv} de la ville** (${CITY[lv - 1][1]} ${CITY[lv - 1][2]}). Fais grandir l'île : dons à la mairie, services, livraisons, fêtes…` });
@@ -237,7 +240,7 @@ export function installVille(House) {
         if (this.log) this.log('info', 'La ville', `passe au niveau ${C.n} (${L[2]}) 🏗️`); this.vBcastTown({ t: 'vlvl', n: C.n, e: L[1], name: L[2], text: L[3] }); }
       if (up) { this.save(); this.villeBcast(); } },
     cityView(p) { const C = this.city(), s = p ? (p.vil || {}) : {}, top = Object.entries(C.top).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, c]) => [(this.profiles[id] || {}).name || '?', c]);
-      return { n: C.n, pts: C.pts, list: CITY, unlock: UNLOCK, top, mine: p ? C.top[p.id] || 0 : 0, today: s.cpDay === parisDay() ? s.cpN || 0 : 0, cap: CITY_DAY_CAP }; },
+      return { n: C.n, pts: C.pts, list: CITY, unlock: UNLOCK, beachMax: BEACH_MAX[C.n - 1], caps: { beach: Math.min(9, C.n + 2), prem: Math.min(9, C.n + 4) }, top, mine: p ? C.top[p.id] || 0 : 0, today: s.cpDay === parisDay() ? s.cpN || 0 : 0, cap: CITY_DAY_CAP }; },
     cityReset1(v) { // 🏗️ nouveau départ : sauvegarde complète, remboursement de tout ce qui a été dépensé en ville, l'île repart au niveau 1
       v.city = { n: 1, pts: 0, top: {}, reset1: Date.now() }; const E = v.eco || { houses: {}, stands: {}, proj: {} }, st = this.ctx.storage, refunds = {};
       const add = (id, n) => { if (id && n > 0) refunds[id] = (refunds[id] || 0) + Math.round(n); };
@@ -486,14 +489,15 @@ export function installVille(House) {
           s.wear[m.slot] = +m.i; this.pushProf(p); this.save(); return this.villeTo(ws, p); }
         case 'wear': { s.wear = s.wear || {}; if (!WEAR[m.slot]) return; if (m.i === null || m.i === undefined) delete s.wear[m.slot]; else if ((s.own || []).includes(m.slot + ':' + (+m.i))) s.wear[m.slot] = +m.i; this.pushProf(p); this.save(); return this.villeTo(ws, p); }
         // ---------------------------------------------------------------- 🏠 maisons
-        case 'buyHouse': { const i = +m.i, h = HOUSES[i]; const E = this.villeEco(); if (!h) return; if (lotLevel(h) > this.cityLv()) return this.villeTo(ws, p, cityLock(lotLevel(h), 'Ce terrain'));
+        case 'buyHouse': { const i = +m.i, h = HOUSES[i]; const E = this.villeEco(); if (!h) return; if (h.beach) { const lvC = this.cityLv(), mx = BEACH_MAX[lvC - 1], n = HOUSES.filter((x, k) => x.beach && E.houses[k]).length; if (n >= mx) { const nx = BEACH_MAX.findIndex(v => v > n) + 1; return this.villeTo(ws, p, { who: '🏖️ Maisons de plage', text: `Les maisons de plage sont limitées : **${mx}** pour l'instant, et elles sont toutes prises.${nx ? ` Il y en aura plus au **niveau ${nx} de la ville** (${CITY[nx - 1][1]} ${CITY[nx - 1][2]}).` : ''} Les terrains de la rue des Flamboyants et du boulevard du Lagon sont libres !` }); } }
           if (!this.vNear(a.id, [h.x, h.z], 5)) return this.villeTo(ws, p, { who: '🟫 Terrain à vendre', text: 'Va devant le terrain pour l\'acheter.' });
           if (E.houses[i]) return this.villeTo(ws, p, { who: '🏠 Maison', text: 'Cette maison a déjà un propriétaire.' });
           if (s.house !== undefined && s.house !== null) return this.villeTo(ws, p, { who: '🏠 Agence immobilière', text: 'Tu as déjà une maison. Revends-la d\'abord (à moitié prix) si tu veux déménager.' });
           const pr = housePrice(i); if (p.coins < pr) return this.villeTo(ws, p, { who: '🏠 À vendre', text: `Cette case coûte **${pr} 🪙** (tu en as ${p.coins}). Continue à travailler, elle t'attend !` });
           p.coins -= pr; E.houses[i] = p.id; s.house = i; s.hl = 0; s.spent = pr; this.villeNews(`🟫 ${p.name} achète un terrain au ${h.addr} !`); this.villeAnnounce(`🟫 **${p.name}** vient d'acheter un terrain au ${h.addr} dans la 🌴 Ville. Place à la construction !`); this.log('info', p.name, `achète une maison en ville (${h.addr}) 🏠`);
           this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p, { who: '🟫 Terrain acheté !', text: `Le terrain du **${h.addr}** est à toi. Construis-y ton premier logement (${levelOf(i, 1)[2].toLowerCase()} : ${levelOf(i, 1)[3]} 🪙), puis agrandis jusqu'au 👑 domaine de luxe ! Tu réapparais chez toi en entrant en ville.` }); }
-        case 'build': { const i = s.house; if (i === undefined || i === null) return; const lv = (s.hl || 0) + 1, L = levelOf(i, lv); if (!L) return this.villeTo(ws, p, { who: '👑 Domaine de luxe', text: 'Tu as déjà le plus beau logement de la ville !' });
+        case 'build': { const i = s.house; if (i === undefined || i === null) return; const lv = (s.hl || 0) + 1, L = levelOf(i, lv);
+          { const cap = houseCap(HOUSES[i], this.cityLv()); if (L && lv > cap) { const need = HOUSES[i].beach ? lv - 2 : lv - 4; return this.villeTo(ws, p, cityLock(Math.min(8, need), `${L[1]} ${L[2]} (étape ${lv}) pour ${HOUSES[i].beach ? 'une maison de plage' : 'une maison du boulevard du Lagon'}`)); } } if (!L) return this.villeTo(ws, p, { who: '👑 Domaine de luxe', text: 'Tu as déjà le plus beau logement de la ville !' });
           const h = HOUSES[i]; if (!this.vNear(a.id, [h.x, h.z], 9) && !this.vNear(a.id, SHOPS.agence, 8)) return this.villeTo(ws, p, { who: '🏗️ Construction', text: 'Va devant ton terrain ou à l\'agence immobilière pour lancer les travaux.' });
           if (p.coins < L[3]) return this.villeTo(ws, p, { who: `${L[1]} ${L[2]}`, text: `Les travaux coûtent **${L[3]} 🪙** (tu en as ${p.coins}). Encore quelques services en ville !` });
           p.coins -= L[3]; s.hl = lv; s.spent = (s.spent || 0) + L[3]; this.villeNews(`${L[1]} ${p.name} construit : ${L[2].toLowerCase()} au ${h.addr} !`); if (lv >= 6) this.villeAnnounce(`${L[1]} **${p.name}** vient de construire sa **${L[2].toLowerCase()}** dans la 🌴 Ville !`);
