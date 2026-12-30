@@ -304,7 +304,7 @@ export async function createVille(api) {
   // trottoirs extérieurs (tour de ville)
   const ROADNET = []; /* réseau routier (pour le GPS) */
   let VOLC_REF = null; /* relief du volcan (rempli quand le volcan est construit) : on peut le gravir */
-  const groundY = (x, z) => { if (VOLC_REF) { const V = VOLCAN, dx = x - V.x, dz = z - V.z; if (dx * dx + dz * dz < (V.r * 1.2) ** 2) return Math.max(0, VOLC_REF.surf(x, z)); } const inX = Math.abs(x) < 84 && Math.abs(((x + 100) % 40 + 40) % 40 - 20) < 15.9, inZ = Math.abs(z) < 84 && Math.abs(((z + 100) % 40 + 40) % 40 - 20) < 15.9; return inX && inZ ? .16 : 0; };
+  const groundY = (x, z) => { if (VOLC_REF) { const V = VOLCAN, dx = x - V.x, dz = z - V.z; if (dx * dx + dz * dz < (V.r * 1.35) ** 2) return Math.max(0, VOLC_REF.surf(x, z)); } const inX = Math.abs(x) < 84 && Math.abs(((x + 100) % 40 + 40) % 40 - 20) < 15.9, inZ = Math.abs(z) < 84 && Math.abs(((z + 100) % 40 + 40) % 40 - 20) < 15.9; return inX && inZ ? .16 : 0; };
 
   // ---------------------------------------------------------------- centre : place de la mairie (1,1)
   texPlane(TEX.pave, -20, .175, -20, 27, 27, 3); mapR(-20, -20, 27, 27, '#efe3c8');
@@ -474,8 +474,8 @@ export async function createVille(api) {
   for (const h of HOUSES) if (h.beach) { const t = TEX.sand.clone(); t.repeat.set(1.6, 1.6); const m = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: t })); m.position.set(h.cx, -.002, h.cz); m.rotation.y = h.rot; scene.add(m); }
   // ⛰️ « La Soufrière » : vrai volcan antillais — large base couverte de forêt tropicale, savane d'altitude, dôme de lave
   //    nu et raide au sommet (roche grise et ocre, soufre jaune), fumerolles qui fument et chapeau de nuages
-  const VOLC_H = (() => { const V = VOLCAN, H = V.h + 6, rad = a => V.r * (1 + .09 * Math.sin(a * 3 + 1) + .05 * Math.sin(a * 7 + 2) + .03 * Math.sin(a * 13));
-    const prof = t => { const u = Math.min(1, t), massif = Math.pow(1 - Math.pow(u, 1.35), 1.7), dome = u < .2 ? 1 - .15 * Math.pow(u / .2, 2) : u < .36 ? .85 * (1 - Math.pow((u - .2) / .16, 1.3)) : 0; return .74 * massif + .26 * Math.max(0, dome); }; /* massif large + dôme tronqué à flancs raides et sommet plat (« La Découverte ») */
+  const VOLC_H = (() => { const V = VOLCAN, H = V.h * .72 + 4, rad = a => V.r * 1.2 * (1 + .05 * Math.sin(a * 3 + 1) + .03 * Math.sin(a * 7 + 2) + .015 * Math.sin(a * 13)); /* base large (piémont) qui s'arrête avant la route du Tour du Volcan */
+    const prof = t => { const u = Math.min(1, t), ss = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k), massif = Math.pow(1 - u, 1.5) * (1 - .12 * ss((u - .8) / .2)), dome = u < .2 ? 1 - .1 * Math.pow(u / .2, 2) : .9 * (1 - ss((u - .2) / .17)); return .5 * massif + .5 * dome; }; /* massif aux flancs creusés (concaves) + dôme trapu à flancs raides et sommet plat, comme La Soufrière */ /* massif large + dôme tronqué à flancs raides et sommet plat (« La Découverte ») */
     const rav = (a, t) => (t > .3 && t < .97 ? Math.sin(Math.PI * (t - .3) / .67) : 0) * (Math.pow(Math.abs(Math.sin(a * 8 + t * 3.2 + 1)), 10) * .08 + Math.pow(Math.abs(Math.sin(a * 13 - t * 4.5)), 14) * .045);
     const fiss = (a, t) => t < .3 ? .07 * Math.pow(Math.abs(Math.sin(a * 3 + .6)), 40) * Math.min(1, (.3 - t) * 8) : 0; /* fractures radiales du dôme */
     const bump = (a, t) => .025 * Math.sin(a * 17 + t * 21) * Math.sin(t * 29 - a * 5) + .02 * Math.sin(a * 31 + t * 9) + (t < .18 ? .035 * Math.sin(a * 23) * Math.sin(t * 70) : 0);
@@ -534,7 +534,7 @@ export async function createVille(api) {
        Balisage PR jaune de la FFRandonnée (rectangle jaune = bonne direction, flèche = changement de direction), poteaux directionnels à lames jaune d'or,
        panneau de départ, balises de secours numérotées, barrières et panneaux « gaz toxiques » autour des gouffres. */
     { const a0 = .35, N = 900, pts = [], hy = (x, z) => Math.max(0, VH.surf(x, z)), at = u => pts[Math.min(N, Math.max(0, Math.round(u * N)))];
-      for (let k = 0; k <= N; k++) { const u = k / N, t = 1.12 - u * 1.07, a = a0 + u * Math.PI * 2.3 + Math.sin(u * 40) * .05 * (1 - u); pts.push([V.x + Math.cos(a) * VH.rad(a) * t, V.z + Math.sin(a) * VH.rad(a) * t]); }
+      for (let k = 0; k <= N; k++) { const u = k / N, t = .94 - u * .89, /* départ au pied du piémont, avant la route */ a = a0 + u * Math.PI * 2.3 + Math.sin(u * 40) * .05 * (1 - u); pts.push([V.x + Math.cos(a) * VH.rad(a) * t, V.z + Math.sin(a) * VH.rad(a) * t]); }
       const dirAt = i => { const q = pts[Math.min(N, i + 1)], r = pts[Math.max(0, i - 1)], l = Math.hypot(q[0] - r[0], q[1] - r[1]) || 1; return [(q[0] - r[0]) / l, (q[1] - r[1]) / l]; };
       const U_SAV = .4, U_PLAT = .93; /* Savane à Mulets, plateau du sommet */
       const pos = [], idx = [], col = [], cPave = [new THREE.Color('#8d8880'), new THREE.Color('#77736c')], cDirt = [new THREE.Color('#8a6a4c'), new THREE.Color('#6f5640')], cRock = [new THREE.Color('#7a746c'), new THREE.Color('#5f5a54')];
