@@ -66,3 +66,8 @@
 - Tests locaux : actions DEV `devlvl` (n), `devreset`, `devev` (k), `devinf`, `devcoins`.
 - Maire (suite) : annonce aux habitants (5 ⭐, toutes les 30 min), prime de la ville (+15 🪙 à chaque joueur en ville, payée par la ville, 50 ⭐, toutes les 6 h), grand chantier (activités ×2 pour la barre pendant 30 min, 60 ⭐, toutes les 6 h), +30 ⭐ d'inauguration à chaque niveau de ville.
 - Annonce Discord @everyone de la mise à jour « la ville grandit » : `announceVille` (une seule fois, drapeau `annVille1`).
+
+## Mise à jour avec maintenance (procédure demandée par Warren, 30/12/2026)
+1. Dans `src/maint.js`, mettre `on: true`, puis commit + push : à la mise en ligne, tous les joueurs voient l'écran « maintenance » et le jeu ignore les actions.
+2. Mettre `on: false`, changer `v` et écrire la liste `news` (phrases courtes, tutoiement), puis commit + push : le jeu rouvre et chaque joueur voit la fenêtre « ✨ Nouveautés » une fois.
+- Âges de la ville : `AGES` (serveur) ; décor par âge avec `LV = -3` (visible avant le niveau 3), `LV = 35` (du niveau 3 au niveau 4), `LV = 5`… ; routes terre / pavés / bitume dans `applyCity`.

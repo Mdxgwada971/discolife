@@ -146,7 +146,7 @@ export const M_DECOR = [['palmiers', '🌴', 'Palmiers sur la grande avenue', 40
 // 🎨 thèmes de ville lancés par le maire (24 h, payés en influence ⭐, jamais avec ses pièces) : [clé, emoji, nom, coût, rang]
 export const M_THEMES = [['carnaval', '🎭', 'Carnaval : fanions de toutes les couleurs', 30, 0], ['fleurs', '🌺', 'Fête des fleurs : guirlandes roses et jaunes', 30, 0], ['nuit', '✨', 'Nuit des lumières : guirlandes lumineuses', 40, 1], ['noel', '🎄', 'Noël créole : rouge, vert et or', 40, 1]];
 // 🎭 défilé du carnaval : il fait le tour du centre-ville (même calcul côté client), départ au lancement de l'événement
-export const PARADE = [[-40, -40], [40, -40], [40, 40], [-40, 40]], PARADE_V = 2.4;
+export const PARADE = [[-80, -80], [80, -80], [80, 80], [-80, 80]], PARADE_V = 4.5; // le tour de toute la ville par les boulevards
 export const paradeAt = ms => { const P = PARADE, segs = P.map((a, i) => { const b = P[(i + 1) % P.length]; return [a, b, Math.hypot(b[0] - a[0], b[1] - a[1])]; }), tot = segs.reduce((s, x) => s + x[2], 0); let d = ((ms / 1000 * PARADE_V) % tot + tot) % tot; for (const [a, b, l] of segs) { if (d <= l) return [a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l]; d -= l; } return P[0]; };
 const CIRCUIT_CP = [[56, -177.1], [0.8, -214.5], [-56.3, -176]].map(([x, z]) => [x + CIRCUIT_OFF[0], z + CIRCUIT_OFF[1]]); // points de passage obligatoires, dans l'ordre (circuit décalé sur la pointe est)
 const CIRCUIT_MIN = 10000; // tour impossible en moins de 10 s (piste de 360 m : plus vite que la supercar à fond)
@@ -154,17 +154,19 @@ const M_EV_CD = 2 * 3600e3, M_POLICY_CD = 6 * 3600e3, M_SAL_COST = { 0: 0, 5: 20
 export const PROJ = [['statue', '🗽', 'Statue dorée sur la place', 5000], ['feu', '🎆', 'Feu d\'artifice chaque soir', 6000], ['kiosque', '🎶', 'Kiosque à musique au parc', 7000],
   ['roue', '🎡', 'Grande roue sur la plage', 8000], ['piscine', '🏊', 'Piscine municipale', 10000]];
 // 🏗️ niveaux de ville (30/12/2026, demandé par Warren) : l'île démarre en petit village et grandit avec les dons, les activités et les fêtes
-export const CITY = [[0, '🛖', 'Village', 'La mairie, le ponton des pêcheurs et le Ti Kafé, au bout de chemins de terre.'],
-  [3000, '🏘️', 'Bourg', 'Rues goudronnées, épicerie, port et docks, stands, boutique Mode Caraïbes, scooter.'],
-  [8000, '🏙️', 'Petite ville', 'Commissariat, électricité et lampadaires, parc, agence immobilière, statue dorée sur la place. Plus de maisons de plage.'],
-  [16000, '🚗', 'Ville motorisée', 'Garage, station-service et concession Auto Caraïbes : moto, citadine, berline. Les voisins s\'installent.'],
-  [28000, '🏦', 'Ville commerçante', 'Banque, stade, panneaux et abribus, van, kiosque à musique au parc. Les maisons du boulevard du Lagon peuvent devenir des domaines.'],
-  [45000, '🏥', 'Ville moderne', 'Hôpital (médecins, infirmiers), sentier balisé de la Soufrière, SUV et pick-up.'],
-  [70000, '🏖️', 'Station balnéaire', 'Plage aménagée, grande roue, piscine municipale. Les 6 maisons de plage, et elles peuvent devenir des domaines.'],
+export const AGES = [[1, '🛖', 'Âge des cases', 'cases en bois au toit de chaume, chemins de terre et torches'], [3, '🏛️', 'Âge colonial', 'bâtiments en pierre, rues pavées et réverbères'], [5, '🏙️', 'Âge moderne', 'bitume, signalisation, lampadaires et voitures partout'], [7, '🌆', 'Âge d\'or', 'la grande ville : station balnéaire et circuit']];
+export const ageOf = n => AGES.filter(a => n >= a[0]).pop();
+export const CITY = [[0, '🛖', 'Village', 'Âge des cases : mairie (case commune), ponton des pêcheurs, ajoupa du Ti Kafé, tente médicale, poste de garde, chemins de terre et torches.'],
+  [3000, '🏘️', 'Bourg', 'Épicerie, port et entrepôts, stands du marché, scooter.'],
+  [8000, '🏛️', 'Petite ville', 'ÂGE COLONIAL : mairie en pierre, place pavée, rues pavées et réverbères, commissariat, parc, Mode Caraïbes, agence immobilière, statue dorée. Plus de maisons de plage.'],
+  [16000, '🚗', 'Ville motorisée', 'Premières voitures : garage, station-service, concession (moto, citadine, berline), food trucks sur la plage. Les voisins s\'installent.'],
+  [28000, '🏦', 'Ville commerçante', 'ÂGE MODERNE : bitume et marquages, lampadaires, panneaux et abribus, conteneurs et grue au port, banque, stade, van, kiosque à musique.'],
+  [45000, '🏥', 'Ville moderne', 'Hôpital (la tente médicale disparaît), sentier balisé de la Soufrière, SUV et pick-up.'],
+  [70000, '🏖️', 'Station balnéaire', 'ÂGE D\'OR : plage aménagée, grande roue, piscine municipale, les 6 maisons de plage.'],
   [100000, '🏁', 'Grande ville', 'Circuit des Alizés et ses courses, sportive et supercar, feu d\'artifice chaque soir.']];
-export const UNLOCK = { job: { maire: 1, pecheur: 1, serveur: 1, epicier: 2, docker: 2, policier: 3, casseur: 3, mecanicien: 4, vendeur: 4, banquier: 5, medecin: 6, infirmier: 6 },
+export const UNLOCK = { job: { maire: 1, pecheur: 1, serveur: 1, medecin: 1, infirmier: 1, policier: 1, epicier: 2, docker: 2, casseur: 3, mecanicien: 4, vendeur: 4, banquier: 5 }, // médecins et infirmiers : tente médicale ; policiers : poste de garde (âge des cases)
   veh: { trott: 1, scoot: 2, moto: 4, citadine: 4, berline: 4, car: 4, van: 5, suv: 6, pickup: 6, sportive: 8, supercar: 8 },
-  stand: 2, mode: 2, agence: 3, station: 4, circuit: 8, heist: { epicerie: 2, banque: 5 } };
+  stand: 2, mode: 3, agence: 3, station: 4, circuit: 8, heist: { epicerie: 2, banque: 5 } };
 export const lotLevel = () => 1; // tous les terrains sont achetables dès le village (Warren, 30/12/2026)
 // maisons de plage en nombre limité (la limite monte avec le niveau) ; les maisons chères ne s'améliorent pas à fond tout de suite
 export const BEACH_MAX = [2, 2, 3, 3, 4, 5, 6, 6];
@@ -246,16 +248,17 @@ export function installVille(House) {
     // 🏗️ niveaux de ville
     city() { const v = this.world.ville; return v.city = v.city || { n: 1, pts: 0, top: {} }; },
     cityLv() { return this.city().n; },
+    cityPublic() { const v = this.V(), C = this.city(), E = v.eco || { houses: {}, stands: {} }; return { niveau: C.n, points: C.pts, prochain: (CITY[C.n] || [null])[0], nouveauDepart: C.reset1 ? new Date(C.reset1).toISOString() : null, rembourses: C.refund || null, maisons: Object.keys(E.houses || {}).length, stands: Object.keys(E.stands || {}).length }; },
     cityAdd(p, n, free) { n = Math.max(0, Math.round(n)); if (!n) return; const C = this.city();
       if (p && !free) { const s = this.vilP(p), d = parisDay(); if (s.cpDay !== d) { s.cpDay = d; s.cpN = 0; } n = Math.min(n, CITY_DAY_CAP - s.cpN); if (n <= 0) return; s.cpN += n; const MB = this.world.ville.mairie; if (MB && MB.boost > Date.now()) n *= 2; } // 🏗️ grand chantier du maire : activités ×2
       C.pts += n; if (p) C.top[p.id] = (C.top[p.id] || 0) + n; let up = false;
       while (C.n < CITY.length && C.pts >= CITY[C.n][0]) { C.n++; up = true; const L = CITY[C.n - 1];
         this.villeNews(`${L[1]} La ville passe au niveau ${C.n} : ${L[2]} !`);
-        this.villeAnnounce(`🏗️ **La 🌴 Ville passe au niveau ${C.n} : ${L[1]} ${L[2]} !**\n${L[3]}\nMerci à tous ceux qui ont donné et travaillé pour l'île ! → \`/ville\``);
-        if (this.log) this.log('info', 'La ville', `passe au niveau ${C.n} (${L[2]}) 🏗️`); this.vBcastTown({ t: 'vlvl', n: C.n, e: L[1], name: L[2], text: L[3] }); const MI = this.world.ville.mairie; if (MI && MI.mayor && this.profiles[MI.mayor]) { MI.inf += 30; MI.earned += 30; this.toast(MI.mayor, `✂️ Inauguration du niveau ${C.n} : +30 ⭐ d'influence pour toi, monsieur ou madame le maire !`); } }
+        const AG = AGES.find(a => a[0] === C.n); this.villeAnnounce(`${AG ? `🎺 **NOUVEL ÂGE : ${AG[1]} ${AG[2]} !** (${AG[3]})\n` : ''}🏗️ **La 🌴 Ville passe au niveau ${C.n} : ${L[1]} ${L[2]} !**\n${L[3]}\nMerci à tous ceux qui ont donné et travaillé pour l'île ! → \`/ville\``);
+        if (this.log) this.log('info', 'La ville', `passe au niveau ${C.n} (${L[2]}) 🏗️`); this.vBcastTown({ t: 'vlvl', n: C.n, e: L[1], name: L[2], text: L[3], age: AG ? `${AG[1]} ${AG[2]}` : '' }); const MI = this.world.ville.mairie; if (MI && MI.mayor && this.profiles[MI.mayor]) { MI.inf += 30; MI.earned += 30; this.toast(MI.mayor, `✂️ Inauguration du niveau ${C.n} : +30 ⭐ d'influence pour toi, monsieur ou madame le maire !`); } }
       if (up) { this.save(); this.villeBcast(); } },
     cityView(p) { const C = this.city(), s = p ? (p.vil || {}) : {}, top = Object.entries(C.top).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, c]) => [(this.profiles[id] || {}).name || '?', c]);
-      return { n: C.n, pts: C.pts, list: CITY, unlock: UNLOCK, beachMax: BEACH_MAX[C.n - 1], caps: { beach: Math.min(9, C.n + 2), prem: Math.min(9, C.n + 4) }, top, mine: p ? C.top[p.id] || 0 : 0, today: s.cpDay === parisDay() ? s.cpN || 0 : 0, cap: CITY_DAY_CAP }; },
+      return { n: C.n, pts: C.pts, list: CITY, ages: AGES, unlock: UNLOCK, beachMax: BEACH_MAX[C.n - 1], caps: { beach: Math.min(9, C.n + 2), prem: Math.min(9, C.n + 4) }, top, mine: p ? C.top[p.id] || 0 : 0, today: s.cpDay === parisDay() ? s.cpN || 0 : 0, cap: CITY_DAY_CAP }; },
     cityReset1(v) { // 🏗️ nouveau départ : sauvegarde complète, remboursement de tout ce qui a été dépensé en ville, l'île repart au niveau 1
       v.city = { n: 1, pts: 0, top: {}, reset1: Date.now() }; const E = v.eco || { houses: {}, stands: {}, proj: {} }, st = this.ctx.storage, refunds = {};
       const add = (id, n) => { if (id && n > 0) refunds[id] = (refunds[id] || 0) + Math.round(n); };
@@ -524,7 +527,7 @@ export function installVille(House) {
         // ---------------------------------------------------------------- 🥟 stands
         case 'stand': { const st0 = STANDS.find(x => x[0] === m.k); if (!st0) return; const E = this.villeEco(), st = E.stands[m.k];
           if (!this.vNear(a.id, [st0[3], st0[4]], 5)) return this.villeTo(ws, p, { who: `${st0[1]} ${st0[2]}`, text: 'Approche-toi du stand.' });
-          if (m.op === 'buy') { if (UNLOCK.stand > this.cityLv()) return this.villeTo(ws, p, cityLock(UNLOCK.stand, 'Les stands')); if (st) return this.villeTo(ws, p); if (Object.values(E.stands).some(x => x.o === p.id)) return this.villeTo(ws, p, { who: `${st0[1]} ${st0[2]}`, text: 'Tu as déjà un stand : un par personne, pour laisser sa chance à tout le monde !' });
+          if (m.op === 'buy') { if (STANDS.indexOf(st0) >= 3 && this.cityLv() < 4) return this.villeTo(ws, p, cityLock(4, 'Les food trucks de la plage')); if (UNLOCK.stand > this.cityLv()) return this.villeTo(ws, p, cityLock(UNLOCK.stand, 'Les stands')); if (st) return this.villeTo(ws, p); if (Object.values(E.stands).some(x => x.o === p.id)) return this.villeTo(ws, p, { who: `${st0[1]} ${st0[2]}`, text: 'Tu as déjà un stand : un par personne, pour laisser sa chance à tout le monde !' });
             if (p.coins < STAND_PRICE) return this.villeTo(ws, p, { who: `${st0[1]} ${st0[2]}`, text: `Ce stand coûte **${STAND_PRICE} 🪙** (tu en as ${p.coins}).` });
             p.coins -= STAND_PRICE; E.stands[m.k] = { o: p.id, lvl: 1, bank: 0, today: 0, day: parisDay(), t: now }; this.villeNews(`${st0[1]} ${p.name} ouvre son stand « ${st0[2]} » !`); this.log('info', p.name, `ouvre le stand ${st0[1]} ${st0[2]} en ville`);
             this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p, { who: `${st0[1]} Ton stand est ouvert !`, text: `Tant que tu es en ville, les clients achètent : **${STAND_RATE[1]} 🪙 par minute** (jusqu'à ${STAND_CAP[1]} 🪙 par jour). Reviens encaisser la caisse ici avec E.` }); }

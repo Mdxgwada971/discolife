@@ -66,6 +66,7 @@ import { installNoel2 } from './noel2.js';
 import { installNoel3 } from './noel3.js';
 import { installDisco2 } from './disco2.js';
 import { installVille } from './ville.js';
+import { MAINT } from './maint.js';
 export class House extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -272,6 +273,7 @@ export class House extends DurableObject {
       const ok = await this.shareImage(p, await req.blob(), (qs.get('c') || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 100)); if (ok) this.log('info', p.name, 'partage un moment sur Discord 📸');
       return Response.json({ ok }); }
     if (path === '/bugs') return Response.json(this.bugsView());
+    if (path === '/ville' && this.cityPublic) return Response.json(this.cityPublic());
     if (path === '/gw') { const S = this.srv(); return Response.json({ alive: !!this.gwAlive(), ready: !!S.ready }); }
     const u = JSON.parse(req.headers.get('x-user'));
     const pair = new WebSocketPair();
@@ -291,6 +293,7 @@ export class House extends DurableObject {
     }
     try { this.onboardStep(p.id, 'app'); } catch (e) {}
     this.send(pair[1], { t: 'init', me: p.id, profiles: Object.fromEntries(Object.values(this.profiles).map(x => [x.id, this.pub(x)])), online: this.online(), queue: this.world.queue, np: this.world.np, poll: this.world.poll, feed: this.world.feed.slice(-40), starboard: this.world.starboard, records: this.world.records, teams: this.world.teams, boost: this.boosted() ? this.world.boost : null, season: this.world.season || monthKey(), cv: this.carVotes(), champs: this.world.champs || [], invite: this.world.invites[p.id] || null, shop: SHOP, badges: BADGES, furn: FURN, pets: PETS, shiny: SHINY, cvMine: (this.world.cv && this.world.cv.k === weekKey()) ? (this.world.cv.v[p.id] || null) : null, achDef: Object.fromEntries(Object.entries(ACH).map(([k, a]) => [k, { e: a[0], n: a[1], th: a[3], u: a[4] }])), fete: this.fete(), games: this.gamesState(), srv: this.srvSnapshot(), now: Date.now() });
+    if (MAINT.on) this.send(pair[1], { t: 'maint', on: true, msg: MAINT.msg }); else if (MAINT.news && MAINT.news.length) this.send(pair[1], { t: 'news', v: MAINT.v, items: MAINT.news });
     this.pushProf(p);
     this.bcast({ t: 'pres', online: this.online() });
     if (this._new) { this._new = false; setTimeout(() => this.log('welcome', p.name, `arrive pour la première fois dans Discolife ! Bienvenue 🏠`), 200); }
@@ -364,6 +367,7 @@ export class House extends DurableObject {
     if (typeof raw !== 'string' || raw.length > 4096) return;
     let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
     const a = this.att(ws); if (!a.id) return;
+    if (MAINT.on && m.t !== 'ping') return; // 🔧 maintenance : le jeu est fermé pendant la mise à jour
     { const b = this._bucket || (this._bucket = {}); const t = Date.now(), k = a.id; const x = b[k] || (b[k] = { tok: 25, t }); x.tok = Math.min(25, x.tok + (t - x.t) / 1000 * 12); x.t = t; if (x.tok < 1) return; x.tok -= 1; }
     const p = this.profiles[a.id]; if (!p) return;
     const mark = () => { for (const w of this.sockets()) if (this.att(w).id === a.id) { const b = this.att(w); b.active = true; b.lastAct = Date.now(); w.serializeAttachment(b); } };

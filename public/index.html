@@ -1046,9 +1046,16 @@ function onMsg(m){const t=now();
     case 'room':if(cur!==m.room)switchView(m.room);break;
     case 'duel':{const d=m.d;if(d.a===ME||d.b===ME){if(d.state==='pending'&&d.b===ME)toast(`⚔️ ${d.an} te défie en duel !`);duelView(d)}break}
     case 'mg':case 'mgDraw':case 'mgWord':case 'mgGuess':case 'mgCasino':case 'mgPet':mgOn(m);break;
+    case 'maint':maintView(m);break;
+    case 'news':newsView(m);break;
     case 'race':games.race=m.r;if(m.r&&m.r.state==='lobby'&&!raceOpen&&cur==='arcade'&&!m.r.players.some(x=>x.id===ME))toast('🏁 Une course est ouverte à l\'arcade !');drawRace();break;
     case 'click':{const c=m.c;const prev=games.click;games.click=c;if(c&&c.state==='go'&&(!prev||prev.state!=='go'))clickT0=performance.now();if(c&&c.state==='lobby'&&!clickOpen&&cur==='arcade'&&!c.players.some(x=>x.id===ME))toast('⚡ Un test de clic est ouvert à l\'arcade !');drawClick();break}
   }}
+function maintView(m){let el=document.getElementById('maintBox');if(!m.on){if(el)el.remove();return}if(!el){el=document.createElement('div');el.id='maintBox';el.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(10,12,28,.94);color:#fff;font:700 20px system-ui;text-align:center;padding:30px';document.body.appendChild(el)}el.innerHTML='<div style="max-width:560px"><div style="font-size:64px">🔧</div><div style="margin-top:12px">'+esc(m.msg||'Maintenance en cours')+'</div></div>'}
+function newsView(m){maintView({on:false});let seen='';try{seen=localStorage.getItem('dl_news')||''}catch(e){}if(seen===m.v||!m.items||!m.items.length)return;try{localStorage.setItem('dl_news',m.v)}catch(e){}
+  const el=document.createElement('div');el.style.cssText='position:fixed;inset:0;z-index:99998;display:flex;align-items:center;justify-content:center;background:rgba(10,12,28,.8);padding:20px';
+  el.innerHTML='<div style="max-width:600px;max-height:85vh;overflow:auto;background:#151a33;color:#fff;border-radius:18px;padding:22px;font:15px/1.45 system-ui;border:1px solid #ffffff2a"><div style="font:800 22px system-ui;margin-bottom:10px">✨ Nouveautés de Discolife</div>'+m.items.map(t=>'<p style="margin:8px 0">'+esc(t)+'</p>').join('')+'<button style="margin-top:12px;padding:10px 18px;border-radius:12px;border:0;background:#3bd16f;color:#0b1020;font-weight:800;cursor:pointer">C\'est parti !</button></div>';
+  el.querySelector('button').onclick=()=>el.remove();document.body.appendChild(el)}
 let wsBack=2000;
 function connect(){const u=new URL('api/ws',location.href);u.protocol=u.protocol==='https:'?'wss:':'ws:';
   const safe=/^[A-Za-z0-9._~-]+$/.test(token||'')&&!inDiscord;if(!safe)u.searchParams.set('token',token);

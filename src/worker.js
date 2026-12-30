@@ -137,6 +137,10 @@ export default {
       const stub = env.HOUSE.get(env.HOUSE.idFromName('la-maison'));
       return new Response(await (await stub.fetch('https://do/bugs')).text(), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     }
+    if (p === '/api/ville') { // niveau de la ville et bilan du nouveau départ (chiffres seulement, aucun nom) : vérification par la maintenance
+      const stub = env.HOUSE.get(env.HOUSE.idFromName('la-maison'));
+      return new Response(await (await stub.fetch('https://do/ville')).text(), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    }
     if (p === '/api/setup') {
       const stub = env.HOUSE.get(env.HOUSE.idFromName('la-maison'));
       return new Response(await (await stub.fetch('https://do/setup')).text(), { headers: { 'content-type': 'application/json' } });

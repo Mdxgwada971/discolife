@@ -155,7 +155,7 @@ export async function createVille(api) {
   const PARTS = { op: [], glow: [] }; const COLL = []; const MAPR = []; const LABELS = [];
   // 🏗️ niveaux de ville : chaque morceau du décor retient le niveau à partir duquel il apparaît (LV) ; négatif = visible seulement AVANT ce niveau
   let LV = 1, CL = 1; const LVG = {}, LVM = [];
-  const lvOk = (t, n) => !t || t === 1 || (t > 0 ? n >= t : n < -t);
+  const lvOk = (t, n) => !t || t === 1 || (t >= 10 ? n >= Math.floor(t / 10) && n < t % 10 : t > 0 ? n >= t : n < -t); /* 35 = du niveau 3 au niveau 4 */
   for (const A of [COLL, MAPR, LABELS]) A.push = function (...e) { for (const x of e) if (x && typeof x === 'object') x.lv = LV; return Array.prototype.push.apply(this, e); };
   const _sceneAdd = scene.add; /* pendant la construction du décor, ce qui n'est pas du niveau 1 va dans un groupe par niveau */
   function installLvHook() { scene.add = function (...o) { if (LV === 1) return _sceneAdd.apply(this, o); let G = LVG[LV]; if (!G) { G = LVG[LV] = new THREE.Group(); G.userData.lv = LV; _sceneAdd.call(this, G); } G.add(...o); return this; }; }
@@ -240,6 +240,16 @@ export async function createVille(api) {
     if (o.label) LABELS.push([x, z, o.label]);
   }
   const PALMS = [];
+  // 🛖 âge des cases (niveaux 1-2) : cases en planches au toit de chaume, torches, tentes ; âge colonial : réverbères anciens
+  function hut(x, z, w, d, o = {}) { const h = o.h || 2.8, wood = o.col || '#9b6a3f'; box(x, 0, z, w + .3, .35, d + .3, '#7a5534'); box(x, .35, z, w, h - .35, d, wood);
+    for (let q = -w / 2 + .5; q < w / 2; q += 1) { box(x + q, .35, z + d / 2 + .02, .07, h - .35, .04, '#6b4a2c'); box(x + q, .35, z - d / 2 - .02, .07, h - .35, .04, '#6b4a2c'); }
+    gable(x, h, z, w + 1.2, d + 1.2, o.rh || 1.9, '#c9a35a'); box(x, 0, z + d / 2 + .04, 1.1, 2, .08, '#4a3020'); for (const sx of [-1, 1]) box(x + sx * w * .28, 1.2, z + d / 2 + .05, .8, .7, .06, '#3a2a1a');
+    solid(x, z, w + .4, d + .4); mapR(x, z, w, d, '#c9a06a'); if (o.label) LABELS.push([x, z, o.label]); }
+  function torch(x, z) { cyl(x, 0, z, .07, 1.9, '#5a3a24', 1); box(x, 1.85, z, .3, .12, .3, '#3a2a1a'); glowBox(x, 1.95, z, .2, .38, .2, '#ff9a2e'); solid(x, z, .3, .3); }
+  function oldLamp(x, z) { cyl(x, 0, z, .09, 3.5, '#1f3b2c', 1); box(x, 3.45, z, .56, .12, .56, '#1f3b2c'); glowBox(x, 3.57, z, .4, .45, .4, '#ffcf7a'); roof4(x, 4.02, z, .7, .7, .35, '#1f3b2c'); solid(x, z, .3, .3); }
+  function tent(x, z, w, d, label) { roof4(x, 0, z, w, d, 3.4, '#f2f2ee'); box(x, 0, z, w * .5, .08, d * .5, '#d9d4c8'); const fz = z + d / 2 + .5;
+    cyl(x + w / 2 - .3, 0, fz, .05, 2.7, '#8a8f99', 1); box(x + w / 2 - .3, 1.9, fz, 1, .8, .04, '#ffffff'); box(x + w / 2 - .3, 1.9, fz + .03, .5, .14, .02, '#e53945'); box(x + w / 2 - .3, 1.9, fz + .03, .14, .5, .02, '#e53945');
+    box(x - .8, 0, z, .9, .5, 2, '#c7ccd6'); solid(x, z, w * .9, d * .9); mapR(x, z, w, d, '#ffffff'); if (label) LABELS.push([x, z, label]); }
   function palm(x, z, h = 6.5 + R() * 3) { if (typeof CURVES !== 'undefined' && CURVES.some(C => C.pts.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < (C.w / 2 + 2.2) ** 2))) return; PALMS.push([x, z, h]); { const l0 = LV; LV = 1; solid(x, z, .7, .7); LV = l0; } }
   function palmGeo(h, lean) { // un palmier détaillé, centré en 0 (sera instancié partout)
     const dir = 0, segs = 9; let px = 0, pz = 0, py = 0;
@@ -307,7 +317,7 @@ export async function createVille(api) {
   { const G = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); } 
   for (const g of GRID) { mapR(0, g, 172, 8, '#e9edf4'); mapR(g, 0, 8, 172, '#e9edf4'); } /* les rues elles-mêmes : réseau routier unifié plus bas */
   const BLOCKTYPE = { '1,0': 'pave', '1,1': 'pave', '0,1': 'pave', '2,1': 'pave', '2,0': 'pave', '3,1': 'pave' };
-  LV = 2; /* pavés des pâtés de maisons : arrivent avec le bourg */
+  LV = 3; /* pavés des pâtés de maisons : âge colonial */
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const cx = -60 + 40 * i, cz = -60 + 40 * j; box(cx, 0, cz, 31.8, .14, 31.8, '#c9ccd4'); texPlane(TEX.pave, cx, .142, cz, 31.8, 31.8, 4); box(cx, 0, cz, 27.2, .155, 27.2, '#8a8f99'); texPlane(BLOCKTYPE[`${i},${j}`] ? TEX.pave : TEX.grass, cx, .162, cz, 27, 27, BLOCKTYPE[`${i},${j}`] ? 3 : 9); }
   // trottoirs extérieurs (tour de ville)
   LV = 1;
@@ -315,6 +325,17 @@ export async function createVille(api) {
   let VOLC_REF = null; /* relief du volcan (rempli quand le volcan est construit) : on peut le gravir */
   const groundY = (x, z) => { if (VOLC_REF) { const V = VOLCAN, dx = x - V.x, dz = z - V.z; if (dx * dx + dz * dz < (V.r * 1.35) ** 2) return Math.max(0, VOLC_REF.surf(x, z)); } const inX = Math.abs(x) < 84 && Math.abs(((x + 100) % 40 + 40) % 40 - 20) < 15.9, inZ = Math.abs(z) < 84 && Math.abs(((z + 100) % 40 + 40) % 40 - 20) < 15.9; return inX && inZ ? .16 : 0; };
 
+  // ---------------------------------------------------------------- 🛖 âge des cases (niveaux 1-2) : le village
+  LV = -3;
+  box(-20, 0, -20, 27, .16, 27, '#a9855a'); mapR(-20, -20, 27, 27, '#d9c29a'); /* place en terre battue */
+  hut(-20, -24, 14, 9, { h: 3.4, rh: 2.6, col: '#a87443', label: '🏛️ Mairie (case commune)' }); sign('MAIRIE', -20, 3.05, -19.35, 4.2, .75, 0, '#efe0b8', '#3a2a1a');
+  cyl(-11, 0, -18.5, .06, 6, '#6b4a2c', 1); box(-10.55, 5.1, -18.5, .3, .6, .04, '#2f4fb3'); box(-10.25, 5.1, -18.5, .3, .6, .04, '#ffffff'); box(-9.95, 5.1, -18.5, .3, .6, .04, '#e53945'); /* drapeau */
+  cyl(-20, 0, -8, 1.3, .9, '#8d8880'); cyl(-20, .9, -8, 1.1, .05, '#2a5a7a'); for (const sx of [-1, 1]) box(-20 + sx * 1.1, .9, -8, .12, 1.9, .12, '#6b4a2c'); gable(-20, 2.7, -8, 2.8, 1.6, .7, '#c9a35a'); solid(-20, -8, 2.8, 2.8); /* puits */
+  for (const [x, z] of [[-33, -7], [-7, -7], [-33, -31], [-7, -31], [-58, -16], [-48, -16], [101, -17.5], [101, -22.5]]) torch(x, z);
+  for (const [x, z] of [[12, 12], [28, 28], [12, 28], [-67, 14], [-53, 27], [-67, 27], [12, -11]]) hut(x, z, 5.5, 4.5, { col: ['#9b6a3f', '#8a5a33', '#a87443'][Math.abs(x + z) % 3] }); /* cases des habitants */
+  hut(28, -23, 6, 5, { label: '👮 Poste de garde' }); sign('POLICE', 28, 2.45, -20.35, 2.6, .55, 0, '#2c4fa3', '#ffffff');
+  LV = -6; tent(-20, 18.5, 7, 6, '⛺ Tente médicale'); /* médecins et infirmiers exercent ici jusqu'à l'hôpital */
+  LV = 3; /* âge colonial : la vraie mairie en pierre et sa place pavée */
   // ---------------------------------------------------------------- centre : place de la mairie (1,1)
   texPlane(TEX.pave, -20, .175, -20, 27, 27, 3); mapR(-20, -20, 27, 27, '#efe3c8');
   building({ x: -20, z: -24, w: 20, d: 12, h: 9, col: '#f5efe1', floors: 2, roofCol: '#e2d6bd', label: '🏛️ Mairie', mapCol: '#fff6e0', win: 'sew' });
@@ -337,7 +358,7 @@ export async function createVille(api) {
   LV = 3; /* commissariat */
   building({ x: 28, z: -25, w: 10, d: 10, h: 6.5, col: '#f2f5fa', floors: 2, label: '👮 Commissariat', mapCol: '#bcd3ff', win: 'sew' });
   box(28, 4.6, -19.95, 10, .9, .1, '#2c4fa3'); sign('POLICE', 28, 5.05, -19.85, 5, .8, 0, '#2c4fa3', '#ffffff'); glowBox(26.6, 6.9, -21, .8, .3, .5, '#ff3b3b'); glowBox(29.4, 6.9, -21, .8, .3, .5, '#3b7bff');
-  car(24, -12.5, '#f4f7ff', 0); car(31.5, -12.5, '#f4f7ff', 0); box(24, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3'); box(31.5, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3');
+  LV = 4; car(24, -12.5, '#f4f7ff', 0); car(31.5, -12.5, '#f4f7ff', 0); box(24, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3'); box(31.5, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3'); LV = 3;
   LV = 1;
   tree(8, -10); palm(17, -9);
 
@@ -347,10 +368,14 @@ export async function createVille(api) {
   for (let i = 0; i < 8; i++) add('op', UNIT.box, -70.4 + i * 1.26, 3.6, -20.2, 1.26, .08, 2, i % 2 ? '#ffffff' : '#ff5c6c', 0, .35);
   sign('ÉPICERIE', -66, 4.15, -20.95, 6, .8, 0, '#2f8f73', '#ffffff'); box(-66, 0, -29.05, 1.5, 2.3, .12, '#3a3a3a');
   for (let i = 0; i < 4; i++) { box(-70 + i * 2.6, 0, -18.6, 1.8, .8, 1, '#a8743f'); ball(-70 + i * 2.6, 1, -18.6, .55, ['#ff9a2e', '#ffd84a', '#7ac943', '#e53945'][i], .55); } solid(-66, -18.6, 10, 1.2);
-  LV = 1; /* Ti Kafé, marché, petites annonces : dès le village */
+  LV = -3; /* ajoupa du Ti Kafé (âge des cases) */
+  for (const [dx, dz] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) cyl(-53 + dx, 0, -25 + dz, .14, 2.7, '#7a5534', 1); roof4(-53, 2.7, -25, 10.5, 8.5, 2.2, '#c9a35a'); box(-53, 0, -22.4, 7, 1.1, .8, '#8a5a33'); box(-53, 1.1, -22.4, 7.4, .1, 1, '#6b4420');
+  sign('TI KAFÉ', -53, 2.45, -21, 4, .7, 0, '#7a3e12', '#ffe9b0'); solid(-53, -25, 9, 7); LABELS.push([-53, -25, '🍹 Ti Kafé']);
+  LV = 3; /* Ti Kafé en dur */
   building({ x: -53, z: -25, w: 10, d: 8, h: 4.2, col: '#ffcf8a', floors: 1, label: '🍹 Ti Kafé', mapCol: '#ffcf8a', win: 'sew', roof: 'gable', roofCol: '#a0522d', rh: 1.8 });
   sign('TI KAFÉ', -53, 3.6, -20.95, 5, .9, 0, '#7a3e12', '#ffe9b0');
   for (const [x, z] of [[-56.5, -16.5], [-52, -16.5], [-47.5, -16.5]]) { cyl(x, 0, z, .7, .75, '#ffffff'); cyl(x, 0, z, .05, 2.6, '#888', 1); add('op', UNIT.cone4, x, 2.8, z, 2.8, .7, 2.8, '#ff5c8a'); solid(x, z, 1.4, 1.4); }
+  LV = 1;
   // marché couvert + panneau des petites annonces
   for (let i = 0; i < 3; i++) { const x = -68 + i * 7; box(x, 0, -10, 5, .9, 2, '#b07a46'); for (const dx of [-2.3, 2.3]) for (const dz of [-.9, .9]) cyl(x + dx, 0, -10 + dz, .08, 2.6, '#6b4420', 1); add('op', UNIT.box, x, 2.8, -10, 5.6, .1, 3, ['#3bd16f', '#ffd84a', '#4fa3ff'][i], 0, .15); solid(x, -10, 5, 2); ball(x - 1, 1.1, -10, .5, '#ff9a2e', .5); ball(x + 1, 1.1, -10, .5, '#7ac943', .5); }
   box(ANNONCES[0], 0, ANNONCES[1] - 2.2, 2.6, 2.6, .25, '#8a5a2b'); sign('PETITES ANNONCES', ANNONCES[0], 2.25, ANNONCES[1] - 2.06, 2.4, .45, 0, '#fff4d6', '#3a2a1a', 800);
@@ -380,6 +405,7 @@ export async function createVille(api) {
   building({ x: 67, z: -25, w: 11, d: 12, h: 7, col: '#3b8bd9', floors: 1, label: '📦 Entrepôt 2', mapCol: '#9cc5ee', win: 'ew', roof: 'gable', roofCol: '#7d8597', rh: 1.6 });
   for (let i = 0; i < 9; i++) { const x = 50 + (i % 3) * 6.5, z = -12 + Math.floor(i / 3) * .0; }
   box(95, -.6, -20, 18, .75, 34, '#a7adb8'); mapR(95, -20, 18, 34, '#c4c9d2'); // quai
+  LV = 5; /* conteneurs et grue : âge moderne */
   function container(x, y, z, col, ry = 0) { box(x, y, z, 2.4, 2.5, 6, col, ry); for (let q = -2.6; q <= 2.6; q += .52) box(x + (ry ? q : 1.22), y + .1, z + (ry ? 1.22 : q), ry ? .12 : .06, 2.3, ry ? .06 : .12, shadeHex(col, .78), 0); box(x, y + 2.5, z, 2.45, .06, 6.05, shadeHex(col, 1.12), ry); }
   const CC = ['#c0392b', '#2e6fb7', '#e2a32b', '#2f9e5f', '#d96b2b', '#7d8597'];
   for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const x = 89 + r * 2.7, z = -33 + c * 6.6, st = 1 + ((r * 3 + c) % 3 === 0 ? 1 : 0) + ((r + c) % 5 === 0 ? 1 : 0); for (let k = 0; k < st; k++) container(x, .15 + k * 2.55, z, CC[(r * 4 + c + k) % CC.length]); solid(x, z, 2.5, 6.2); }
@@ -387,8 +413,10 @@ export async function createVille(api) {
   for (const dx of [-1.6, 1.6]) for (const dz of [-1.6, 1.6]) { box(99 + dx, .15, -9 + dz, .3, 13, .3, '#f0a020'); } for (let y = 2; y < 13; y += 2.2) { box(99, .15 + y, -10.6, 3.5, .15, .15, '#f0a020'); box(99, .15 + y, -7.4, 3.5, .15, .15, '#f0a020'); box(97.4, .15 + y, -9, .15, .15, 3.5, '#f0a020'); box(100.6, .15 + y, -9, .15, .15, 3.5, '#f0a020'); }
   box(99, 13.1, -9, 3.8, .6, 3.8, '#f0a020'); box(105, 13.7, -9, 15, .5, .8, '#f0a020'); box(95, 13.7, -9, 5, .5, .8, '#f0a020'); box(93.5, 12.4, -9, 2, 1.4, 1.6, '#7d8597'); box(99.6, 13.7, -9, 2.2, 1.8, 2, '#f4f4f4'); glowBox(100.75, 14.4, -9, .05, .7, 1.4, '#9ccbe8'); box(108, 9, -9, .06, 4.7, .06, '#333'); box(108, 8.6, -9, .8, .4, .8, '#333'); solid(99, -9, 3.6, 3.6);
   for (let z = -36; z <= -4; z += 4) cyl(103.6, .15, z, .25, .5, '#3a3a3a'); for (let i = 0; i < 6; i++) { box(96 + (i % 3) * 1.4, .15, -2.5 - Math.floor(i / 3) * 1.4, 1.1, .2, 1.1, '#a8743f'); box(96 + (i % 3) * 1.4, .35, -2.5 - Math.floor(i / 3) * 1.4, 1, .8, 1, ['#d9b48a', '#c89c6a'][i % 2]); } solid(97.4, -3.2, 4.4, 3);
+  LV = 4;
   // camion de livraison
   { const x = 60, z = -11; box(x, .5, z, 2.4, 2.6, 5.5, '#ffffff'); box(x, .5, z + 3.6, 2.3, 1.8, 1.8, '#e53945'); glowBox(x, 1.6, z + 4.51, 2, .7, .04, '#9ccbe8'); for (const [dx, dz] of [[-1.2, -1.8], [1.2, -1.8], [-1.2, 3.4], [1.2, 3.4]]) add('op', UNIT.cyl, x + dx, .45, z + dz, .9, .32, .9, '#151515', 0, 0, Math.PI / 2); sign('LIVRAISONS DE L\'ÎLE', x - 1.22, 2.3, z - .6, 4.6, .8, -Math.PI / 2, '#ffffff', '#c0392b'); solid(x, z + 1, 2.6, 8); }
+  LV = 2;
   building({ x: 70.8, z: -10, w: 8, d: 6, h: 3.4, col: '#e8e2d4', floors: 1, label: '⚓ Capitainerie', mapCol: '#e8e2d4', win: 'sew' }); sign('CAPITAINERIE', 70.8, 3, -6.94, 5, .6, 0, '#e8e2d4', '#2c4fa3');
   LV = 4;
   for (let i = 0; i < 4; i++) car(47 + i * 3.2, -9.5, CAR_PARK[i], Math.PI / 2);
@@ -474,7 +502,7 @@ export async function createVille(api) {
     const plateM = (() => { const t = TEX.road.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 6, 1 / 6); const n = NTEX.road.clone(); n.repeat.set(1 / 6, 1 / 6); return new THREE.MeshLambertMaterial({ map: t, normalMap: n, normalScale: new THREE.Vector2(.7, .7) }); })(); RDM.plate = plateM;
     const hull = P => { P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = []; for (const p of P) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (const p of P.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } return lo.slice(0, -1).concat(up.slice(0, -1)); };
     const PLATES = [];
-    LV = 2; /* passages piétons et cédez-le-passage */
+    LV = 5; /* passages piétons et cédez-le-passage */
     for (const j of J) { const corners = [], arms = [];
       for (const R of j.roads) { const [, ci] = near(R, j.x, j.z); for (const sg of [-1, 1]) { /* chaque branche du carrefour */ let i = ci; const n = R.pts.length; let ok = false;
           for (let s2 = 0; s2 < 40; s2++) { i += sg; if (R.closed) i = (i + n) % n; else if (i < 0 || i >= n) break; const p = R.pts[i]; if (Math.hypot(p[0] - j.x, p[1] - j.z) > j.R) { ok = true; break; } }
@@ -493,7 +521,7 @@ export async function createVille(api) {
     LV = 1;
     { const m = new THREE.Mesh(mergeGeometries(PLATES.map(g => g.index ? g.toNonIndexed() : g)), plateM); m.receiveShadow = true; scene.add(m); }
   }
-  LV = 3; /* lampadaires des routes courbes */
+  LV = 5; /* lampadaires des routes courbes */
   for (const C of CURV) { const P = C.pts, n = P.length;
     let lacc = 0; for (let i = 0; i < (C.closed ? n : n - 1); i++) { const a = P[i], b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); lacc += l; if (lacc < 22) continue; const tx = (b[0] - a[0]) / (l || 1), tz = (b[1] - a[1]) / (l || 1);
       for (const sd of [1, -1]) { const x = a[0] - tz * sd * (C.w / 2 + .7), z = a[1] + tx * sd * (C.w / 2 + .7); if (!onLand(x, z) || HOUSES.some(h => Math.hypot(h.cx - x, h.cz - z) < 8.6) || nearRoad(x, z, -1.5) || ROADNET.some(R => R.pts.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < (R.w / 2 + .3) ** 2))) continue; lamp(x, z); lacc = 0; break; } } }
@@ -603,7 +631,7 @@ export async function createVille(api) {
 
   LABELS.push([-190, 30, '🏘️ Quartier des Flamboyants']); LABELS.push([-200, 76, '🏠 boulevard du Lagon']); LABELS.push([-196, -60, '🏠 rue des Flamboyants']); LABELS.push([-440, 100, '🏖️ Plage des Raisins-Clairs']); LABELS.push([0, -60, '🏙️ Centre-ville']); LABELS.push([-200, 132, '🐠 Lagon et récif']); LABELS.push([-205, -106, '🌿 Mangrove']); LABELS.push([-370, -98, '🛣️ Tour du Volcan']);
   // ---------------------------------------------------------------- quartier commerçant (1,0) : Mode Caraïbes, agence immobilière, station-service
-  LV = 2; /* Mode Caraïbes */
+  LV = 3; /* Mode Caraïbes */
   building({ x: -28, z: -52, w: 10, d: 8, h: 5, col: '#ff8fb1', floors: 1, label: '👕 Mode Caraïbes', mapCol: '#ffb3c8', win: 'ew' });
   glowBox(-28, .2, -47.97, 8.4, 3.6, .1, '#bfe6ff'); sign('MODE CARAÏBES', -28, 4.4, -47.85, 7, .9, 0, '#2b1b3b', '#ffd84a');
   for (let i = 0; i < 3; i++) { const x = -31 + i * 3; cyl(x, .2, -48.6, .06, 1.6, '#888', 1); ball(x, 2, -48.6, .3, '#c58c5c'); box(x, .9, -48.6, .7, .9, .4, ['#e53945', '#ffd84a', '#3b7bff'][i]); }
@@ -615,7 +643,7 @@ export async function createVille(api) {
   box(-20, 4.6, -70, 13, .6, 8, '#e53945'); box(-20, 4.5, -70, 13.2, .15, 8.2, '#ffffff'); sign('⛽ STATION', -20, 4.9, -65.95, 4, .55, 0, '#e53945', '#ffffff');
   for (const dx of [-2.2, 2.2]) { box(-20 + dx, .2, -71, .9, 1.7, .6, '#f4f4f4'); glowBox(-20 + dx, 1.2, -70.69, .6, .35, .03, '#7fe3a0'); box(-20 + dx, .2, -71, 1.2, .2, 1.2, '#c9ccd4'); solid(-20 + dx, -71, 1, .8); }
   box(-29, .15, -68, 5, 3, 5, '#f4f1ea'); glowBox(-29, .4, -65.47, 3.6, 2, .05, '#bfe6ff'); sign('BOUTIQUE', -29, 2.6, -65.4, 3, .45, 0, '#e53945', '#ffffff'); solid(-29, -68, 5, 5); mapR(-20, -70, 13, 8, '#ffd0d0'); LABELS.push([-20, -71, '⛽ Station']);
-  LV = 2; /* food trucks */
+  LV = 4; /* food trucks */
   // stands : 3 étals du marché (déjà construits) + 3 food trucks sur la plage
   for (const [k, e, n, x, z] of STANDS.slice(3)) { box(x, 0, z + 2.6, 5, 2.6, 2.4, ['#ffffff', '#ffd84a', '#7fd6ff'][STANDS.findIndex(q => q[0] === k) - 3]); box(x, 2.6, z + 2.6, 5.1, .6, 2.5, '#e53945');
     add('op', UNIT.box, x, 2.2, z + 1.2, 5, .08, 1.3, '#ff5c8a', 0, .3); glowBox(x, 1, z + 1.39, 3.4, 1.2, .05, '#ffe9a8'); for (const dx of [-1.6, 1.6]) add('op', UNIT.cyl, x + dx, .4, z + 3.6, .8, .3, .8, '#151515', 0, 0, Math.PI / 2); solid(x, z + 2.6, 5, 2.4); }
@@ -641,7 +669,8 @@ export async function createVille(api) {
   // parking de l'hôpital et du garage
   for (let i = 0; i < 4; i++) { car(-29 + i * 3.2, 30.5, CAR_PARK[(i + 3) % 8], Math.PI / 2); box(-30.6 + i * 3.2, .17, 30.5, .1, .01, 4.6, '#ffffff'); }
   for (let i = 0; i < 3; i++) car(6 + i * 3.2, -48.5, CAR_PARK[(i + 5) % 8], Math.PI / 2);
-  LV = 3; /* lampadaires du centre */
+  LV = 35; for (const g of GRID) for (let t = -70; t <= 70; t += 20) { oldLamp(t, g - 5.4); oldLamp(g + 5.4, t); } /* réverbères anciens (âge colonial) */
+  LV = 5; /* lampadaires modernes */
   // ---------------------------------------------------------------- lampadaires le long des rues
   for (const g of GRID) for (let t = -70; t <= 70; t += 20) { lamp(t, g - 5.4); lamp(g + 5.4, t); }
   LV = 1;
@@ -798,10 +827,11 @@ export async function createVille(api) {
   const dirtTex = rep => { const t = TEX.sand.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.needsUpdate = true; return t; };
   function applyCity(n, force) { n = Math.max(1, Math.min(8, n | 0 || 1)); if (n === CL && !force) return; CL = n;
     for (const G of Object.values(LVG)) G.visible = lvOk(G.userData.lv, n); for (const m of LVM) m.visible = lvOk(m.userData.lv, n);
-    const paved = n >= 2; if (!RDM.asph) { RDM.asph = ROADM.map; RDM.dirt = dirtTex(1); RDM.rn = ROADM.normalMap; if (RDM.plate) { RDM.pasph = RDM.plate.map; RDM.pdirt = dirtTex(1 / 6); RDM.pn = RDM.plate.normalMap; } }
-    ROADM.map = paved ? RDM.asph : RDM.dirt; ROADM.normalMap = paved ? RDM.rn : null; ROADM.color.set(paved ? '#ffffff' : '#b08458'); ROADM.needsUpdate = true;
-    if (RDM.plate) { RDM.plate.map = paved ? RDM.pasph : RDM.pdirt; RDM.plate.normalMap = paved ? RDM.pn : null; RDM.plate.color.set(paved ? '#ffffff' : '#b08458'); RDM.plate.needsUpdate = true; }
-    if (RDM.line) RDM.line.visible = paved; PAVEM.visible = CURBM.visible = paved; halos.visible = n >= 3; trafficVis(); try { drawMapC(); } catch { /* carte pas encore créée (premier appel) */ } }
+    /* routes par âge : terre (1-2), pavés (3-4), bitume et marquages (5+) */ const paved = n >= 5, cob = n >= 3 && n < 5;
+    if (!RDM.asph) { RDM.asph = ROADM.map; RDM.dirt = dirtTex(1); RDM.rn = ROADM.normalMap; const cb = r => { const t = TEX.pave.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r, r); t.needsUpdate = true; return t; }; RDM.cob = cb(1.5); if (RDM.plate) { RDM.pasph = RDM.plate.map; RDM.pdirt = dirtTex(1 / 6); RDM.pcob = cb(1 / 4); RDM.pn = RDM.plate.normalMap; } }
+    ROADM.map = paved ? RDM.asph : cob ? RDM.cob : RDM.dirt; ROADM.normalMap = paved ? RDM.rn : cob ? NTEX.pave : null; ROADM.color.set(paved ? '#ffffff' : cob ? '#bdb6aa' : '#b08458'); ROADM.needsUpdate = true;
+    if (RDM.plate) { RDM.plate.map = paved ? RDM.pasph : cob ? RDM.pcob : RDM.pdirt; RDM.plate.normalMap = paved ? RDM.pn : cob ? NTEX.pave : null; RDM.plate.color.set(paved ? '#ffffff' : cob ? '#bdb6aa' : '#b08458'); RDM.plate.needsUpdate = true; }
+    if (RDM.line) RDM.line.visible = paved; PAVEM.visible = CURBM.visible = n >= 3; halos.visible = n >= 3; trafficVis(); try { drawMapC(); } catch { /* carte pas encore créée (premier appel) */ } }
   function trafficVis() { try { CARS.forEach((c, i) => { c.g.visible = CL >= 4 && i < (CL >= 6 ? 11 : CL >= 5 ? 8 : 5); }); } catch { /* voitures pas encore créées */ } } /* pas de circulation au village : elle arrive avec la concession */
   applyCity(1, true);
   // mer animée
@@ -1130,7 +1160,7 @@ export async function createVille(api) {
   }
   buildMairie();
   // 🎭 défilé du carnaval : chars et danseurs costumés qui font le tour du centre-ville (même trajet et même vitesse que le serveur)
-  const PARADE = [[-40, -40], [40, -40], [40, 40], [-40, 40]], PARADE_V = 2.4;
+  const PARADE = [[-80, -80], [80, -80], [80, 80], [-80, 80]], PARADE_V = 4.5; /* le tour de toute la ville par les boulevards */
   const PSEG = PARADE.map((a, i) => { const b = PARADE[(i + 1) % PARADE.length]; return [a, b, Math.hypot(b[0] - a[0], b[1] - a[1])]; }), PTOT = PSEG.reduce((q, x) => q + x[2], 0);
   const paradeAt = d => { d = ((d % PTOT) + PTOT) % PTOT; for (const [a, b, l] of PSEG) { if (d <= l) return [a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l, Math.atan2(b[0] - a[0], b[1] - a[1])]; d -= l; } return [PARADE[0][0], PARADE[0][1], 0]; };
   const PARADE_G = (() => { const G = new THREE.Group(), units = [], FC = ['#e53945', '#ffd84a', '#3bd16f', '#3b7bff', '#ff5c8a', '#b07cff', '#ff8a3d'];
@@ -1145,31 +1175,35 @@ export async function createVille(api) {
       for (const sx of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(.12, .7, .12), mat(c)); arm.position.set(sx * .4, 1.6, 0); arm.rotation.z = sx * 2.4; d.add(arm); }
       G.add(d); units.push({ o: d, off: 6 + k * 3.2, side: (k % 2 ? 1 : -1) * 1.6, ph: k }); }
     G.visible = false; scene.add(G); G.userData.units = units; return G; })();
-  function paradeTick(t) { const on = evOn('carnaval') && CL >= 1; PARADE_G.visible = on && !inside; if (!PARADE_G.visible) { PARADE_G.userData.head = null; return; } const ev = VS.mairie.ev, d0 = (Date.now() - (ev.end - 15 * 60e3)) / 1000 * PARADE_V; PARADE_G.userData.head = paradeAt(d0);
+  function paradeTick(t) { const on = evOn('carnaval'); PARADE_G.visible = !!(on && !inside); if (!PARADE_G.visible) { PARADE_G.userData.head = null; return; } const ev = VS.mairie.ev, d0 = (Date.now() - (ev.end - 15 * 60e3)) / 1000 * PARADE_V; PARADE_G.userData.head = paradeAt(d0);
     for (const u of PARADE_G.userData.units) { const [x, z, r] = paradeAt(d0 - u.off), sd = u.side || 0; u.o.position.set(x + Math.cos(r) * sd, u.float ? 0 : Math.abs(Math.sin(t * 6 + u.ph)) * .35, z - Math.sin(r) * sd); u.o.rotation.y = r + (u.float ? 0 : Math.sin(t * 3 + u.ph) * .6); } }
   // 🎨 thèmes du maire : fanions au-dessus des rues du centre (couleurs selon le thème, lumineux pour la « nuit des lumières »)
   const THEME_COL = { carnaval: ['#e53945', '#ffd84a', '#3bd16f', '#3b7bff', '#ff5c8a', '#b07cff'], fleurs: ['#ff5c8a', '#ffd84a', '#ff9ec4', '#fff3b0', '#ff8a3d'], nuit: ['#ffe9a8', '#9ccbe8', '#ffb3ff', '#b8ffcf'], noel: ['#e53945', '#2f9e5f', '#ffd84a', '#ffffff'] };
   const BUNT = (() => { const spots = []; for (const g of [-40, 0, 40]) for (let t = -72; t <= 72; t += 9) { if (GRID.some(q => Math.abs(q - t) < 6)) continue; for (let q = 0; q < 12; q++) { const u = -4.6 + q * .84; spots.push([t, 5.4 - Math.sin(Math.PI * (q / 11)) * .7, g + u, 0], [g + u, 5.4 - Math.sin(Math.PI * (q / 11)) * .7, t, Math.PI / 2]); } }
     const geo = new THREE.ConeGeometry(.28, .6, 3); geo.rotateX(Math.PI); const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff' }), spots.length);
     spots.forEach(([x, y, z, ry], i) => { _q.setFromEuler(_e.set(0, ry, 0)); _m.compose(new THREE.Vector3(x, y, z), _q, new THREE.Vector3(1, 1, .15)); im.setMatrixAt(i, _m); im.setColorAt(i, new THREE.Color('#ffffff')); });
-    im.visible = false; scene.add(im); im.userData.key = ''; return im; })();
+    im.visible = false; scene.add(im); im.userData.key = '';
+    const poles = []; for (const g of [-40, 0, 40]) for (let t = -72; t <= 72; t += 9) { if (GRID.some(q => Math.abs(q - t) < 6)) continue; for (const sd of [-1, 1]) poles.push([t, g + sd * 5], [g + sd * 5, t]); } /* un poteau à chaque bout de guirlande */
+    const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .09, 5.9, 6).translate(0, 2.95, 0), new THREE.MeshLambertMaterial({ color: '#7a5534' }), poles.length); poles.forEach(([x, z], i) => { _m.makeTranslation(x, 0, z); pm.setMatrixAt(i, _m); }); pm.visible = false; scene.add(pm); im.userData.poles = pm;
+    const lines = []; for (const g of [-40, 0, 40]) for (let t = -72; t <= 72; t += 9) { if (GRID.some(q => Math.abs(q - t) < 6)) continue; for (let q = 0; q < 12; q++) { const u0 = -5 + q * 10 / 12, u1 = u0 + 10 / 12, y0 = 5.75 - Math.sin(Math.PI * (q / 12)) * .75, y1 = 5.75 - Math.sin(Math.PI * ((q + 1) / 12)) * .75; lines.push(t, y0, g + u0, t, y1, g + u1, g + u0, y0, t, g + u1, y1, t); } }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)); const ln = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#3a2a1a' })); ln.visible = false; scene.add(ln); im.userData.line = ln; return im; })();
   const XMAS = (() => { const g = new THREE.Group(), x = -29, z = -12; for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(2.6 - k * .55, 2.4, 10), mat('#1f7a3a')); c.position.set(x, 1.6 + k * 1.5, z); g.add(c); }
     const st = new THREE.Mesh(new THREE.OctahedronGeometry(.45), new THREE.MeshBasicMaterial({ color: '#ffd84a' })); st.position.set(x, 8.2, z); g.add(st); mCyl(g, .3, 1, '#6b4420', x, 0, z);
     for (let k = 0; k < 18; k++) { const a = k * 2.4, h = 1 + (k % 6) * .95, r = 2.4 - (k % 6) * .36, b = new THREE.Mesh(new THREE.SphereGeometry(.16, 8, 6), new THREE.MeshBasicMaterial({ color: ['#e53945', '#ffd84a', '#ffffff'][k % 3] })); b.position.set(x + Math.cos(a) * r, h, z + Math.sin(a) * r); g.add(b); }
     g.visible = false; scene.add(g); return g; })(); /* sapin décoré sur la place (thème Noël créole) */
   const CONF_COL = { carnaval: null, fleurs: ['#ff5c8a', '#ff9ec4', '#ffd84a', '#ffffff'], noel: ['#ffffff', '#ffd84a', '#fff3b0'], nuit: ['#ffe9a8', '#9ccbe8', '#ffb3ff'] };
   function confColor(th) { const cf = MAIRIE.confetti, C = cf.geometry.attributes.color.array, P = CONF_COL[th], c = new THREE.Color(); for (let i = 0; i < C.length; i += 3) { if (P) c.set(P[(i / 3) % P.length]); else c.setHSL(Math.random(), 1, .6); C[i] = c.r; C[i + 1] = c.g; C[i + 2] = c.b; } cf.geometry.attributes.color.needsUpdate = true; cf.userData.th = th; }
-  function themeTick() { const th = VS && VS.mairie && VS.mairie.theme && VS.mairie.theme.end > Date.now() ? VS.mairie.theme.k : ''; BUNT.visible = !!th && !inside; XMAS.visible = th === 'noel'; if (!th || BUNT.userData.key === th) return; BUNT.userData.key = th;
+  function themeTick() { const th = VS && VS.mairie && VS.mairie.theme && VS.mairie.theme.end > Date.now() ? VS.mairie.theme.k : ''; BUNT.visible = !!th && !inside; BUNT.userData.poles.visible = BUNT.userData.line.visible = BUNT.visible; BUNT.userData.poles.material.color.set(CL >= 5 ? '#8a8f99' : CL >= 3 ? '#1f3b2c' : '#7a5534'); XMAS.visible = th === 'noel'; if (!th || BUNT.userData.key === th) return; BUNT.userData.key = th;
     const P = THEME_COL[th] || THEME_COL.carnaval, c = new THREE.Color(); for (let i = 0; i < BUNT.count; i++) BUNT.setColorAt(i, c.set(P[i % P.length])); BUNT.instanceColor.needsUpdate = true; }
   /* 🎆 le feu d'artifice du maire part de partout : place, port, plage, quartier des Flamboyants, cratère du volcan (souvent depuis le point le plus proche du joueur) */
   const FW_SPOTS = [[-20, -20, 24], [62, -20, 22], [0, 100, 24], [-190, 30, 24], [-370, -4, 74], [100, 100, 28], [-100, 60, 22]];
   function fwTick(F, dt) { const P = F.pts.attributes.position.array, C = F.pts.attributes.color.array; if (Math.random() < dt * 2.6 && F.bursts.length < 9) { const near = FW_SPOTS.slice().sort((a, b) => Math.hypot(a[0] - me.x, a[1] - me.z) - Math.hypot(b[0] - me.x, b[1] - me.z))[0], sp = Math.random() < .55 ? near : FW_SPOTS[Math.floor(Math.random() * FW_SPOTS.length)]; F.bursts.push({ x: sp[0] + (Math.random() - .5) * 40, y: sp[2] + Math.random() * 14, z: sp[1] + (Math.random() - .5) * 30, t: 0, c: new THREE.Color().setHSL(Math.random(), 1, .6), s: Math.random() * 1000 }); }
     let n = 0; F.bursts = F.bursts.filter(b => (b.t += dt) < 2.2); for (const b of F.bursts) for (let i = 0; i < 100 && n < F.N; i++, n++) { const a = (i * 2.399 + b.s), el = Math.acos(1 - 2 * ((i + .5) / 100)), r = b.t * 9 * (1 - b.t * .2); P[n * 3] = b.x + Math.sin(el) * Math.cos(a) * r; P[n * 3 + 1] = b.y + Math.cos(el) * r - b.t * b.t * 2; P[n * 3 + 2] = b.z + Math.sin(el) * Math.sin(a) * r; const f = Math.max(0, 1 - b.t / 2.2); C[n * 3] = b.c.r * f; C[n * 3 + 1] = b.c.g * f; C[n * 3 + 2] = b.c.b * f; }
     for (; n < F.N; n++) P[n * 3 + 1] = -99; F.pts.attributes.position.needsUpdate = F.pts.attributes.color.needsUpdate = true; }
-  const evOn = k => VS && VS.mairie && VS.mairie.ev && VS.mairie.ev.k === k && VS.mairie.ev.end > Date.now();
+  const evOn = k => !!(VS && VS.mairie && VS.mairie.ev && VS.mairie.ev.k === k && VS.mairie.ev.end > Date.now()); /* toujours un vrai booléen : three.js n'accepte que visible === false pour cacher */
   function mairieTick(t, dt) { if (!VS || !VS.mairie) return; paradeTick(t); themeTick();
     if (MAIRIE.jetski.visible) MAIRIE.jetski.userData.bob.forEach((o, i) => { o.position.y = -.28 + Math.sin(t * 1.6 + i) * .08; });
-    const conc = evOn('concert'); MAIRIE.scene.userData.spots.forEach((c, i) => { c.visible = conc && MAIRIE.scene.visible; if (conc) { c.rotation.z = Math.sin(t * 1.4 + i * 1.3) * .5; c.rotation.x = -.35 + Math.cos(t * 1.1 + i) * .3; c.material.color.setHSL((t * .2 + i / 4) % 1, 1, .6); } });
+    const conc = evOn('concert'); MAIRIE.scene.userData.spots.forEach((c, i) => { c.visible = !!(conc && MAIRIE.scene.visible); if (conc) { c.rotation.z = Math.sin(t * 1.4 + i * 1.3) * .5; c.rotation.x = -.35 + Math.cos(t * 1.1 + i) * .3; c.material.color.setHSL((t * .2 + i / 4) % 1, 1, .6); } });
     if (evOn('feu')) fwTick(MAIRIE.fw, dt); else if (MAIRIE.fw.bursts.length) { MAIRIE.fw.bursts = []; fwTick(MAIRIE.fw, 0); }
     const thC = VS.mairie.theme && VS.mairie.theme.end > Date.now() ? VS.mairie.theme.k : '', cfK = evOn('carnaval') ? 'carnaval' : thC; const cf = MAIRIE.confetti; if (cf.userData.th !== cfK) confColor(cfK); cf.visible = !!cfK && !inside; if (cf.visible) { cf.position.set(me.x, 0, me.z); const P = cf.geometry.attributes.position.array; for (let i = 0; i < P.length; i += 3) { P[i + 1] -= dt * (1.2 + (i % 7) * .15); P[i] += Math.sin(t * 2 + i) * dt * .4; if (P[i + 1] < 0) P[i + 1] = 14; } cf.geometry.attributes.position.needsUpdate = true; } }
   const CBOARD = textPlane(6, 4.2); CBOARD.position.set(-12, 3.2, -133.6); scene.add(CBOARD); { const post = new THREE.Mesh(new THREE.BoxGeometry(.2, 1.2, .2), mat('#3a3f4a')); post.position.set(-12, .6, -133.7); scene.add(post); } let cboardKey = '';
@@ -1386,7 +1420,7 @@ export async function createVille(api) {
     list.push({ x: SHOPS.agence[0], z: SHOPS.agence[1], r: 3.5, lv: 3, label: 'Agence immobilière 🏠', act: () => openPanel('agence') });
     list.push({ x: 31.5, z: -56.5, r: 3, lv: 4, label: 'Concession Auto Caraïbes : choisir un véhicule 🚗', act: () => openPanel('veh') });
     if (VS && VS.me.fuel < 100) list.push({ x: SHOPS.station[0], z: SHOPS.station[1], r: 5, lv: 4, label: `Faire le plein (${Math.ceil((100 - VS.me.fuel) * .2)} 🪙) ⛽`, act: () => api.send({ t: 'mg', g: 'ville', a: 'refuel' }) });
-    if (VS) for (const [k, e, n, x, z] of STANDS) { const o = VS.stands[k]; list.push({ x, z, r: 2.6, lv: 2, label: !o ? `${e} Acheter le stand « ${n} » (3000 🪙)` : o.mine ? `${e} Ma caisse : ${o.bank} 🪙` : `${e} Acheter à manger chez ${o.o} (10 🪙)`, act: () => standDlg(k) }); }
+    if (VS) STANDS.forEach(([k, e, n, x, z], si) => { const o = VS.stands[k]; list.push({ x, z, r: 2.6, lv: si >= 3 ? 4 : 2, label: !o ? `${e} Acheter le stand « ${n} » (3000 🪙)` : o.mine ? `${e} Ma caisse : ${o.bank} 🪙` : `${e} Acheter à manger chez ${o.o} (10 🪙)`, act: () => standDlg(k) }); });
     if (VS) HOUSES.forEach((h, i) => { const o = VS.houses[i]; list.push({ x: h.x, z: h.z, r: 2.4, label: !o ? `🟫 Terrain à vendre (${housePrice(h)} 🪙)` : VS.me.house === i ? '🏗️ Chez toi : construire / agrandir' : `🏠 Chez ${o[0]}`, act: () => houseDlg(i) }); });
     let best = null, bd = 1e9; for (const it of list) { if (it.lv && CL < it.lv) continue; const d = Math.hypot(it.x - me.x, it.z - me.z); if (d < it.r && d < bd) { bd = d; best = it; } } return best;
   }
@@ -1503,7 +1537,7 @@ export async function createVille(api) {
   const jobLv = k => ((VS && VS.city && VS.city.unlock.job) || {})[k] || 1;
   const cityName = n => { const L = VS && VS.city && VS.city.list[n - 1]; return L ? `${L[1]} ${L[2]}` : ''; };
   function cityBar(big) { const C = VS && VS.city; if (!C) return ''; const cur = C.list[C.n - 1], nx = C.list[C.n], pc = nx ? Math.max(0, Math.min(100, (C.pts - cur[0]) / (nx[0] - cur[0]) * 100)) : 100;
-    return `<div style="margin-top:10px;padding:10px;border-radius:12px;background:#ffffff10"><b>${cur[1]} Ville niveau ${C.n} : ${esc(cur[2])}</b><div style="height:${big ? 12 : 8}px;background:#ffffff1a;border-radius:6px;margin:6px 0;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:linear-gradient(90deg,#3bd16f,#ffd84a)"></i></div><div class="vm">${nx ? `${C.pts} / ${nx[0]} points → niveau ${C.n + 1} : ${nx[1]} ${esc(nx[2])}${big ? `<br>${esc(nx[3])}` : ''}` : '👑 Niveau maximum !'}</div></div>`; }
+    const AG = (C.ages || []).filter(a => C.n >= a[0]).pop(); return `<div style="margin-top:10px;padding:10px;border-radius:12px;background:#ffffff10">${AG ? `<div class="vm">${AG[1]} <b>${esc(AG[2])}</b> · ${esc(AG[3])}</div>` : ''}<b>${cur[1]} Ville niveau ${C.n} : ${esc(cur[2])}</b><div style="height:${big ? 12 : 8}px;background:#ffffff1a;border-radius:6px;margin:6px 0;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:linear-gradient(90deg,#3bd16f,#ffd84a)"></i></div><div class="vm">${nx ? `${C.pts} / ${nx[0]} points → niveau ${C.n + 1} : ${nx[1]} ${esc(nx[2])}${big ? `<br>${esc(nx[3])}` : ''}` : '👑 Niveau maximum !'}</div></div>`; }
   function renderBoard() { const el = $('#vBoard'); if (!VS) { el.innerHTML = '<h3>📋 Tableau des métiers</h3><div class="vm">Chargement…</div>'; return; } if (panelKind === 'look') return renderLook(el); if (panelKind === 'set') return renderSettings(el); if (panelKind !== 'jobs') return renderShop(el);
     const M = VS.me, J = Object.fromEntries(VS.jobs.map(j => [j.k, j])), hon = VS.bonus && J[VS.bonus];
     el.innerHTML = `<h3>📋 Tableau des métiers · Mairie</h3><div class="vm">${M.job ? `Tu es <b>${J[M.job].e} ${esc(J[M.job].n)}</b>.` : 'Tu es sans emploi : choisis un métier (ou fais des petits boulots au panneau du marché).'} Places limitées ; une place se libère après 3 jours sans travailler. ${VS.mairie && VS.mairie.mayor ? `🏛️ Maire : <b>${esc(VS.mairie.mayor)}</b>${VS.mairie.sal ? ` · salaires +${VS.mairie.sal} %` : ''}${VS.mairie.tax ? ` · impôt chantier ${VS.mairie.tax} %` : ''}.` : ''} ${hon ? `⭐ Aujourd'hui, <b>${hon.e} ${esc(hon.n)}</b> est à l'honneur (paie ×1,5).` : ''}</div>
@@ -1518,7 +1552,7 @@ export async function createVille(api) {
   // carte (image pré-dessinée)
   const OX = 500, OZ = 440, MSZ = 880; // la carte couvre x -500..380 et z -440..440 (l'île longue au milieu)
   const MAPC = document.createElement('canvas'); MAPC.width = MAPC.height = 1024; function drawMapC() { const g = MAPC.getContext('2d'); const s = 1024 / MSZ; g.fillStyle = '#2aa7cc'; g.fillRect(0, 0, 1024, 1024); const poly = (P, c) => { g.fillStyle = c; g.beginPath(); P.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); g.closePath(); g.fill(); };
-    for (const P of Object.values(ISLANDS)) poly(P, '#e9d49b'); for (const P of Object.values(GRASSP)) poly(P, '#86cf7e'); g.lineJoin = 'round'; g.strokeStyle = CL >= 2 ? '#e9edf4' : '#d8bf94'; for (const C of CURVES) { g.lineWidth = C.w * s; g.beginPath(); C.pts.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); if (C.closed) g.closePath(); g.stroke(); } for (const [a, b, c, d] of BRIDGES) { g.fillStyle = '#c9ccd4'; g.fillRect((a + OX) * s, (b + OZ) * s, (c - a) * s, (d - b) * s); }
+    for (const P of Object.values(ISLANDS)) poly(P, '#e9d49b'); for (const P of Object.values(GRASSP)) poly(P, '#86cf7e'); g.lineJoin = 'round'; g.strokeStyle = CL >= 5 ? '#e9edf4' : CL >= 3 ? '#c9c3b8' : '#d8bf94'; for (const C of CURVES) { g.lineWidth = C.w * s; g.beginPath(); C.pts.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); if (C.closed) g.closePath(); g.stroke(); } for (const [a, b, c, d] of BRIDGES) { g.fillStyle = '#c9ccd4'; g.fillRect((a + OX) * s, (b + OZ) * s, (c - a) * s, (d - b) * s); }
     for (const R0 of MAPR) { if (!lvOk(R0.lv, CL)) continue; const [x, z, w, d, c, round] = R0; g.fillStyle = c; if (round) { g.beginPath(); g.ellipse((x + w / 2 + OX) * s, (z + d / 2 + OZ) * s, w / 2 * s, d / 2 * s, 0, 0, 7); g.fill(); } else g.fillRect((x + OX) * s, (z + OZ) * s, w * s, d * s); }
     if (CL >= 8) { g.strokeStyle = '#4a4e57'; g.lineWidth = CIRC.W * s; g.lineJoin = 'round'; g.beginPath(); CIRC.pts.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); g.closePath(); g.stroke(); } } drawMapC();
   function mapLabels(g, s, o, big) { g.textAlign = 'center'; g.font = `800 ${big ? 12 : 11}px system-ui`; for (const LB of LABELS) { if (!lvOk(LB.lv, CL)) continue; const [x, z, t] = LB; const tw = g.measureText(t).width, X = Math.max(tw / 2 + 4, Math.min(g.canvas.width - tw / 2 - 4, (x + OX) * s)), Y = (z + OZ - o) * s; g.fillStyle = 'rgba(15,20,40,.75)'; g.fillRect(X - tw / 2 - 4, Y - 10, tw + 8, 18); g.fillStyle = '#fff'; g.fillText(t, X, Y + 4); } }
@@ -1752,7 +1786,7 @@ export async function createVille(api) {
     if (m.t === 'vtuto') { showDlg({ who: '🎯 Mission réussie !', text: m.text }); setTimeout(() => api.send({ t: 'mg', g: 'ville', a: 'sync' }), 300); return; }
     if (m.t === 'vrace') { raceSet(m.r); return; }
     if (m.t === 'vdecree') { showDlg({ who: `📢 Annonce du maire ${m.name}`, text: m.text }); return; }
-    if (m.t === 'vlvl') { showDlg({ who: `🏗️ La ville passe au niveau ${m.n} !`, text: `${m.e} **${m.name}**\n${m.text}` }); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
+    if (m.t === 'vlvl') { showDlg({ who: m.age ? `🎺 Nouvel âge : ${m.age} ! (niveau ${m.n})` : `🏗️ La ville passe au niveau ${m.n} !`, text: `${m.e} **${m.name}**\n${m.text}` }); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
     if (m.t === 'vleave') { dropOther(m.id); return; }
     if (m.t === 'vsay') { say(m.id, m.text); return; }
     if (m.t === 'valarm') { if (m.off) { alarm = null; return; } alarm = { x: m.x, z: m.z, where: m.where, end: m.end }; toast(`🚨 Alarme à ${m.where} ! Fonce attraper le casseur !`); return; }
@@ -1769,6 +1803,6 @@ export async function createVille(api) {
     setTimeout(() => { const l = $('#vLoad'); if (l) l.remove(); }, 300); if (!api.seen()) setTimeout(() => showDlg({ who: '🌴 Bienvenue en ville !', text: `Déplace-toi avec ${TOUCH ? 'le joystick' : '**ZQSD** (ou les flèches), **Maj** pour courir'}. 🛴 **Une trottinette t'est offerte** : appuie sur ${TOUCH ? '🛵' : '**F**'} pour monter dessus. Va au **tableau des métiers** devant la mairie pour choisir un travail, parle aux habitants avec ${TOUCH ? '✋' : '**E**'}, et suis les colonnes jaunes. Les autres joueurs se baladent avec toi !` }), 600); }
   function close() { if (!open) return; open = false; cancelAnimationFrame(raf); removeEventListener('resize', resize); removeEventListener('keydown', kd); removeEventListener('keyup', ku); for (const k in keys) keys[k] = false;
     api.send({ t: 'mg', g: 'ville', a: 'leave' }); for (const id of Object.keys(others)) dropOther(id); if (AUD.ctx) AUD.ctx.suspend(); root.remove(); api.onClose && api.onClose(); }
-  return { open: openV, close, onMsg, isOpen: () => open, _dbg: () => ({ lvInfo: () => ({ CL, groups: Object.values(LVG).map(g => [g.userData.lv, g.visible, g.children.length]), meshes: LVM.map(m => [m.userData.lv, m.visible, m.geometry.attributes.position.count]), city: [city.visible, city.geometry.attributes.position.count, city.parent === scene, (() => { city.geometry.computeBoundingBox(); return city.geometry.boundingBox; })(), LVM.map(m => (m.geometry.computeBoundingBox(), m.geometry.boundingBox))] }), info: () => ({ ...renderer.info.render }), scene, FOAM, sea, CIRC, LAP, showLv: (i, lv) => { const d = DYN.house[i]; scene.remove(d.lvG); d.lvG = buildLevel(lv, HOUSES[i]); scene.add(d.lvG); d.key = 'dbg'; }, me, others, HOUSES, party: () => VS && VS.party, PARTYV: () => PARTY.visible, disco: () => disco.visible, inside: () => inside, mission, alarm, VS, yaw, nearest: nearest() && nearest().label, npcs: NPCS.map(n => [n.n, n.x, n.z]), coll: COLL.length, cars: CARS.length, setPos: (x, z) => { me.x = x; me.z = z; camTarget.set(x, 1, z); }, swim: () => swimming, ride: () => ride && { k: ride.k, v: ride.v, vl: ride.vl, h: ride.h, drift: drifting }, toggleRide, mount, openPanel, VS: () => VS, setHour: h => { hourOverride = h; }, setYaw: y => { yaw = y; }, setD: d => { camD = d; }, setCam: c => { camOverride = c; }, audit: () => { const near = (x, z, m) => { for (const R of ROADNET) for (const [px, pz] of R.pts) if ((px - x) ** 2 + (pz - z) ** 2 < (R.w / 2 + m) ** 2) return true; return false; };
+  return { open: openV, close, onMsg, isOpen: () => open, _dbg: () => ({ camera, parade: () => [PARADE_G.visible, PARADE_G.parent === scene, PARADE_G.userData.units[0].o.position.toArray(), VS && VS.mairie && VS.mairie.ev], lvInfo: () => ({ CL, groups: Object.values(LVG).map(g => [g.userData.lv, g.visible, g.children.length]), meshes: LVM.map(m => [m.userData.lv, m.visible, m.geometry.attributes.position.count]), city: [city.visible, city.geometry.attributes.position.count, city.parent === scene, (() => { city.geometry.computeBoundingBox(); return city.geometry.boundingBox; })(), LVM.map(m => (m.geometry.computeBoundingBox(), m.geometry.boundingBox))] }), info: () => ({ ...renderer.info.render }), scene, FOAM, sea, CIRC, LAP, showLv: (i, lv) => { const d = DYN.house[i]; scene.remove(d.lvG); d.lvG = buildLevel(lv, HOUSES[i]); scene.add(d.lvG); d.key = 'dbg'; }, me, others, HOUSES, party: () => VS && VS.party, PARTYV: () => PARTY.visible, disco: () => disco.visible, inside: () => inside, mission, alarm, VS, yaw, nearest: nearest() && nearest().label, npcs: NPCS.map(n => [n.n, n.x, n.z]), coll: COLL.length, cars: CARS.length, setPos: (x, z) => { me.x = x; me.z = z; camTarget.set(x, 1, z); }, swim: () => swimming, ride: () => ride && { k: ride.k, v: ride.v, vl: ride.vl, h: ride.h, drift: drifting }, toggleRide, mount, openPanel, VS: () => VS, setHour: h => { hourOverride = h; }, setYaw: y => { yaw = y; }, setD: d => { camD = d; }, setCam: c => { camOverride = c; }, audit: () => { const near = (x, z, m) => { for (const R of ROADNET) for (const [px, pz] of R.pts) if ((px - x) ** 2 + (pz - z) ** 2 < (R.w / 2 + m) ** 2) return true; return false; };
       return { trees: TREES.filter(t => near(t[0], t[1], .3)).map(t => [t[0] | 0, t[1] | 0, t[3]]), coll: COLL.filter(c => { const w = c[2] - c[0], d = c[3] - c[1]; if (w > 30 || d > 30) return false; for (let u = 0; u <= 1; u += .25) for (let v = 0; v <= 1; v += .25) if (near(c[0] + w * u, c[1] + d * v, 1.1)) return true; return false; }).map(c => c.map(q => q | 0)), lamps: LAMPS.filter(([x, z]) => near(x, z, -.3)).map(l => [l[0] | 0, l[1] | 0]) }; } }) };
 }
