@@ -328,13 +328,13 @@ export async function createVille(api) {
   // ---------------------------------------------------------------- 🛖 âge des cases (niveaux 1-2) : le village
   LV = -3;
   box(-20, 0, -20, 27, .16, 27, '#a9855a'); mapR(-20, -20, 27, 27, '#d9c29a'); /* place en terre battue */
-  const mairieM = !!(MODELS.village && MODELS.village.scene.getObjectByName('case_commune')); hut(-20, -24, 14, 9, { model: 'case_commune', h: 3.4, rh: 2.6, col: '#a87443', label: '🏛️ Mairie (case commune)' }); if (!mairieM) sign('MAIRIE', -20, 3.05, -19.35, 4.2, .75, 0, '#efe0b8', '#3a2a1a');
+  const mairieM = !!(MODELS.village && MODELS.village.scene.getObjectByName('case_commune')); hut(-20, -24, 14, 9, { model: 'case_commune', h: 3.4, rh: 2.6, col: '#a87443', label: '🏛️ Mairie (case commune)' }); if (mairieM) sign('MAIRIE', -20, 3.45, -19.31, 2.5, .58, 0, '#efe0b8', '#3a2a1a'); else sign('MAIRIE', -20, 3.05, -19.35, 4.2, .75, 0, '#efe0b8', '#3a2a1a'); /* sur le panneau sculpté du modèle Blender */
   if (!mairieM) { cyl(-11, 0, -18.5, .06, 6, '#6b4a2c', 1); box(-10.55, 5.1, -18.5, .3, .6, .04, '#2f4fb3'); box(-10.25, 5.1, -18.5, .3, .6, .04, '#ffffff'); box(-9.95, 5.1, -18.5, .3, .6, .04, '#e53945'); } /* drapeau */
   if (gModel('village', 'puits', -20, -8)) solid(-20, -8, 2.8, 2.8); else { cyl(-20, 0, -8, 1.3, .9, '#8d8880'); cyl(-20, .9, -8, 1.1, .05, '#2a5a7a'); for (const sx of [-1, 1]) box(-20 + sx * 1.1, .9, -8, .12, 1.9, .12, '#6b4a2c'); gable(-20, 2.7, -8, 2.8, 1.6, .7, '#c9a35a'); solid(-20, -8, 2.8, 2.8); } /* puits */
   for (const [x, z] of [[-33, -7], [-7, -7], [-33, -31], [-7, -31], [-58, -16], [-48, -16], [101, -17.5], [101, -22.5]]) torch(x, z);
   for (const [x, z] of [[12, 12], [28, 28], [12, 28], [-67, 14], [-53, 27], [-67, 27], [12, -11]]) hut(x, z, 5.5, 4.5, { model: Math.abs(x + z) % 2 ? 'case2' : 'case', rot: ((x * 7 + z) % 3) * .35 - .35, col: ['#9b6a3f', '#8a5a33', '#a87443'][Math.abs(x + z) % 3] }); /* cases des habitants */
   gModel('village', 'charrette', -61, -13.5, .5); gModel('village', 'charrette', -14, -12, -.9);
-  hut(28, -23, 6, 5, { model: 'poste_garde', label: '👮 Poste de garde' }); sign('POLICE', 28, 2.45, -19.2, 2.6, .55, 0, '#2c4fa3', '#ffffff');
+  const gardeM = !!(MODELS.village && MODELS.village.scene.getObjectByName('poste_garde')); hut(28, -23, 6, 5, { model: 'poste_garde', label: '👮 Poste de garde' }); if (gardeM) sign('POLICE', 27.4, 2.75, -20.34, 1.4, .38, 0, '#2c4fa3', '#ffffff'); else sign('POLICE', 28, 2.45, -20.35, 2.6, .55, 0, '#2c4fa3', '#ffffff');
   LV = -6; tent(-20, 18.5, 7, 6, '⛺ Tente médicale'); /* médecins et infirmiers exercent ici jusqu'à l'hôpital */
   LV = 3; /* âge colonial : la vraie mairie en pierre et sa place pavée */
   // ---------------------------------------------------------------- centre : place de la mairie (1,1)
@@ -371,7 +371,7 @@ export async function createVille(api) {
   for (let i = 0; i < 4; i++) { box(-70 + i * 2.6, 0, -18.6, 1.8, .8, 1, '#a8743f'); ball(-70 + i * 2.6, 1, -18.6, .55, ['#ff9a2e', '#ffd84a', '#7ac943', '#e53945'][i], .55); } solid(-66, -18.6, 10, 1.2);
   LV = -3; /* ajoupa du Ti Kafé (âge des cases) */
   if (!gModel('village', 'ajoupa', -53, -25)) { for (const [dx, dz] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) cyl(-53 + dx, 0, -25 + dz, .14, 2.7, '#7a5534', 1); roof4(-53, 2.7, -25, 10.5, 8.5, 2.2, '#c9a35a'); box(-53, 0, -22.4, 7, 1.1, .8, '#8a5a33'); box(-53, 1.1, -22.4, 7.4, .1, 1, '#6b4420'); }
-  sign('TI KAFÉ', -53, 2.45, -21, 4, .7, 0, '#7a3e12', '#ffe9b0'); solid(-53, -25, 9, 7); LABELS.push([-53, -25, '🍹 Ti Kafé']);
+  cyl(-47.6, 0, -19.4, .06, 2.1, '#6b4a2c', 1); sign('TI KAFÉ', -47.6, 2.25, -19.36, 1.7, .5, 0, '#7a3e12', '#ffe9b0'); solid(-53, -25, 9, 7); /* panneau sur poteau devant l'ajoupa */ LABELS.push([-53, -25, '🍹 Ti Kafé']);
   LV = 3; /* Ti Kafé en dur */
   building({ x: -53, z: -25, w: 10, d: 8, h: 4.2, col: '#ffcf8a', floors: 1, label: '🍹 Ti Kafé', mapCol: '#ffcf8a', win: 'sew', roof: 'gable', roofCol: '#a0522d', rh: 1.8 });
   sign('TI KAFÉ', -53, 3.6, -20.95, 5, .9, 0, '#7a3e12', '#ffe9b0');
@@ -828,8 +828,10 @@ export async function createVille(api) {
   LAMPS.forEach(([x, z], i) => { _m.makeTranslation(x, .25, z); halos.setMatrixAt(i, _m); }); scene.add(halos);
   // 🏗️ la ville affichée selon son niveau : bâtiments et objets par niveau, chemins de terre au village, bitume ensuite
   const dirtTex = rep => { const t = TEX.sand.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.needsUpdate = true; return t; };
-  function applyCity(n, force) { n = Math.max(1, Math.min(8, n | 0 || 1)); if (n === CL && !force) return; CL = n;
-    for (const G of Object.values(LVG)) G.visible = lvOk(G.userData.lv, n); for (const m of LVM) m.visible = lvOk(m.userData.lv, n);
+  const RISE = []; let riseNext = false, ageFw = 0; /* 🏗️ animation de construction quand la ville monte de niveau (les nouveaux bâtiments sortent du sol) */
+  function applyCity(n, force) { n = Math.max(1, Math.min(8, n | 0 || 1)); if (n === CL && !force) return; const old = CL, live = riseNext && n > old; riseNext = false; CL = n;
+    for (const o of [...Object.values(LVG), ...LVM]) { const was = o.visible, now = lvOk(o.userData.lv, n); o.visible = now; if (live && now && !was) { o.scale.y = .02; RISE.push({ o, t0: performance.now() + RISE.length * 120 }); } }
+    if (live && [3, 5, 7].includes(n)) ageFw = Date.now() + 30000; /* nouvel âge : feu d'artifice dans toute la ville */
     /* routes par âge : terre (1-2), pavés (3-4), bitume et marquages (5+) */ const paved = n >= 5, cob = n >= 3 && n < 5;
     if (!RDM.asph) { RDM.asph = ROADM.map; RDM.dirt = dirtTex(1); RDM.rn = ROADM.normalMap; const cb = r => { const t = TEX.pave.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r, r); t.needsUpdate = true; return t; }; RDM.cob = cb(1.5); if (RDM.plate) { RDM.pasph = RDM.plate.map; RDM.pdirt = dirtTex(1 / 6); RDM.pcob = cb(1 / 4); RDM.pn = RDM.plate.normalMap; } }
     ROADM.map = paved ? RDM.asph : cob ? RDM.cob : RDM.dirt; ROADM.normalMap = paved ? RDM.rn : cob ? NTEX.pave : null; ROADM.color.set(paved ? '#ffffff' : cob ? '#bdb6aa' : '#b08458'); ROADM.needsUpdate = true;
@@ -1214,10 +1216,11 @@ export async function createVille(api) {
     let n = 0; F.bursts = F.bursts.filter(b => (b.t += dt) < 2.2); for (const b of F.bursts) for (let i = 0; i < 100 && n < F.N; i++, n++) { const a = (i * 2.399 + b.s), el = Math.acos(1 - 2 * ((i + .5) / 100)), r = b.t * 9 * (1 - b.t * .2); P[n * 3] = b.x + Math.sin(el) * Math.cos(a) * r; P[n * 3 + 1] = b.y + Math.cos(el) * r - b.t * b.t * 2; P[n * 3 + 2] = b.z + Math.sin(el) * Math.sin(a) * r; const f = Math.max(0, 1 - b.t / 2.2); C[n * 3] = b.c.r * f; C[n * 3 + 1] = b.c.g * f; C[n * 3 + 2] = b.c.b * f; }
     for (; n < F.N; n++) P[n * 3 + 1] = -99; F.pts.attributes.position.needsUpdate = F.pts.attributes.color.needsUpdate = true; }
   const evOn = k => !!(VS && VS.mairie && VS.mairie.ev && VS.mairie.ev.k === k && VS.mairie.ev.end > Date.now()); /* toujours un vrai booléen : three.js n'accepte que visible === false pour cacher */
-  function mairieTick(t, dt) { if (!VS || !VS.mairie) return; paradeTick(t); themeTick();
+  function riseTick() { if (!RISE.length) return; const now = performance.now(); for (let i = RISE.length - 1; i >= 0; i--) { const r = RISE[i], k = clamp((now - r.t0) / 2600, 0, 1); r.o.scale.y = Math.max(.02, 1 - Math.pow(1 - k, 3)); if (k >= 1) { r.o.scale.y = 1; RISE.splice(i, 1); } } }
+  function mairieTick(t, dt) { riseTick(); if (!VS || !VS.mairie) return; paradeTick(t); themeTick();
     if (MAIRIE.jetski.visible) MAIRIE.jetski.userData.bob.forEach((o, i) => { o.position.y = -.28 + Math.sin(t * 1.6 + i) * .08; });
     const conc = evOn('concert'); MAIRIE.scene.userData.spots.forEach((c, i) => { c.visible = !!(conc && MAIRIE.scene.visible); if (conc) { c.rotation.z = Math.sin(t * 1.4 + i * 1.3) * .5; c.rotation.x = -.35 + Math.cos(t * 1.1 + i) * .3; c.material.color.setHSL((t * .2 + i / 4) % 1, 1, .6); } });
-    if (evOn('feu')) fwTick(MAIRIE.fw, dt); else if (MAIRIE.fw.bursts.length) { MAIRIE.fw.bursts = []; fwTick(MAIRIE.fw, 0); }
+    if (evOn('feu') || Date.now() < ageFw) fwTick(MAIRIE.fw, dt); else if (MAIRIE.fw.bursts.length) { MAIRIE.fw.bursts = []; fwTick(MAIRIE.fw, 0); }
     const thC = VS.mairie.theme && VS.mairie.theme.end > Date.now() ? VS.mairie.theme.k : '', cfK = evOn('carnaval') ? 'carnaval' : thC; const cf = MAIRIE.confetti; if (cf.userData.th !== cfK) confColor(cfK); cf.visible = !!cfK && !inside; if (cf.visible) { cf.position.set(me.x, 0, me.z); const P = cf.geometry.attributes.position.array; for (let i = 0; i < P.length; i += 3) { P[i + 1] -= dt * (1.2 + (i % 7) * .15); P[i] += Math.sin(t * 2 + i) * dt * .4; if (P[i + 1] < 0) P[i + 1] = 14; } cf.geometry.attributes.position.needsUpdate = true; } }
   const CBOARD = textPlane(6, 4.2); CBOARD.position.set(-12, 3.2, -133.6); scene.add(CBOARD); { const post = new THREE.Mesh(new THREE.BoxGeometry(.2, 1.2, .2), mat('#3a3f4a')); post.position.set(-12, .6, -133.7); scene.add(post); } let cboardKey = '';
   let projSolids = []; const COLL0 = COLL.length;
@@ -1476,7 +1479,7 @@ export async function createVille(api) {
       b('[data-v]', d => { if (!M.veh.includes(d.v)) api.send({ t: 'mg', g: 'ville', a: 'buyVeh', k: d.v }); }); }
     if (panelKind === 'maire') { const Mr = VS.mairie || {}, D = Mr.defs; if (!D) { el.innerHTML = '<h3>🏛️ Bureau du maire</h3><div class="vm">Seul le maire a accès au bureau.</div>' + close; }
       else { const rk = Mr.rank, nx = D.ranks[rk + 1], now2 = Date.now(), lock = r => r > rk ? ` · 🔒 ${D.ranks[r][1]}` : '';
-        const row = (cat, k, e, n, cost, r, done, extra = '') => `<button class="vjb ${done ? 'mine' : ''} ${r > rk ? 'full' : ''}" data-cat="${cat}" data-k="${k}"><div class="e">${e}</div><b>${esc(n)}</b>${done ? '✅ fait' : cost + ' ⭐'}${lock(r)}${extra}</button>`;
+        const row = (cat, k, e, n, cost, r, done, extra = '') => `<button class="vjb ${done ? 'mine' : ''} ${r > rk ? 'full' : ''}" data-cat="${cat}" data-k="${k}"><div class="e">${e}</div><b>${esc(n)}</b>${done ? '✅ fait' : cost + ' ⭐'}${lock(r)}${D.lv && D.lv[k] > CL ? ` · 🔒 niveau ${D.lv[k]} de la ville` : ''}${extra}</button>`;
         el.innerHTML = `<h3>🏛️ Bureau du maire</h3><div class="vm">Plus tu joues (services de maire, temps en ville), plus tu gagnes d'influence ⭐ et plus ton rang monte. Si tu ne joues plus, ton influence baisse chaque jour. La plage et les décors restent après ton mandat.</div>
           <div style="margin:10px 0;padding:10px;border-radius:12px;background:#ffffff10"><b>${D.ranks[rk][1]}</b> · <b>${Mr.inf} ⭐</b> à dépenser<div style="height:8px;background:#ffffff1a;border-radius:6px;margin:6px 0;overflow:hidden"><i style="display:block;height:100%;width:${nx ? Math.min(100, Mr.earned / nx[0] * 100) : 100}%;background:linear-gradient(90deg,#ffd84a,#ff8a3d)"></i></div><div class="vm">${nx ? `${Mr.earned} / ${nx[0]} ⭐ gagnées pour devenir ${nx[1]}` : 'Rang maximum atteint !'}</div></div>
           <h4 style="margin:10px 0 4px">🏖️ La plage</h4><div class="vjbs">${D.beach.map(([k, e, n, c, r]) => row('beach', k, e, n, c, r, Mr.beach.includes(k))).join('')}</div>
@@ -1799,7 +1802,7 @@ export async function createVille(api) {
     if (m.t === 'vtuto') { showDlg({ who: '🎯 Mission réussie !', text: m.text }); setTimeout(() => api.send({ t: 'mg', g: 'ville', a: 'sync' }), 300); return; }
     if (m.t === 'vrace') { raceSet(m.r); return; }
     if (m.t === 'vdecree') { showDlg({ who: `📢 Annonce du maire ${m.name}`, text: m.text }); return; }
-    if (m.t === 'vlvl') { showDlg({ who: m.age ? `🎺 Nouvel âge : ${m.age} ! (niveau ${m.n})` : `🏗️ La ville passe au niveau ${m.n} !`, text: `${m.e} **${m.name}**\n${m.text}` }); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
+    if (m.t === 'vlvl') { riseNext = true; showDlg({ who: m.age ? `🎺 Nouvel âge : ${m.age} ! (niveau ${m.n})` : `🏗️ La ville passe au niveau ${m.n} !`, text: `${m.e} **${m.name}**\n${m.text}` }); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
     if (m.t === 'vleave') { dropOther(m.id); return; }
     if (m.t === 'vsay') { say(m.id, m.text); return; }
     if (m.t === 'valarm') { if (m.off) { alarm = null; return; } alarm = { x: m.x, z: m.z, where: m.where, end: m.end }; toast(`🚨 Alarme à ${m.where} ! Fonce attraper le casseur !`); return; }
