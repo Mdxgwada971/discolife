@@ -10,7 +10,7 @@ import { ISLANDS, BRIDGES, onLand, inPoly, LOTS, CURVES, VOLCAN, CIRCUIT_OFF, lo
 // modèles fabriqués avec Blender (tools/blender/build_models.py) ; si l'un manque, le jeu garde ses formes simples
 async function loadModels() { const L = new GLTFLoader(), out = {}; const one = k => new Promise(res => { const t = setTimeout(() => res(null), 8000); L.load(`./models/${k}.glb`, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
   const PCQ = !(('ontouchstart' in window) || navigator.maxTouchPoints > 0); // PC d'abord : modèles détaillés ; téléphones : versions allégées
-  const keys = ['human', 'palm', 'car', 'trees', 'houses'], files = { human: PCQ ? 'human_hd' : 'human', trees: PCQ ? 'trees_hd' : 'trees' }; const res = await Promise.all(keys.map(k => one(files[k] || k).then(g => g || (files[k] ? one(k) : null)))); keys.forEach((k, i) => out[k] = res[i]);
+  const keys = ['human', 'palm', 'car', 'trees', 'houses', 'village', 'port', 'landmarks'], files = { human: PCQ ? 'human_hd' : 'human', trees: PCQ ? 'trees_hd' : 'trees' }; const res = await Promise.all(keys.map(k => one(files[k] || k).then(g => g || (files[k] ? one(k) : null)))); keys.forEach((k, i) => out[k] = res[i]);
   // les véhicules se chargent ensuite en arrière-plan (la ville s'ouvre plus vite, surtout sur téléphone)
   out.vehReady = Promise.all(VKINDS.map(k => one('veh_' + k).then(g => { out['veh_' + k] = g; }))); return out; }
 const VKINDS = ['trott', 'scoot', 'moto', 'citadine', 'berline', 'van', 'suv', 'pickup', 'sportive', 'supercar'];
@@ -224,7 +224,7 @@ export async function createVille(api) {
     }
   }
   function building(o) { // {x,z,w,d,h,col,floors,roof:'flat'|'gable'|'hip',roofCol,label,mapCol}
-    const { x, z, w, d, h, col } = o; box(x, 0, z, w, h, d, col); solid(x, z, w, d); mapR(x, z, w, d, o.mapCol || '#cfd6e6');
+    const { x, z, w, d, h, col } = o; if (o.model && gModel(o.model[0], o.model[1], x, z, o.rot || 0, o.tint || {})) { solid(x, z, w, d); mapR(x, z, w, d, o.mapCol || '#cfd6e6'); if (o.label) LABELS.push([x, z, o.label]); return; } box(x, 0, z, w, h, d, col); solid(x, z, w, d); mapR(x, z, w, d, o.mapCol || '#cfd6e6');
     const fl = o.floors || Math.max(1, Math.round(h / 3.2)), shut = SHUT[Math.abs(Math.round(x * 7 + z * 3)) % SHUT.length];
     box(x, 0, z, w + .12, .55, d + .12, shadeHex(col, .78)); // soubassement
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(x + sx * (w / 2 - .12), 0, z + sz * (d / 2 - .12), .42, h, .42, shadeHex(col, 1.06)); // chaînages d'angle
@@ -241,13 +241,13 @@ export async function createVille(api) {
   }
   const PALMS = [];
   // 🛖 âge des cases (niveaux 1-2) : cases en planches au toit de chaume, torches, tentes ; âge colonial : réverbères anciens
-  function hut(x, z, w, d, o = {}) { const h = o.h || 2.8, wood = o.col || '#9b6a3f'; box(x, 0, z, w + .3, .35, d + .3, '#7a5534'); box(x, .35, z, w, h - .35, d, wood);
+  function hut(x, z, w, d, o = {}) { if (o.model && gModel('village', o.model, x, z, o.rot || 0)) { solid(x, z, w + .4, d + .4); mapR(x, z, w, d, '#c9a06a'); if (o.label) LABELS.push([x, z, o.label]); return; } const h = o.h || 2.8, wood = o.col || '#9b6a3f'; box(x, 0, z, w + .3, .35, d + .3, '#7a5534'); box(x, .35, z, w, h - .35, d, wood);
     for (let q = -w / 2 + .5; q < w / 2; q += 1) { box(x + q, .35, z + d / 2 + .02, .07, h - .35, .04, '#6b4a2c'); box(x + q, .35, z - d / 2 - .02, .07, h - .35, .04, '#6b4a2c'); }
     gable(x, h, z, w + 1.2, d + 1.2, o.rh || 1.9, '#c9a35a'); box(x, 0, z + d / 2 + .04, 1.1, 2, .08, '#4a3020'); for (const sx of [-1, 1]) box(x + sx * w * .28, 1.2, z + d / 2 + .05, .8, .7, .06, '#3a2a1a');
     solid(x, z, w + .4, d + .4); mapR(x, z, w, d, '#c9a06a'); if (o.label) LABELS.push([x, z, o.label]); }
-  function torch(x, z) { cyl(x, 0, z, .07, 1.9, '#5a3a24', 1); box(x, 1.85, z, .3, .12, .3, '#3a2a1a'); glowBox(x, 1.95, z, .2, .38, .2, '#ff9a2e'); solid(x, z, .3, .3); }
+  function torch(x, z) { if (gModel('village', 'torche', x, z)) { solid(x, z, .3, .3); return; } cyl(x, 0, z, .07, 1.9, '#5a3a24', 1); box(x, 1.85, z, .3, .12, .3, '#3a2a1a'); glowBox(x, 1.95, z, .2, .38, .2, '#ff9a2e'); solid(x, z, .3, .3); }
   function oldLamp(x, z) { cyl(x, 0, z, .09, 3.5, '#1f3b2c', 1); box(x, 3.45, z, .56, .12, .56, '#1f3b2c'); glowBox(x, 3.57, z, .4, .45, .4, '#ffcf7a'); roof4(x, 4.02, z, .7, .7, .35, '#1f3b2c'); solid(x, z, .3, .3); }
-  function tent(x, z, w, d, label) { roof4(x, 0, z, w, d, 3.4, '#f2f2ee'); box(x, 0, z, w * .5, .08, d * .5, '#d9d4c8'); const fz = z + d / 2 + .5;
+  function tent(x, z, w, d, label) { if (gModel('village', 'tente', x, z)) { solid(x, z, w * .9, d * .9); mapR(x, z, w, d, '#ffffff'); if (label) LABELS.push([x, z, label]); return; } roof4(x, 0, z, w, d, 3.4, '#f2f2ee'); box(x, 0, z, w * .5, .08, d * .5, '#d9d4c8'); const fz = z + d / 2 + .5;
     cyl(x + w / 2 - .3, 0, fz, .05, 2.7, '#8a8f99', 1); box(x + w / 2 - .3, 1.9, fz, 1, .8, .04, '#ffffff'); box(x + w / 2 - .3, 1.9, fz + .03, .5, .14, .02, '#e53945'); box(x + w / 2 - .3, 1.9, fz + .03, .14, .5, .02, '#e53945');
     box(x - .8, 0, z, .9, .5, 2, '#c7ccd6'); solid(x, z, w * .9, d * .9); mapR(x, z, w, d, '#ffffff'); if (label) LABELS.push([x, z, label]); }
   function palm(x, z, h = 6.5 + R() * 3) { if (typeof CURVES !== 'undefined' && CURVES.some(C => C.pts.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < (C.w / 2 + 2.2) ** 2))) return; PALMS.push([x, z, h]); { const l0 = LV; LV = 1; solid(x, z, .7, .7); LV = l0; } }
@@ -328,12 +328,13 @@ export async function createVille(api) {
   // ---------------------------------------------------------------- 🛖 âge des cases (niveaux 1-2) : le village
   LV = -3;
   box(-20, 0, -20, 27, .16, 27, '#a9855a'); mapR(-20, -20, 27, 27, '#d9c29a'); /* place en terre battue */
-  hut(-20, -24, 14, 9, { h: 3.4, rh: 2.6, col: '#a87443', label: '🏛️ Mairie (case commune)' }); sign('MAIRIE', -20, 3.05, -19.35, 4.2, .75, 0, '#efe0b8', '#3a2a1a');
-  cyl(-11, 0, -18.5, .06, 6, '#6b4a2c', 1); box(-10.55, 5.1, -18.5, .3, .6, .04, '#2f4fb3'); box(-10.25, 5.1, -18.5, .3, .6, .04, '#ffffff'); box(-9.95, 5.1, -18.5, .3, .6, .04, '#e53945'); /* drapeau */
-  cyl(-20, 0, -8, 1.3, .9, '#8d8880'); cyl(-20, .9, -8, 1.1, .05, '#2a5a7a'); for (const sx of [-1, 1]) box(-20 + sx * 1.1, .9, -8, .12, 1.9, .12, '#6b4a2c'); gable(-20, 2.7, -8, 2.8, 1.6, .7, '#c9a35a'); solid(-20, -8, 2.8, 2.8); /* puits */
+  const mairieM = !!(MODELS.village && MODELS.village.scene.getObjectByName('case_commune')); hut(-20, -24, 14, 9, { model: 'case_commune', h: 3.4, rh: 2.6, col: '#a87443', label: '🏛️ Mairie (case commune)' }); if (!mairieM) sign('MAIRIE', -20, 3.05, -19.35, 4.2, .75, 0, '#efe0b8', '#3a2a1a');
+  if (!mairieM) { cyl(-11, 0, -18.5, .06, 6, '#6b4a2c', 1); box(-10.55, 5.1, -18.5, .3, .6, .04, '#2f4fb3'); box(-10.25, 5.1, -18.5, .3, .6, .04, '#ffffff'); box(-9.95, 5.1, -18.5, .3, .6, .04, '#e53945'); } /* drapeau */
+  if (gModel('village', 'puits', -20, -8)) solid(-20, -8, 2.8, 2.8); else { cyl(-20, 0, -8, 1.3, .9, '#8d8880'); cyl(-20, .9, -8, 1.1, .05, '#2a5a7a'); for (const sx of [-1, 1]) box(-20 + sx * 1.1, .9, -8, .12, 1.9, .12, '#6b4a2c'); gable(-20, 2.7, -8, 2.8, 1.6, .7, '#c9a35a'); solid(-20, -8, 2.8, 2.8); } /* puits */
   for (const [x, z] of [[-33, -7], [-7, -7], [-33, -31], [-7, -31], [-58, -16], [-48, -16], [101, -17.5], [101, -22.5]]) torch(x, z);
-  for (const [x, z] of [[12, 12], [28, 28], [12, 28], [-67, 14], [-53, 27], [-67, 27], [12, -11]]) hut(x, z, 5.5, 4.5, { col: ['#9b6a3f', '#8a5a33', '#a87443'][Math.abs(x + z) % 3] }); /* cases des habitants */
-  hut(28, -23, 6, 5, { label: '👮 Poste de garde' }); sign('POLICE', 28, 2.45, -20.35, 2.6, .55, 0, '#2c4fa3', '#ffffff');
+  for (const [x, z] of [[12, 12], [28, 28], [12, 28], [-67, 14], [-53, 27], [-67, 27], [12, -11]]) hut(x, z, 5.5, 4.5, { model: Math.abs(x + z) % 2 ? 'case2' : 'case', rot: ((x * 7 + z) % 3) * .35 - .35, col: ['#9b6a3f', '#8a5a33', '#a87443'][Math.abs(x + z) % 3] }); /* cases des habitants */
+  gModel('village', 'charrette', -61, -13.5, .5); gModel('village', 'charrette', -14, -12, -.9);
+  hut(28, -23, 6, 5, { model: 'poste_garde', label: '👮 Poste de garde' }); sign('POLICE', 28, 2.45, -19.2, 2.6, .55, 0, '#2c4fa3', '#ffffff');
   LV = -6; tent(-20, 18.5, 7, 6, '⛺ Tente médicale'); /* médecins et infirmiers exercent ici jusqu'à l'hôpital */
   LV = 3; /* âge colonial : la vraie mairie en pierre et sa place pavée */
   // ---------------------------------------------------------------- centre : place de la mairie (1,1)
@@ -369,7 +370,7 @@ export async function createVille(api) {
   sign('ÉPICERIE', -66, 4.15, -20.95, 6, .8, 0, '#2f8f73', '#ffffff'); box(-66, 0, -29.05, 1.5, 2.3, .12, '#3a3a3a');
   for (let i = 0; i < 4; i++) { box(-70 + i * 2.6, 0, -18.6, 1.8, .8, 1, '#a8743f'); ball(-70 + i * 2.6, 1, -18.6, .55, ['#ff9a2e', '#ffd84a', '#7ac943', '#e53945'][i], .55); } solid(-66, -18.6, 10, 1.2);
   LV = -3; /* ajoupa du Ti Kafé (âge des cases) */
-  for (const [dx, dz] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) cyl(-53 + dx, 0, -25 + dz, .14, 2.7, '#7a5534', 1); roof4(-53, 2.7, -25, 10.5, 8.5, 2.2, '#c9a35a'); box(-53, 0, -22.4, 7, 1.1, .8, '#8a5a33'); box(-53, 1.1, -22.4, 7.4, .1, 1, '#6b4420');
+  if (!gModel('village', 'ajoupa', -53, -25)) { for (const [dx, dz] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) cyl(-53 + dx, 0, -25 + dz, .14, 2.7, '#7a5534', 1); roof4(-53, 2.7, -25, 10.5, 8.5, 2.2, '#c9a35a'); box(-53, 0, -22.4, 7, 1.1, .8, '#8a5a33'); box(-53, 1.1, -22.4, 7.4, .1, 1, '#6b4420'); }
   sign('TI KAFÉ', -53, 2.45, -21, 4, .7, 0, '#7a3e12', '#ffe9b0'); solid(-53, -25, 9, 7); LABELS.push([-53, -25, '🍹 Ti Kafé']);
   LV = 3; /* Ti Kafé en dur */
   building({ x: -53, z: -25, w: 10, d: 8, h: 4.2, col: '#ffcf8a', floors: 1, label: '🍹 Ti Kafé', mapCol: '#ffcf8a', win: 'sew', roof: 'gable', roofCol: '#a0522d', rh: 1.8 });
@@ -400,28 +401,30 @@ export async function createVille(api) {
 
   LV = 2; /* port */
   // ---------------------------------------------------------------- port (3,1) + docks + ponton
-  building({ x: 54, z: -25, w: 11, d: 12, h: 7, col: '#c96a3b', floors: 1, label: '📦 Entrepôt', mapCol: '#e0a07c', win: 'ew', roof: 'gable', roofCol: '#7d8597', rh: 1.6 });
+  building({ x: 54, z: -25, w: 11, d: 12, h: 7, col: '#c96a3b', floors: 1, model: ['port', 'entrepot'], tint: { wall: '#c96a3b' }, label: '📦 Entrepôt', mapCol: '#e0a07c', win: 'ew', roof: 'gable', roofCol: '#7d8597', rh: 1.6 });
   box(54, 0, -18.95, 6, 5, .1, '#5a3a24'); sign('ENTREPÔT 1', 54, 5.8, -18.9, 5, .8, 0, '#c96a3b', '#ffffff');
-  building({ x: 67, z: -25, w: 11, d: 12, h: 7, col: '#3b8bd9', floors: 1, label: '📦 Entrepôt 2', mapCol: '#9cc5ee', win: 'ew', roof: 'gable', roofCol: '#7d8597', rh: 1.6 });
+  building({ x: 67, z: -25, w: 11, d: 12, h: 7, col: '#3b8bd9', floors: 1, model: ['port', 'entrepot'], tint: { wall: '#3b8bd9' }, label: '📦 Entrepôt 2', mapCol: '#9cc5ee', win: 'ew', roof: 'gable', roofCol: '#7d8597', rh: 1.6 });
   for (let i = 0; i < 9; i++) { const x = 50 + (i % 3) * 6.5, z = -12 + Math.floor(i / 3) * .0; }
   box(95, -.6, -20, 18, .75, 34, '#a7adb8'); mapR(95, -20, 18, 34, '#c4c9d2'); // quai
   LV = 5; /* conteneurs et grue : âge moderne */
-  function container(x, y, z, col, ry = 0) { box(x, y, z, 2.4, 2.5, 6, col, ry); for (let q = -2.6; q <= 2.6; q += .52) box(x + (ry ? q : 1.22), y + .1, z + (ry ? 1.22 : q), ry ? .12 : .06, 2.3, ry ? .06 : .12, shadeHex(col, .78), 0); box(x, y + 2.5, z, 2.45, .06, 6.05, shadeHex(col, 1.12), ry); }
+  function container(x, y, z, col, ry = 0) { if (gModel('port', 'conteneur', x, z, ry, { paint: col }, y)) return; box(x, y, z, 2.4, 2.5, 6, col, ry); for (let q = -2.6; q <= 2.6; q += .52) box(x + (ry ? q : 1.22), y + .1, z + (ry ? 1.22 : q), ry ? .12 : .06, 2.3, ry ? .06 : .12, shadeHex(col, .78), 0); box(x, y + 2.5, z, 2.45, .06, 6.05, shadeHex(col, 1.12), ry); }
   const CC = ['#c0392b', '#2e6fb7', '#e2a32b', '#2f9e5f', '#d96b2b', '#7d8597'];
   for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const x = 89 + r * 2.7, z = -33 + c * 6.6, st = 1 + ((r * 3 + c) % 3 === 0 ? 1 : 0) + ((r + c) % 5 === 0 ? 1 : 0); for (let k = 0; k < st; k++) container(x, .15 + k * 2.55, z, CC[(r * 4 + c + k) % CC.length]); solid(x, z, 2.5, 6.2); }
   // grue
+  if (!gModel('port', 'grue', 99, -9, Math.PI / 2, {}, .15)) {
   for (const dx of [-1.6, 1.6]) for (const dz of [-1.6, 1.6]) { box(99 + dx, .15, -9 + dz, .3, 13, .3, '#f0a020'); } for (let y = 2; y < 13; y += 2.2) { box(99, .15 + y, -10.6, 3.5, .15, .15, '#f0a020'); box(99, .15 + y, -7.4, 3.5, .15, .15, '#f0a020'); box(97.4, .15 + y, -9, .15, .15, 3.5, '#f0a020'); box(100.6, .15 + y, -9, .15, .15, 3.5, '#f0a020'); }
-  box(99, 13.1, -9, 3.8, .6, 3.8, '#f0a020'); box(105, 13.7, -9, 15, .5, .8, '#f0a020'); box(95, 13.7, -9, 5, .5, .8, '#f0a020'); box(93.5, 12.4, -9, 2, 1.4, 1.6, '#7d8597'); box(99.6, 13.7, -9, 2.2, 1.8, 2, '#f4f4f4'); glowBox(100.75, 14.4, -9, .05, .7, 1.4, '#9ccbe8'); box(108, 9, -9, .06, 4.7, .06, '#333'); box(108, 8.6, -9, .8, .4, .8, '#333'); solid(99, -9, 3.6, 3.6);
+  box(99, 13.1, -9, 3.8, .6, 3.8, '#f0a020'); box(105, 13.7, -9, 15, .5, .8, '#f0a020'); box(95, 13.7, -9, 5, .5, .8, '#f0a020'); box(93.5, 12.4, -9, 2, 1.4, 1.6, '#7d8597'); box(99.6, 13.7, -9, 2.2, 1.8, 2, '#f4f4f4'); glowBox(100.75, 14.4, -9, .05, .7, 1.4, '#9ccbe8'); box(108, 9, -9, .06, 4.7, .06, '#333'); box(108, 8.6, -9, .8, .4, .8, '#333'); solid(99, -9, 3.6, 3.6); }
   for (let z = -36; z <= -4; z += 4) cyl(103.6, .15, z, .25, .5, '#3a3a3a'); for (let i = 0; i < 6; i++) { box(96 + (i % 3) * 1.4, .15, -2.5 - Math.floor(i / 3) * 1.4, 1.1, .2, 1.1, '#a8743f'); box(96 + (i % 3) * 1.4, .35, -2.5 - Math.floor(i / 3) * 1.4, 1, .8, 1, ['#d9b48a', '#c89c6a'][i % 2]); } solid(97.4, -3.2, 4.4, 3);
   LV = 4;
   // camion de livraison
   { const x = 60, z = -11; box(x, .5, z, 2.4, 2.6, 5.5, '#ffffff'); box(x, .5, z + 3.6, 2.3, 1.8, 1.8, '#e53945'); glowBox(x, 1.6, z + 4.51, 2, .7, .04, '#9ccbe8'); for (const [dx, dz] of [[-1.2, -1.8], [1.2, -1.8], [-1.2, 3.4], [1.2, 3.4]]) add('op', UNIT.cyl, x + dx, .45, z + dz, .9, .32, .9, '#151515', 0, 0, Math.PI / 2); sign('LIVRAISONS DE L\'ÎLE', x - 1.22, 2.3, z - .6, 4.6, .8, -Math.PI / 2, '#ffffff', '#c0392b'); solid(x, z + 1, 2.6, 8); }
   LV = 2;
-  building({ x: 70.8, z: -10, w: 8, d: 6, h: 3.4, col: '#e8e2d4', floors: 1, label: '⚓ Capitainerie', mapCol: '#e8e2d4', win: 'sew' }); sign('CAPITAINERIE', 70.8, 3, -6.94, 5, .6, 0, '#e8e2d4', '#2c4fa3');
+  building({ x: 70.8, z: -10, w: 8, d: 6, h: 3.4, col: '#e8e2d4', floors: 1, model: ['port', 'capitainerie'], label: '⚓ Capitainerie', mapCol: '#e8e2d4', win: 'sew' }); sign('CAPITAINERIE', 70.8, 3, -6.94, 5, .6, 0, '#e8e2d4', '#2c4fa3');
   LV = 4;
   for (let i = 0; i < 4; i++) car(47 + i * 3.2, -9.5, CAR_PARK[i], Math.PI / 2);
   LV = 1; /* ponton des pêcheurs : dès le village */
-  box(112, -.5, -20, 24, .55, 5, '#a8743f'); mapR(112, -20, 24, 5, '#c9a06a'); for (let x = 101; x <= 123; x += 3) for (const dz of [-2.3, 2.3]) cyl(x, -2.5, -20 + dz, .18, 3, '#6b4420');
+  mapR(112, -20, 24, 5, '#c9a06a'); if (!gModel('port', 'ponton', 112, -20, 0, {}, -.45)) { box(112, -.5, -20, 24, .55, 5, '#a8743f'); for (let x = 101; x <= 123; x += 3) for (const dz of [-2.3, 2.3]) cyl(x, -2.5, -20 + dz, .18, 3, '#6b4420'); }
+  gModel('port', 'saintoise', 110, -14.6, Math.PI / 2, {}, -.3); gModel('port', 'saintoise', 118, -25.4, -Math.PI / 2, { hull: '#3b7bff' }, -.3); gModel('port', 'saintoise', 121.5, -14.6, Math.PI / 2, { hull: '#ffd84a' }, -.3); /* saintoises des pêcheurs */
   const BOATS = [];
   LV = 3; /* parc */
   // ---------------------------------------------------------------- parc (2,2)
@@ -681,7 +684,7 @@ export async function createVille(api) {
   for (let i = 0; i < 10; i++) { const x = -70 + i * 15, z = 100; box(x, 0, z, 1, .35, 2.2, '#ffffff', .3); cyl(x + 1.4, 0, z - .4, .05, 2.4, '#888', 1); add('op', UNIT.cone4, x + 1.4, 2.5, z - .4, 3, .6, 3, ['#ff5c8a', '#ffd84a', '#4fc3ff', '#3bd16f'][i % 4]); }
   box(-30, 0, 101, 2.4, 3, 2.4, '#ffffff'); box(-30, 3, 101, 3, .3, 3, '#e53945'); solid(-30, 101, 2.4, 2.4);
   LV = 1;
-  cyl(100, 0, 100, 2.4, 3, '#ffffff'); for (let k = 0; k < 5; k++) cyl(100, 3 + k * 2.4, 100, 2 - k * .2, 2.4, k % 2 ? '#e53945' : '#ffffff'); glowBox(100, 15, 100, 1.6, 1.4, 1.6, '#ffe9a8'); cyl(100, 16.4, 100, 1.2, .6, '#e53945'); solid(100, 100, 4.8, 4.8); LABELS.push([100, 100, '🗼 Phare']);
+  if (!gModel('landmarks', 'phare', 100, 100)) { cyl(100, 0, 100, 2.4, 3, '#ffffff'); for (let k = 0; k < 5; k++) cyl(100, 3 + k * 2.4, 100, 2 - k * .2, 2.4, k % 2 ? '#e53945' : '#ffffff'); glowBox(100, 15, 100, 1.6, 1.4, 1.6, '#ffe9a8'); cyl(100, 16.4, 100, 1.2, .6, '#e53945'); solid(100, 100, 4.8, 4.8); LABELS.push([100, 100, '🗼 Phare']); } solid(100, 100, 4.6, 4.6);
   LABELS.push([10, 100, '🏖️ Plage']); LABELS.push([112, -26, '🎣 Ponton']); LABELS.push([95, -36, '⚓ Port']); LABELS.push([60, 20, '⚽ Stade']); LABELS.push([20, 26, '🌳 Parc']);
 
   // ---------------------------------------------------------------- 🏁 circuit automobile sur l'île du nord (relié par une digue)
@@ -992,6 +995,12 @@ export async function createVille(api) {
       g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const lh = (c.height - 16) / lines.length; lines.forEach((l, i) => { let fs = lh * .7; g.font = `900 ${fs}px system-ui`; while (g.measureText(l).width > c.width - 30 && fs > 8) { fs -= 2; g.font = `900 ${fs}px system-ui`; } g.fillText(l, c.width / 2, 8 + lh * (i + .5)); }); t.needsUpdate = true; }; return m; }
   const HFOOTB = [null, [4.2, 4.2, -1], [7.2, 6.2, -1], [6.8, 5.8, -1.2], [8.4, 7, -1.4], [9.4, 7.6, -1.6], [9.4, 7, -1.8], [9.4, 6, -2.4], [11.4, 6.6, -2.4], [11.4, 6.6, -2.4]];
   const HFOOT = [null, [7.4, 4.2, -1], [7.4, 5.8, -1.2], [6.8, 5.8, -1], [8.6, 7.6, -1.4], [9.6, 8.4, -1.4], [9.4, 6.4, -2.4], [9.4, 6.4, -3], [11.4, 7, -3], [11.4, 7, -3]];
+  /* modèles Blender (tools/blender/village.py, port.py, landmarks.py) fusionnés dans le décor : origine au sol, façade vers +z ; les flammes et lampes brillent la nuit */
+  function gModel(file, name, px, pz, rot = 0, tint = {}, py = 0) { const node = MODELS[file] && MODELS[file].scene.getObjectByName(name); if (!node) return false; node.updateMatrixWorld(true);
+    const T = new THREE.Matrix4().makeTranslation(px, py, pz).multiply(new THREE.Matrix4().makeRotationY(rot)).multiply(new THREE.Matrix4().makeTranslation(-node.position.x, -node.position.y, -node.position.z));
+    node.traverse(o => { if (!o.isMesh) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(T, o.matrixWorld)); const nm = (o.material.name || '').replace(/\.\d+$/, ''), c = tint[nm] ? new THREE.Color(tint[nm]) : o.material.color, n = g.attributes.position.count, C = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) { C[k * 3] = c.r; C[k * 3 + 1] = c.g; C[k * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(C, 3)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.normal) g.computeVertexNormals(); g.userData = { lv: LV }; (['flame', 'lamp', 'light'].includes(nm) ? PARTS.glow : PARTS.op).push(g); }); return true; }
   function houseModel(name, px, pz, tint, rot = 0) { const node = MODELS.houses && MODELS.houses.scene.getObjectByName(name); if (!node) return false; node.updateMatrixWorld(true); const T = new THREE.Matrix4().makeTranslation(px, .16, pz).multiply(new THREE.Matrix4().makeRotationY(rot)).multiply(new THREE.Matrix4().makeTranslation(-node.position.x, 0, -node.position.z));
     node.traverse(o => { if (!o.isMesh) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(T, o.matrixWorld)); const nm = (o.material.name || '').replace(/\.\d+$/, ''), c = tint[nm] ? new THREE.Color(tint[nm]) : o.material.color, n = g.attributes.position.count, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) { C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(C, 3)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); g.userData = { lv: LV }; PARTS.op.push(g); }); return true; }
   function buildBeach(lv, P, wall) { // construit en repère local (0,0), puis tourné : avant (+z) vers la route, arrière (-z) vers la mer
@@ -1091,6 +1100,10 @@ export async function createVille(api) {
     for (let q = 0; q < 2; q++) { const hm = human({ skin: SKINS[(q + k.length) % SKINS.length], shirt: SHIRTS[(q * 3 + k.length) % SHIRTS.length], pants: PANTS[q % PANTS.length] }); hm.position.set(x - .8 + q * 1.6, z < 0 ? .16 : 0, z + (z < 0 ? 1.4 : -1.4)); hm.rotation.y = z < 0 ? Math.PI : 0; crowd.add(hm); }
     DYN.stand[k] = { pl, crowd, key: '' }; });
   function projModel(k) { const g = new THREE.Group(); const M = c => mat(c);
+    { const LN = ['kiosque', 'roue', 'piscine'].includes(k) && MODELS.landmarks && MODELS.landmarks.scene.getObjectByName(k === 'roue' ? 'roue_base' : k); /* modèles Blender (tools/blender/landmarks.py) */
+      if (LN) { const c = LN.clone(true); c.position.set(0, 0, 0); c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.add(c);
+        if (k === 'roue') { const sp = MODELS.landmarks.scene.getObjectByName('roue_spin'), w = new THREE.Group(); w.position.y = 14.5; if (sp) { const s2 = sp.clone(true); s2.position.set(0, 0, 0); w.add(s2); } g.add(w); g.userData.spin = w; g.userData.solid = [12, 8]; }
+        if (k === 'kiosque') g.userData.solid = [8.5, 8.5]; return g; } }
     if (k === 'statue') { const gold = new THREE.MeshStandardMaterial({ color: '#ffcf3a', metalness: .9, roughness: .25 }); const b = new THREE.Mesh(new THREE.CylinderGeometry(.9, 1.1, 1.2, 8), M('#e8e2d4')); b.position.y = 3.4; const fig = human({ skin: '#ffcf3a', shirt: '#ffcf3a', pants: '#ffcf3a', hair: '#ffcf3a' }); fig.traverse(o => { if (o.isMesh) o.material = gold; }); fig.scale.setScalar(1.6); fig.position.y = 4; fig.userData.AR.rotation.x = -2.6; g.add(b, fig); }
     if (k === 'kiosque') { const fl = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.2, .6, 8), M('#f4f1ea')); fl.position.y = .3; g.add(fl); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; const c = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 3.4), M('#ffffff')); c.position.set(Math.cos(a) * 3.7, 2.3, Math.sin(a) * 3.7); g.add(c); }
       const rf = new THREE.Mesh(new THREE.ConeGeometry(4.8, 2.2, 8), M('#e53945')); rf.position.y = 5.1; g.add(rf); for (let i = 0; i < 3; i++) { const mu = human({ skin: SKINS[i], shirt: ['#ffffff', '#ffd84a', '#3b7bff'][i], pants: '#2b2b3b' }); mu.position.set(-1.5 + i * 1.5, .6, 0); g.add(mu); } g.userData.solid = [4, 4]; }
