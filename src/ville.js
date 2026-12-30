@@ -29,7 +29,7 @@ const SC = {
     ['Un journaliste t\'interroge en direct.', ['Répondre franchement', 'Esquiver les questions'], -1, 'L\'interview passe super bien.', 'Tu bafouilles un peu à l\'antenne.'],
   ],
   policier: [
-    ['Une voiture roule bien trop vite devant l\'école.', ['L\'arrêter', 'Noter la plaque'], 0, 'Le chauffard est arrêté, les parents te remercient.', 'Il file… tu enverras l\'amende.'],
+    ['Une charrette dévale la rue bien trop vite près des enfants.', ['L\'arrêter', 'Noter le nom du cocher'], 0, 'Le cocher est arrêté, les parents te remercient.', 'Il file… tu enverras l\'amende.'],
     ['Un touriste a perdu son portefeuille sur la plage.', ['Fouiller le sable avec lui', 'Prendre sa déclaration'], -1, 'Retrouvé sous un transat !', 'Déclaration prise, on verra.'],
     ['Deux voisins se disputent pour un manguier.', ['Calmer tout le monde', 'Laisser faire'], 0, 'Ils finissent par partager les mangues.', 'Ça crie encore au loin…'],
   ],
@@ -64,7 +64,7 @@ const SC = {
     ['Le marché ouvre dans 10 minutes.', ['Vendre tout de suite', 'Nettoyer le poisson d\'abord'], -1, 'Tout est vendu au meilleur prix.', 'Vendu, mais moins cher.'],
   ],
   docker: [
-    ['Un conteneur arrive en avance au port.', ['Décharger direct', 'Attendre l\'équipe'], 1, 'À plusieurs, c\'est fait sans casse.', 'Ouf, ton dos s\'en souviendra.'],
+    ['Une cargaison arrive en avance au port.', ['Décharger direct', 'Attendre l\'équipe'], 1, 'À plusieurs, c\'est fait sans casse.', 'Ouf, ton dos s\'en souviendra.'],
     ['Colis urgent à livrer au Morne.', ['Prendre le raccourci', 'Prendre la grande route'], -1, 'Livré en avance !', 'Bouchons… livré quand même.'],
     ['Un carton est marqué « FRAGILE ».', ['Le porter à deux mains', 'Le jeter dans le camion'], 0, 'Rien de cassé, bravo.', 'On a entendu un « crac »…'],
   ],
@@ -74,14 +74,14 @@ const SC = {
     ['Soirée zouk : la piste est pleine.', ['Passer avec un plateau', 'Attendre la fin du morceau'], 1, 'Pas une goutte renversée !', 'Oups, un verre est tombé.'],
   ],
   vendeur: [
-    ['Un client hésite entre une citadine et un SUV.', ['Lui demander ses besoins', 'Pousser le plus cher'], 0, 'Il repart avec la voiture parfaite pour lui.', 'Il hésite encore…'],
+    ['Un client hésite entre une citadine et une berline.', ['Lui demander ses besoins', 'Pousser le plus cher'], 0, 'Il repart avec la voiture parfaite pour lui.', 'Il hésite encore…'],
     ['Essai routier demandé.', ['L\'accompagner', 'Lui donner les clés seul'], 0, 'Il signe en rentrant !', 'Il revient… avec un rétro en moins.'],
     ['La vitrine est poussiéreuse.', ['Tout faire briller', 'Ça ira comme ça'], 0, 'Les passants s\'arrêtent pour regarder.', 'Personne ne s\'arrête.'],
   ],
   odd: [
-    ['Un voisin cherche quelqu\'un pour laver sa voiture.', ['Accepter', 'Proposer de tondre plutôt'], -1, 'Il te paie et t\'offre un jus.', 'Il te paie quand même.'],
+    ['Un voisin cherche quelqu\'un pour repeindre sa clôture.', ['Accepter', 'Proposer de tondre plutôt'], -1, 'Il te paie et t\'offre un jus.', 'Il te paie quand même.'],
     ['On distribue des prospectus au marché.', ['En donner à tout le monde', 'Les poser sur un banc'], 0, 'Tout est distribué.', 'Le vent en a emporté la moitié…'],
-    ['Mamie Colette a besoin d\'aide pour ses courses.', ['Porter ses sacs', 'Lui appeler un taxi'], 0, 'Elle te glisse une pièce et un sourire.', 'Elle te remercie quand même.'],
+    ['Mamie Colette a besoin d\'aide pour ses courses.', ['Porter ses sacs', 'Lui trouver une charrette'], 0, 'Elle te glisse une pièce et un sourire.', 'Elle te remercie quand même.'],
   ],
 };
 
@@ -158,15 +158,15 @@ export const PROJ = [['statue', '🗽', 'Statue dorée sur la place', 5000], ['f
 export const AGES = [[1, '🛖', 'Âge des cases', 'cases en bois au toit de chaume, chemins de terre et torches'], [3, '🏛️', 'Âge colonial', 'bâtiments en pierre, rues pavées et réverbères'], [5, '🏙️', 'Âge moderne', 'bitume, signalisation, lampadaires et voitures partout'], [7, '🌆', 'Âge d\'or', 'la grande ville : station balnéaire et circuit']];
 export const ageOf = n => AGES.filter(a => n >= a[0]).pop();
 export const CITY = [[0, '🛖', 'Village', 'Âge des cases : mairie (case commune), ponton des pêcheurs, ajoupa du Ti Kafé, tente médicale, poste de garde, chemins de terre et torches.'],
-  [3000, '🏘️', 'Bourg', 'Épicerie, port et entrepôts, stands du marché, scooter.'],
+  [3000, '🏘️', 'Bourg', 'Épicerie, port et entrepôts, stands du marché.'],
   [8000, '🏛️', 'Petite ville', 'ÂGE COLONIAL : mairie en pierre, place pavée, rues pavées et réverbères, commissariat, parc, Mode Caraïbes, agence immobilière, statue dorée. Plus de maisons de plage.'],
-  [16000, '🚗', 'Ville motorisée', 'Premières voitures : garage, station-service, concession (moto, citadine, berline), food trucks sur la plage. Les voisins s\'installent.'],
+  [16000, '🚗', 'Ville motorisée', 'Premières voitures : garage, station-service, concession (scooter, moto, citadine, berline), food trucks sur la plage. Les voisins s\'installent.'],
   [28000, '🏦', 'Ville commerçante', 'ÂGE MODERNE : bitume et marquages, lampadaires, panneaux et abribus, conteneurs et grue au port, banque, stade, van, kiosque à musique.'],
   [45000, '🏥', 'Ville moderne', 'Hôpital (la tente médicale disparaît), sentier balisé de la Soufrière, SUV et pick-up.'],
   [70000, '🏖️', 'Station balnéaire', 'ÂGE D\'OR : plage aménagée, grande roue, piscine municipale, les 6 maisons de plage.'],
   [100000, '🏁', 'Grande ville', 'Circuit des Alizés et ses courses, sportive et supercar, feu d\'artifice chaque soir.']];
 export const UNLOCK = { job: { maire: 1, pecheur: 1, serveur: 1, medecin: 1, infirmier: 1, policier: 1, epicier: 2, docker: 2, casseur: 3, mecanicien: 4, vendeur: 4, banquier: 5 }, // médecins et infirmiers : tente médicale ; policiers : poste de garde (âge des cases)
-  veh: { trott: 1, scoot: 2, moto: 4, citadine: 4, berline: 4, car: 4, van: 5, suv: 6, pickup: 6, sportive: 8, supercar: 8 },
+  veh: { trott: 1, scoot: 4, moto: 4, citadine: 4, berline: 4, car: 4, van: 5, suv: 6, pickup: 6, sportive: 8, supercar: 8 },
   stand: 2, mode: 3, agence: 3, station: 4, circuit: 8, heist: { epicerie: 2, banque: 5 } };
 export const lotLevel = () => 1; // tous les terrains sont achetables dès le village (Warren, 30/12/2026)
 // maisons de plage en nombre limité (la limite monte avec le niveau) ; les maisons chères ne s'améliorent pas à fond tout de suite
@@ -251,6 +251,8 @@ export function installVille(House) {
     // 🏗️ niveaux de ville
     city() { const v = this.world.ville; return v.city = v.city || { n: 1, pts: 0, top: {} }; },
     cityLv() { return this.city().n; },
+    spotName(k) { const lv = this.cityLv(); return k === 'commissariat' && lv < 3 ? '👮 le poste de garde' : k === 'hopital' && lv < 6 ? '⛺ la tente médicale' : SPOTS[k][2]; }, // lieux de travail selon l'âge
+    cityLegacy() { const C = this.city(), cur = CITY[C.n - 1], nx = CITY[C.n], top = Object.entries(C.top).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, c]) => [(this.profiles[id] || {}).name || '?', c]); return { lvl: C.n, pts: C.pts - cur[0], need: nx ? nx[0] - cur[0] : 1, built: CITY.slice(0, C.n).map(c => [c[1], c[2]]), next: nx ? [nx[1], nx[2]] : null, top }; }, // tableau de bord (index.html)
     cityPublic() { const v = this.V(), C = this.city(), E = v.eco || { houses: {}, stands: {} }; return { niveau: C.n, points: C.pts, prochain: (CITY[C.n] || [null])[0], nouveauDepart: C.reset1 ? new Date(C.reset1).toISOString() : null, rembourses: C.refund || null, dedommages: (C.comp1Done || []).length, maisons: Object.keys(E.houses || {}).length, stands: Object.keys(E.stands || {}).length }; },
     cityAdd(p, n, free) { n = Math.max(0, Math.round(n)); if (!n) return; const C = this.city();
       if (p && !free) { const s = this.vilP(p), d = parisDay(); if (s.cpDay !== d) { s.cpDay = d; s.cpN = 0; } n = Math.min(n, CITY_DAY_CAP - s.cpN); if (n <= 0) return; s.cpN += n; const MB = this.world.ville.mairie; if (MB && MB.boost > Date.now()) n *= 2; } // 🏗️ grand chantier du maire : activités ×2
@@ -261,7 +263,7 @@ export function installVille(House) {
         if (this.log) this.log('info', 'La ville', `passe au niveau ${C.n} (${L[2]}) 🏗️`); this.vBcastTown({ t: 'vlvl', n: C.n, e: L[1], name: L[2], text: L[3], age: AG ? `${AG[1]} ${AG[2]}` : '' }); const MI = this.world.ville.mairie; if (MI && MI.mayor && this.profiles[MI.mayor]) { MI.inf += 30; MI.earned += 30; this.toast(MI.mayor, `✂️ Inauguration du niveau ${C.n} : +30 ⭐ d'influence pour toi, monsieur ou madame le maire !`); } }
       if (up) { this.save(); this.villeBcast(); } },
     cityView(p) { const C = this.city(), s = p ? (p.vil || {}) : {}, top = Object.entries(C.top).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, c]) => [(this.profiles[id] || {}).name || '?', c]);
-      return { n: C.n, pts: C.pts, list: CITY, ages: AGES, unlock: UNLOCK, beachMax: BEACH_MAX[C.n - 1], caps: { beach: Math.min(9, C.n + 2), prem: Math.min(9, C.n + 4) }, top, mine: p ? C.top[p.id] || 0 : 0, today: s.cpDay === parisDay() ? s.cpN || 0 : 0, cap: CITY_DAY_CAP }; },
+      return { n: C.n, pts: C.pts, list: CITY, ages: AGES, unlock: UNLOCK, beachMax: BEACH_MAX[C.n - 1], premMax: PREM_MAX[C.n - 1], beachN: HOUSES.filter((h, k) => h.beach && (this.world.ville.eco || { houses: {} }).houses[k]).length, premN: HOUSES.filter((h, k) => h.prem && !h.beach && (this.world.ville.eco || { houses: {} }).houses[k]).length, caps: { beach: Math.min(9, C.n + 2), prem: Math.min(9, C.n + 4) }, top, mine: p ? C.top[p.id] || 0 : 0, today: s.cpDay === parisDay() ? s.cpN || 0 : 0, cap: CITY_DAY_CAP }; },
     cityComp1(v) { // 30/12/2026, demandé par Warren : MD et Kuma perdent leur maison et reçoivent 50 000 🪙 de dédommagement (une seule fois)
       v.city.comp1 = Date.now(); const E = v.eco = v.eco || { houses: {}, stands: {}, proj: {} }, done = [];
       for (const nm of ['md', 'kuma']) { const L = Object.values(this.profiles).filter(p => String(p.name || '').trim().toLowerCase() === nm); if (L.length !== 1) { console.log('dédommagement', nm, L.length, 'profil(s) trouvé(s)'); continue; }
@@ -474,11 +476,11 @@ export function installVille(House) {
           if (!this.vIn(a.id)) return this.villeTo(ws, p, { who: '🌴 La ville', text: 'Les services se font **dans la ville** : entre dans la ville, puis va à ton lieu de travail (il est marqué sur la carte).' });
           if (k === 'casseur') {
             const key = Object.keys(HEIST).find(h => (UNLOCK.heist[h] || 1) <= this.cityLv() && this.vNear(a.id, HEIST[h], 6));
-            if (!key) return this.villeTo(ws, p, { who: '🦹 Ton plan', text: 'Va derrière **la banque** (gros butin) ou derrière **l\'épicerie** (petit butin) pour tenter un coup. Les portes arrière sont marquées sur ta carte.' });
+            if (!key) return this.villeTo(ws, p, { who: '🦹 Ton plan', text: this.cityLv() >= 5 ? 'Va derrière **la banque** (gros butin) ou derrière **l\'épicerie** (petit butin) pour tenter un coup. Les portes arrière sont marquées sur ta carte.' : 'Va derrière **l\'épicerie** pour tenter un coup (la banque n\'existe pas encore). La porte arrière est marquée sur ta carte.' });
             this.vTuto(p, 'work'); return this.vHeistStart(ws, p, key);
           }
-          if (k !== 'odd' && !this.vNear(a.id, SPOTS[JOBSPOT[k]])) return this.villeTo(ws, p, { who: `${J[k].e} ${J[k].n}`, text: `Ton service se passe à **${SPOTS[JOBSPOT[k]][2]}**. Vas-y (c'est marqué sur ta carte) et appuie sur E devant la porte.` });
-          if (k === 'docker') { const h = pickA(HOUSES); s.mis = { x: h.x, z: h.z, addr: h.addr, t0: now }; this.save();
+          if (k !== 'odd' && !this.vNear(a.id, SPOTS[JOBSPOT[k]])) return this.villeTo(ws, p, { who: `${J[k].e} ${J[k].n}`, text: `Ton service se passe à **${this.spotName(JOBSPOT[k])}**. Vas-y (c'est marqué sur ta carte) et appuie sur E devant la porte.` });
+          if (k === 'docker') { const Eh = (this.villeEco().houses) || {}, built = HOUSES.filter((x, q) => Eh[q] && ((this.profiles[Eh[q]] || {}).vil || {}).hl >= 1), VIL = [{ x: 121, z: -20, addr: 'ponton des pêcheurs' }, { x: -53, z: -19.5, addr: 'Ti Kafé' }, { x: -20, z: -16.5, addr: 'mairie' }, { x: -66, z: -19.5, addr: 'épicerie' }]; const h = built.length && Math.random() < .7 ? pickA(built) : pickA(VIL); s.mis = { x: h.x, z: h.z, addr: h.addr, t0: now }; this.save(); // livraisons : vraies maisons construites, sinon lieux du village
             return this.villeTo(ws, p, { who: '📦 Livraison', text: `Un colis pour le **${h.addr}** ! Suis le marqueur jaune sur ta carte. Livré en moins de 90 secondes = prime.`, mis: s.mis }); }
           if (false) { s.sc = { k: 'casseur' }; this.save(); return this.villeTo(ws, p, { who: '🦹 Ton plan', text: `Ce soir, tu tentes un coup ? ${Object.keys(v.duty).length ? `👮 ${Object.keys(v.duty).length} policier(s) de garde en ville…` : 'Aucun policier de garde pour l\'instant.'}`, opts: ['🛒 L\'épicerie (facile, petit butin)', '🏦 La banque (risqué, gros butin)', '🙅 Laisser tomber'] }); }
           const i = rnd(SC[k].length); s.sc = { k, i }; this.save();
@@ -644,7 +646,7 @@ export function installVille(House) {
       const proj = [`${Ln[1]} **Niveau ${C.n} : ${Ln[2]}**`, Nx ? `${'🟩'.repeat(pc)}${'⬛'.repeat(10 - pc)} ${C.pts}/${Nx[0]} points → niveau ${C.n + 1} : ${Nx[1]} ${Nx[2]}` : '👑 Niveau maximum atteint !'];
       const open = Nx ? ['city', '🏗️', 'la ville'] : null;
       return card(0x3fb6c9, [txt(`## 🌴 ${p.name} en ville`), txt(`${job} · ${next} · ${s.n}/${MAX_DAY} services aujourd'hui\n🪙 **${p.coins}** pièces Discolife (les mêmes partout sur le serveur)`), sep(),
-        txt(`🏠 ${h ? `Ta case : **${h.addr}**` : 'Pas encore de maison (à partir de 3000 🪙)'}\n${sd ? `${sd[1]} Ton stand **${sd[2]}** (niv. ${st[1].lvl}) : **${Math.floor(st[1].bank)} 🪙** dans la caisse` : '🥟 Pas de stand (3000 🪙, rapporte quand tu es en ville)'}\n🛵 ${(s.veh || []).map(k => VEH.find(x => x[0] === k)[1]).join(' ') || 'pas de véhicule'}${p.car ? ' 🚗' : ''}`),
+        txt(`🏠 ${h ? `Ta case : **${h.addr}**` : `Pas encore de maison (à partir de ${Math.min(...HOUSES.map(x => housePrice(HOUSES.indexOf(x))))} 🪙)`}\n${sd ? `${sd[1]} Ton stand **${sd[2]}** (niv. ${st[1].lvl}) : **${Math.floor(st[1].bank)} 🪙** dans la caisse` : '🥟 Pas de stand (3000 🪙, rapporte quand tu es en ville)'}\n🛵 ${(s.veh || []).map(k => VEH.find(x => x[0] === k)[1]).join(' ') || 'pas de véhicule'}${p.car ? ' 🚗' : ''}`),
         ...(sd ? [row(btn(`Encaisser ${Math.floor(st[1].bank)} 🪙`, 'vil:collect', 3, '💰', st[1].bank < 1))] : []), sep(),
         txt(`### 🏗️ La ville grandit\n${proj.join('\n')}`), ...(open ? [txt('Donner pour faire grandir la ville :'), row(...[10, 50, 100, 500].map(n => btn(`${n} 🪙`, `vil:d-city-${n}`, 1, '🎁')))] : []),
         txt('-# Joue en ville depuis l\'Activité Discolife → onglet 🌴 ville (monde 3D)')]);
@@ -708,7 +710,7 @@ ${mine ? `${J[mine.k].e} ${J[mine.k].n}` : '🧹 Sans emploi'}${h ? ` · ${HL[1]
         if (n === 'jorel') { s.talkQ = { n }; return this.villeTo(ws, p, { who, text: 'Eh, toi. 20 🪙. Maintenant.', opts: ['Donner 20 🪙', 'Refuser'] }); }
         if (n === 'colette') { const i = rnd(PROVERBES.length); s.talkQ = { n, i }; return this.villeTo(ws, p, { who, text: `Viens là, mon enfant. Tu connais celui-là ?\n« ${PROVERBES[i][0]} »`, opts: ['Non, ça veut dire quoi ?', 'Oui Mamie !'] }); }
         if (n === 'max') { const i = rnd(DEVINETTES.length); s.talkQ = { n, i }; return this.villeTo(ws, p, { who, text: `Devinette ! ${DEVINETTES[i][0]} Qui suis-je ?`, opts: DEVINETTES[i][1] }); }
-        if (n === 'odette') { s.talkQ = { n, good: rnd(2) }; return this.villeTo(ws, p, { who, text: 'Tu n\'aurais pas vu Ti-Mine, mon chat ? Il a encore disparu…', opts: ['Chercher dans le parc', 'Chercher près du port'] }); }
+        if (n === 'odette') { s.talkQ = { n, good: rnd(2) }; return this.villeTo(ws, p, { who, text: 'Tu n\'aurais pas vu Ti-Mine, mon chat ? Il a encore disparu…', opts: this.cityLv() >= 3 ? ['Chercher dans le parc', 'Chercher près du port'] : ['Chercher près du marché', 'Chercher près du ponton'] }); }
         return;
       }
       const q = s.talkQ; delete s.talkQ; s.talk[n] = now; s.talkN = (s.talkN || 0) + 1; o = +o; let text = ''; this.vTuto(p, 'talk');

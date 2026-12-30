@@ -10,7 +10,7 @@ import { ISLANDS, BRIDGES, onLand, inPoly, LOTS, CURVES, VOLCAN, CIRCUIT_OFF, lo
 // modèles fabriqués avec Blender (tools/blender/build_models.py) ; si l'un manque, le jeu garde ses formes simples
 async function loadModels() { const L = new GLTFLoader(), out = {}; const one = k => new Promise(res => { const t = setTimeout(() => res(null), 8000); L.load(`./models/${k}.glb`, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
   const PCQ = !(('ontouchstart' in window) || navigator.maxTouchPoints > 0); // PC d'abord : modèles détaillés ; téléphones : versions allégées
-  const keys = ['human', 'palm', 'car', 'trees', 'houses', 'village', 'port', 'landmarks'], files = { human: PCQ ? 'human_hd' : 'human', trees: PCQ ? 'trees_hd' : 'trees' }; const res = await Promise.all(keys.map(k => one(files[k] || k).then(g => g || (files[k] ? one(k) : null)))); keys.forEach((k, i) => out[k] = res[i]);
+  const keys = ['human', 'palm', 'car', 'trees', 'houses', 'village', 'port', 'landmarks', 'town'], files = { human: PCQ ? 'human_hd' : 'human', trees: PCQ ? 'trees_hd' : 'trees' }; const res = await Promise.all(keys.map(k => one(files[k] || k).then(g => g || (files[k] ? one(k) : null)))); keys.forEach((k, i) => out[k] = res[i]);
   // les véhicules se chargent ensuite en arrière-plan (la ville s'ouvre plus vite, surtout sur téléphone)
   out.vehReady = Promise.all(VKINDS.map(k => one('veh_' + k).then(g => { out['veh_' + k] = g; }))); return out; }
 const VKINDS = ['trott', 'scoot', 'moto', 'citadine', 'berline', 'van', 'suv', 'pickup', 'sportive', 'supercar'];
@@ -18,6 +18,7 @@ const VKINDS = ['trott', 'scoot', 'moto', 'citadine', 'berline', 'van', 'suv', '
 const SPOTS = { mairie: [-20, -16.5, '🏛️ Mairie'], commissariat: [28, -18.5, '👮 Commissariat'], hopital: [-20, 23.5, '🏥 Hôpital'], banque: [13, -18.5, '🏦 Banque'],
   epicerie: [-66, -19.5, '🛒 Épicerie'], garage: [13, -57.5, '🔧 Garage'], concession: [28, -57.5, '🚗 Concession'], ponton: [121, -20, '🎣 Ponton'],
   port: [54, -17.5, '📦 Entrepôt du port'], kafe: [-53, -19.5, '🍹 Ti Kafé'] };
+const spotLbl = k => k === 'commissariat' && CLG() < 3 ? '👮 Poste de garde' : k === 'hopital' && CLG() < 6 ? '⛺ Tente médicale' : (SPOTS[k] || [0, 0, ''])[2]; let CLG = () => 1; /* lieux de travail selon l'âge */
 const JOBSPOT = { maire: 'mairie', policier: 'commissariat', medecin: 'hopital', infirmier: 'hopital', banquier: 'banque', epicier: 'epicerie', mecanicien: 'garage',
   pecheur: 'ponton', docker: 'port', serveur: 'kafe', vendeur: 'concession' };
 const HEIST = { banque: [13, -31.5, 'la banque'], epicerie: [-66, -30.5, 'l\'épicerie'] };
@@ -38,7 +39,7 @@ const WSLOT = { shirt: '👕 Hauts', hat: '🧢 Chapeaux', glasses: '🕶️ Lun
 const SHOPS = { mode: [-28, -46.5, '👕 Mode Caraïbes'], agence: [-13, -46.5, '🏠 Agence immobilière'], station: [-20, -71, '⛽ Station-service'] };
 const STANDS = [['accras', '🥟', 'Stand d\'accras', -68, -7.6], ['canne', '🥤', 'Jus de canne', -61, -7.6], ['bokit', '🥪', 'Bokits', -54, -7.6], ['coco', '🍨', 'Glaces coco', -62, 90], ['sorbet', '🍧', 'Sorbets', -42, 90], ['poisson', '🐟', 'Poisson grillé', -22, 90]];
 const HCOL = ['#ffe1a8', '#b8e6ff', '#ffc2d1', '#c9f2c2', '#fff3b0', '#e3d0ff', '#ffd6a5', '#ffffff'];
-const PROJ_AT = { statue: [-20, -8], feu: [10, 104], kiosque: [27, 27], roue: [40, 97], piscine: [72, 96] };
+const PROJ_AT = { statue: [-28.5, -13], feu: [10, 104], kiosque: [27, 27], roue: [40, 97], piscine: [72, 96] };
 const housePrice = lotPrice;
 const JOBE = { maire: '🏛️', policier: '👮', medecin: '🩺', infirmier: '💉', banquier: '🏦', epicier: '🛒', mecanicien: '🔧', pecheur: '🎣', docker: '📦', serveur: '🍹', vendeur: '🚗', casseur: '🦹' };
 const JOBN = { maire: 'Maire', policier: 'Policier', medecin: 'Médecin', infirmier: 'Infirmier', banquier: 'Banquier', epicier: 'Épicier', mecanicien: 'Mécanicien', pecheur: 'Pêcheur', docker: 'Docker-livreur', serveur: 'Serveur', vendeur: 'Vendeur de voitures', casseur: 'Casseur' };
@@ -154,7 +155,8 @@ export async function createVille(api) {
   // ================================================================ décor fusionné (un seul gros maillage = rapide, même sur téléphone)
   const PARTS = { op: [], glow: [] }; const COLL = []; const MAPR = []; const LABELS = [];
   // 🏗️ niveaux de ville : chaque morceau du décor retient le niveau à partir duquel il apparaît (LV) ; négatif = visible seulement AVANT ce niveau
-  let LV = 1, CL = 1; const LVG = {}, LVM = [];
+  let LV = 1, CL = 1; const LVG = {}, LVM = []; CLG = () => CL;
+  const TM = name => !!(MODELS.town && MODELS.town.scene.getObjectByName(name)); /* bâtiments de l'âge colonial modélisés (tools/blender/town.py) */
   const lvOk = (t, n) => !t || t === 1 || (t >= 10 ? n >= Math.floor(t / 10) && n < t % 10 : t > 0 ? n >= t : n < -t); /* 35 = du niveau 3 au niveau 4 */
   for (const A of [COLL, MAPR, LABELS]) A.push = function (...e) { for (const x of e) if (x && typeof x === 'object') x.lv = LV; return Array.prototype.push.apply(this, e); };
   const _sceneAdd = scene.add; /* pendant la construction du décor, ce qui n'est pas du niveau 1 va dans un groupe par niveau */
@@ -353,28 +355,28 @@ export async function createVille(api) {
 
   // ---------------------------------------------------------------- banque + commissariat (2,1)
   LV = 5; /* banque */
-  building({ x: 13, z: -25, w: 12, d: 10, h: 7.5, col: '#e3cf9f', floors: 2, label: '🏦 Banque', mapCol: '#f2d98a', win: 'sew' });
-  for (let i = 0; i < 4; i++) cyl(8.5 + i * 3, 0, -19.6, .32, 7.4, '#fffaf0'); sign('BANQUE', 13, 6.4, -19.9, 6, 1, 0, '#e3cf9f', '#5a3e12'); glowBox(13, 8, -20.2, 12.2, .25, .2, '#ffd84a');
+  building({ x: 13, z: -25, w: 12, d: 10, h: 7.5, col: '#e3cf9f', floors: 2, model: ['town', 'banque'], tint: { wall: '#e3cf9f' }, label: '🏦 Banque', mapCol: '#f2d98a', win: 'sew' });
+    if (!TM('banque')) { for (let i = 0; i < 4; i++) cyl(8.5 + i * 3, 0, -19.6, .32, 7.4, '#fffaf0'); sign('BANQUE', 13, 6.4, -19.9, 6, 1, 0, '#e3cf9f', '#5a3e12'); glowBox(13, 8, -20.2, 12.2, .25, .2, '#ffd84a'); } else { sign('BANQUE', 13, 4.15, -20.16, 3, .55, 0, '#f4ecd8', '#5a3e12'); }
   box(13, 0, -30.05, 1.6, 2.3, .12, '#3a3a3a'); // porte arrière
   LV = 3; /* commissariat */
-  building({ x: 28, z: -25, w: 10, d: 10, h: 6.5, col: '#f2f5fa', floors: 2, label: '👮 Commissariat', mapCol: '#bcd3ff', win: 'sew' });
-  box(28, 4.6, -19.95, 10, .9, .1, '#2c4fa3'); sign('POLICE', 28, 5.05, -19.85, 5, .8, 0, '#2c4fa3', '#ffffff'); glowBox(26.6, 6.9, -21, .8, .3, .5, '#ff3b3b'); glowBox(29.4, 6.9, -21, .8, .3, .5, '#3b7bff');
+  building({ x: 28, z: -25, w: 10, d: 10, h: 6.5, col: '#f2f5fa', floors: 2, model: ['town', 'commissariat'], tint: { wall: '#f2f5fa' }, label: '👮 Commissariat', mapCol: '#bcd3ff', win: 'sew' });
+    if (!TM('commissariat')) { box(28, 4.6, -19.95, 10, .9, .1, '#2c4fa3'); sign('POLICE', 28, 5.05, -19.85, 5, .8, 0, '#2c4fa3', '#ffffff'); glowBox(26.6, 6.9, -21, .8, .3, .5, '#ff3b3b'); glowBox(29.4, 6.9, -21, .8, .3, .5, '#3b7bff'); } else { sign('POLICE', 28, 7.1, -19.86, 3, .55, 0, '#2c4fa3', '#ffffff'); }
   LV = 4; car(24, -12.5, '#f4f7ff', 0); car(31.5, -12.5, '#f4f7ff', 0); box(24, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3'); box(31.5, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3'); LV = 3;
   LV = 1;
   tree(8, -10); palm(17, -9);
 
   // ---------------------------------------------------------------- épicerie, marché et Ti Kafé (0,1)
   LV = 2; /* épicerie */
-  building({ x: -66, z: -25, w: 10, d: 8, h: 4.5, col: '#9fe0cb', floors: 1, label: '🛒 Épicerie', mapCol: '#9fe0cb', win: 'sew' });
-  for (let i = 0; i < 8; i++) add('op', UNIT.box, -70.4 + i * 1.26, 3.6, -20.2, 1.26, .08, 2, i % 2 ? '#ffffff' : '#ff5c6c', 0, .35);
-  sign('ÉPICERIE', -66, 4.15, -20.95, 6, .8, 0, '#2f8f73', '#ffffff'); box(-66, 0, -29.05, 1.5, 2.3, .12, '#3a3a3a');
-  for (let i = 0; i < 4; i++) { box(-70 + i * 2.6, 0, -18.6, 1.8, .8, 1, '#a8743f'); ball(-70 + i * 2.6, 1, -18.6, .55, ['#ff9a2e', '#ffd84a', '#7ac943', '#e53945'][i], .55); } solid(-66, -18.6, 10, 1.2);
+  building({ x: -66, z: -25, w: 10, d: 8, h: 4.5, col: '#9fe0cb', floors: 1, model: ['town', 'epicerie'], tint: { wall: '#9fe0cb' }, label: '🛒 Épicerie', mapCol: '#9fe0cb', win: 'sew' });
+    if (!TM('epicerie')) { for (let i = 0; i < 8; i++) add('op', UNIT.box, -70.4 + i * 1.26, 3.6, -20.2, 1.26, .08, 2, i % 2 ? '#ffffff' : '#ff5c6c', 0, .35); }
+  if (TM('epicerie')) sign('ÉPICERIE', -66, 3.8, -21.16, 3, .5, 0, '#2f8f73', '#ffffff'); else sign('ÉPICERIE', -66, 4.15, -20.95, 6, .8, 0, '#2f8f73', '#ffffff'); box(-66, 0, -29.05, 1.5, 2.3, .12, '#3a3a3a');
+    if (!TM('epicerie')) { for (let i = 0; i < 4; i++) { box(-70 + i * 2.6, 0, -18.6, 1.8, .8, 1, '#a8743f'); ball(-70 + i * 2.6, 1, -18.6, .55, ['#ff9a2e', '#ffd84a', '#7ac943', '#e53945'][i], .55); } solid(-66, -18.6, 10, 1.2); }
   LV = -3; /* ajoupa du Ti Kafé (âge des cases) */
   if (!gModel('village', 'ajoupa', -53, -25)) { for (const [dx, dz] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) cyl(-53 + dx, 0, -25 + dz, .14, 2.7, '#7a5534', 1); roof4(-53, 2.7, -25, 10.5, 8.5, 2.2, '#c9a35a'); box(-53, 0, -22.4, 7, 1.1, .8, '#8a5a33'); box(-53, 1.1, -22.4, 7.4, .1, 1, '#6b4420'); }
   cyl(-47.6, 0, -19.4, .06, 2.1, '#6b4a2c', 1); sign('TI KAFÉ', -47.6, 2.25, -19.36, 1.7, .5, 0, '#7a3e12', '#ffe9b0'); solid(-53, -25, 9, 7); /* panneau sur poteau devant l'ajoupa */ LABELS.push([-53, -25, '🍹 Ti Kafé']);
   LV = 3; /* Ti Kafé en dur */
-  building({ x: -53, z: -25, w: 10, d: 8, h: 4.2, col: '#ffcf8a', floors: 1, label: '🍹 Ti Kafé', mapCol: '#ffcf8a', win: 'sew', roof: 'gable', roofCol: '#a0522d', rh: 1.8 });
-  sign('TI KAFÉ', -53, 3.6, -20.95, 5, .9, 0, '#7a3e12', '#ffe9b0');
+  building({ x: -53, z: -25, w: 10, d: 8, h: 4.2, col: '#ffcf8a', floors: 1, model: ['town', 'tikafe'], tint: { wall: '#ffcf8a' }, label: '🍹 Ti Kafé', mapCol: '#ffcf8a', win: 'sew', roof: 'gable', roofCol: '#a0522d', rh: 1.8 });
+    if (!TM('tikafe')) { sign('TI KAFÉ', -53, 3.6, -20.95, 5, .9, 0, '#7a3e12', '#ffe9b0'); } else { sign('TI KAFÉ', -53, 3.55, -21.16, 3, .5, 0, '#7a3e12', '#ffe9b0'); }
   for (const [x, z] of [[-56.5, -16.5], [-52, -16.5], [-47.5, -16.5]]) { cyl(x, 0, z, .7, .75, '#ffffff'); cyl(x, 0, z, .05, 2.6, '#888', 1); add('op', UNIT.cone4, x, 2.8, z, 2.8, .7, 2.8, '#ff5c8a'); solid(x, z, 1.4, 1.4); }
   LV = 1;
   // marché couvert + panneau des petites annonces
@@ -385,18 +387,18 @@ export async function createVille(api) {
 
   LV = 6; /* hôpital */
   // ---------------------------------------------------------------- hôpital (1,2)
-  building({ x: -20, z: 16, w: 22, d: 12, h: 10.5, col: '#f6f8fb', floors: 3, label: '🏥 Hôpital', mapCol: '#ffd1d6', win: 'sewn' });
-  box(-20, 0, 23, 8, .2, 3, '#e3e7ee'); box(-20, 3, 23.6, 8, .25, 3.4, '#ffffff'); for (const dx of [-3.7, 3.7]) cyl(-20 + dx, 0, 25, .12, 3, '#cfd6e0');
-  box(-20, 8.2, 22.04, 1, 3, .1, '#e53945'); box(-20, 9.2, 22.05, 3, 1, .1, '#e53945'); sign('HÔPITAL', -20, 6.7, 22.08, 6, .9, 0, '#ffffff', '#c0283a');
+  building({ x: -20, z: 16, w: 22, d: 12, h: 10.5, col: '#f6f8fb', floors: 3, model: ['town', 'hopital'], tint: { wall: '#f6f8fb' }, label: '🏥 Hôpital', mapCol: '#ffd1d6', win: 'sewn' });
+    if (!TM('hopital')) { box(-20, 0, 23, 8, .2, 3, '#e3e7ee'); box(-20, 3, 23.6, 8, .25, 3.4, '#ffffff'); for (const dx of [-3.7, 3.7]) cyl(-20 + dx, 0, 25, .12, 3, '#cfd6e0'); }
+    if (!TM('hopital')) { box(-20, 8.2, 22.04, 1, 3, .1, '#e53945'); box(-20, 9.2, 22.05, 3, 1, .1, '#e53945'); sign('HÔPITAL', -20, 6.7, 22.08, 6, .9, 0, '#ffffff', '#c0283a'); }
   car(-30, 27, '#ffffff', 0); box(-30, 1.6, 27, 1, .2, 1.4, '#e53945'); tree(-9, 28); tree(-31, 9); tree(-9, 9);
 
   LV = 4; /* garage + concession */
   // ---------------------------------------------------------------- garage + concession (2,0)
-  building({ x: 13, z: -64, w: 12, d: 10, h: 5.5, col: '#8b93a6', floors: 1, label: '🔧 Garage', mapCol: '#b5bccb', win: 'ew' });
-  box(13, 0, -58.95, 9, 4.2, .1, '#2a2e38'); box(13, 4.4, -58.9, 12, .9, .12, '#ff8a3d'); sign('GARAGE · MÉCANO', 13, 4.85, -58.8, 7, .75, 0, '#ff8a3d', '#1b1b2e');
+  building({ x: 13, z: -64, w: 12, d: 10, h: 5.5, col: '#8b93a6', floors: 1, model: ['town', 'garage'], tint: { wall: '#b9bfcc' }, label: '🔧 Garage', mapCol: '#b5bccb', win: 'ew' });
+    if (!TM('garage')) { box(13, 0, -58.95, 9, 4.2, .1, '#2a2e38'); box(13, 4.4, -58.9, 12, .9, .12, '#ff8a3d'); sign('GARAGE · MÉCANO', 13, 4.85, -58.8, 7, .75, 0, '#ff8a3d', '#1b1b2e'); } else { sign('GARAGE · MÉCANO', 13, 6.7, -58.84, 3.2, .55, 0, '#ff8a3d', '#1b1b2e'); }
   for (let i = 0; i < 4; i++) add('op', UNIT.cyl, 6 + i * .3, .3 + i * .55, -57.5, .9, .32, .9, '#151515', 0, 0, 0); solid(6.5, -57.5, 1.4, 1.4); car(15, -54.5, '#ffd84a', 0.2);
-  building({ x: 28, z: -64, w: 10, d: 10, h: 5, col: '#dfe9f2', floors: 1, label: '🚗 Concession', mapCol: '#cfe2f2', win: 'ew' });
-  glowBox(28, .2, -58.97, 9.4, 4.2, .1, '#9ccbe8'); sign('AUTO CARAÏBES', 28, 5.4, -58.8, 7, .8, 0, '#1b1b2e', '#ffd84a');
+  building({ x: 28, z: -64, w: 10, d: 10, h: 5, col: '#dfe9f2', floors: 1, model: ['town', 'concession'], tint: { wall: '#dfe9f2' }, label: '🚗 Concession', mapCol: '#cfe2f2', win: 'ew' });
+    if (!TM('concession')) { glowBox(28, .2, -58.97, 9.4, 4.2, .1, '#9ccbe8'); sign('AUTO CARAÏBES', 28, 5.4, -58.8, 7, .8, 0, '#1b1b2e', '#ffd84a'); } else { sign('AUTO CARAÏBES', 28, 4.45, -59.16, 3.2, .55, 0, '#1b1b2e', '#ffd84a'); }
   car(24.5, -54, '#e53945', 0.5, 0, 'sportive'); car(31.5, -54, '#3b7bff', -0.5, 0, 'suv'); car(28, -50, '#ffd84a', 1.57, 0, 'citadine'); palm(7, -48); palm(33, -72);
 
   LV = 2; /* port */
@@ -635,11 +637,11 @@ export async function createVille(api) {
   LABELS.push([-190, 30, '🏘️ Quartier des Flamboyants']); LABELS.push([-200, 76, '🏠 boulevard du Lagon']); LABELS.push([-196, -60, '🏠 rue des Flamboyants']); LABELS.push([-440, 100, '🏖️ Plage des Raisins-Clairs']); LABELS.push([0, -60, '🏙️ Centre-ville']); LABELS.push([-200, 132, '🐠 Lagon et récif']); LABELS.push([-205, -106, '🌿 Mangrove']); LABELS.push([-370, -98, '🛣️ Tour du Volcan']);
   // ---------------------------------------------------------------- quartier commerçant (1,0) : Mode Caraïbes, agence immobilière, station-service
   LV = 3; /* Mode Caraïbes */
-  building({ x: -28, z: -52, w: 10, d: 8, h: 5, col: '#ff8fb1', floors: 1, label: '👕 Mode Caraïbes', mapCol: '#ffb3c8', win: 'ew' });
-  glowBox(-28, .2, -47.97, 8.4, 3.6, .1, '#bfe6ff'); sign('MODE CARAÏBES', -28, 4.4, -47.85, 7, .9, 0, '#2b1b3b', '#ffd84a');
-  for (let i = 0; i < 3; i++) { const x = -31 + i * 3; cyl(x, .2, -48.6, .06, 1.6, '#888', 1); ball(x, 2, -48.6, .3, '#c58c5c'); box(x, .9, -48.6, .7, .9, .4, ['#e53945', '#ffd84a', '#3b7bff'][i]); }
+  building({ x: -28, z: -52, w: 10, d: 8, h: 5, col: '#ff8fb1', floors: 1, model: ['town', 'mode'], tint: { wall: '#ff8fb1' }, label: '👕 Mode Caraïbes', mapCol: '#ffb3c8', win: 'ew' });
+    if (!TM('mode')) { glowBox(-28, .2, -47.97, 8.4, 3.6, .1, '#bfe6ff'); sign('MODE CARAÏBES', -28, 4.4, -47.85, 7, .9, 0, '#2b1b3b', '#ffd84a'); } else { sign('MODE CARAÏBES', -28, 4.1, -48.16, 3.2, .55, 0, '#2b1b3b', '#ffd84a'); }
+    if (!TM('mode')) { for (let i = 0; i < 3; i++) { const x = -31 + i * 3; cyl(x, .2, -48.6, .06, 1.6, '#888', 1); ball(x, 2, -48.6, .3, '#c58c5c'); box(x, .9, -48.6, .7, .9, .4, ['#e53945', '#ffd84a', '#3b7bff'][i]); } }
   LV = 3; /* agence immobilière */
-  building({ x: -13, z: -52, w: 8, d: 8, h: 5.5, col: '#cfe7f5', floors: 2, label: '🏠 Agence immobilière', mapCol: '#cfe7f5', win: 'sew' }); sign('AGENCE IMMOBILIÈRE', -13, 4.9, -47.85, 6, .7, 0, '#1f4f7a', '#ffffff');
+  building({ x: -13, z: -52, w: 8, d: 8, h: 5.5, col: '#cfe7f5', floors: 2, model: ['town', 'agence'], tint: { wall: '#cfe7f5' }, label: '🏠 Agence immobilière', mapCol: '#cfe7f5', win: 'sew' }); if (TM('agence')) sign('AGENCE IMMOBILIÈRE', -13, 2.4, -48.16, 3, .5, 0, '#ffffff', '#1b3b5a'); else sign('AGENCE IMMOBILIÈRE', -13, 4.9, -47.85, 6, .7, 0, '#1f4f7a', '#ffffff');
   // station-service, à l'arrière du pâté (côté rue nord)
   LV = 4; /* station-service */
   box(-20, .15, -70, 12, .05, 7, '#8a8f99'); for (const [dx, dz] of [[-5, -2.5], [5, -2.5], [-5, 2.5], [5, 2.5]]) cyl(-20 + dx, .2, -70 + dz, .2, 4.4, '#e8e8e8', 1);
@@ -685,7 +687,7 @@ export async function createVille(api) {
   box(-30, 0, 101, 2.4, 3, 2.4, '#ffffff'); box(-30, 3, 101, 3, .3, 3, '#e53945'); solid(-30, 101, 2.4, 2.4);
   LV = 1;
   if (!gModel('landmarks', 'phare', 100, 100)) { cyl(100, 0, 100, 2.4, 3, '#ffffff'); for (let k = 0; k < 5; k++) cyl(100, 3 + k * 2.4, 100, 2 - k * .2, 2.4, k % 2 ? '#e53945' : '#ffffff'); glowBox(100, 15, 100, 1.6, 1.4, 1.6, '#ffe9a8'); cyl(100, 16.4, 100, 1.2, .6, '#e53945'); solid(100, 100, 4.8, 4.8); LABELS.push([100, 100, '🗼 Phare']); } solid(100, 100, 4.6, 4.6);
-  LABELS.push([10, 100, '🏖️ Plage']); LABELS.push([112, -26, '🎣 Ponton']); LABELS.push([95, -36, '⚓ Port']); LABELS.push([60, 20, '⚽ Stade']); LABELS.push([20, 26, '🌳 Parc']);
+  LABELS.push([10, 100, '🏖️ Plage']); LABELS.push([112, -26, '🎣 Ponton']); { const l0 = LV; LV = 2; LABELS.push([95, -36, '⚓ Port']); LV = 5; LABELS.push([60, 20, '⚽ Stade']); LV = 3; LABELS.push([20, 26, '🌳 Parc']); LV = l0; }
 
   // ---------------------------------------------------------------- 🏁 circuit automobile sur l'île du nord (relié par une digue)
   const [CX, CZ] = CIRCUIT_OFF; /* le circuit est dessiné autour de son origine historique puis décalé sur la pointe est */
@@ -960,11 +962,11 @@ export async function createVille(api) {
     { n: 'jorel', name: 'Jorel', look: { skin: '#5a3420', shirt: '#ff8a3d', pants: '#3b4a8a' }, path: [[-60, -15.2], [-46, -15.2]], sp: 1.1 },
     { n: 'colette', name: 'Mamie Colette', look: { skin: '#8a5a3a', shirt: '#f0f0f0', pants: '#c9b8a0', hair: '#d9d9d9' }, path: [[14, 25.2]], sp: 0 },
     { n: 'max', name: 'Tonton Max', look: { skin: '#5a3420', shirt: '#ffe14f', pants: '#2b2b2b', cap: '#ff9a2e' }, path: [[93, -12], [93, -2]], sp: .8 },
-    { n: 'odette', name: 'Odette', look: { skin: '#a86a40', shirt: '#b07cff', pants: '#3a2a5a' }, path: [[-74, 28], [-46, 28]], sp: .9 }];
+    { n: 'odette', name: 'Odette', look: { skin: '#a86a40', shirt: '#b07cff', pants: '#3a2a5a' }, path: [[-74, 32.5], [-46, 32.5]], sp: .9 }];
   const PED_NAMES = ['Jérôme', 'Nadia', 'Ti-Paul', 'Sonia', 'Marcel', 'Ginette', 'Kévin', 'Laetitia', 'Ruddy', 'Maëva', 'Dédé', 'Josiane', 'Yannick', 'Fanny', 'Willy', 'Rosette', 'Steeve', 'Lucette'];
-  const PED_LINES = ['Belle journée hein ! ☀️', 'Tu as vu le nouveau maire ? Il paraît qu\'il veut refaire la plage.', 'Fais attention, il y a des casseurs qui traînent derrière la banque…', 'Le Ti Kafé fait les meilleurs accras de l\'île !', 'Si tu cherches du travail, va voir le tableau des métiers à la mairie.',
-    'Le port cherche toujours des dockers pour livrer les colis.', 'Il va pleuvoir ce soir, je le sens dans mes genoux.', 'Tu connais Tonton Max ? Ses devinettes me rendent fou 😂', 'Mamie Colette est dans le parc, elle connaît tous les proverbes.', 'Le dimanche, tout le monde va à la plage !',
-    'J\'ai perdu mon chemin… c\'est par où le stade ?', 'Odette cherche encore son chat, le pauvre.', 'Moi je suis pêcheur depuis 30 ans. La mer, c\'est la vie.', 'Il paraît que la police surveille la banque la nuit.', 'Wesh ! Bien ou bien ?'];
+  const PED_LINES = ['Belle journée hein ! ☀️', 'Tu as vu le nouveau maire ? Il paraît qu\'il veut refaire la plage.', 'Fais attention, il paraît que des casseurs rôdent la nuit…', 'Le Ti Kafé fait les meilleurs accras de l\'île !', 'Si tu cherches du travail, va voir le tableau des métiers à la mairie.',
+    'Les pêcheurs rentrent au ponton avec du beau poisson.', 'Il va pleuvoir ce soir, je le sens dans mes genoux.', 'Tu connais Tonton Max ? Ses devinettes me rendent fou 😂', 'Mamie Colette connaît tous les proverbes de l\'île.', 'Le dimanche, tout le monde va à la plage !',
+    'J\'ai perdu mon chemin… c\'est par où le Ti Kafé ?', 'Odette cherche encore son chat, le pauvre.', 'Moi je suis pêcheur depuis 30 ans. La mer, c\'est la vie.', 'Il paraît que la police fait des rondes la nuit.', 'Wesh ! Bien ou bien ?'];
   const NPCS = [];
   function loopPath(cx, cz, h) { return [[cx - h, cz - h], [cx + h, cz - h], [cx + h, cz + h], [cx - h, cz + h]]; }
   function pathPos(path, d) { if (path.length === 1) return { x: path[0][0], z: path[0][1], r: 0 };
@@ -1202,7 +1204,7 @@ export async function createVille(api) {
     const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .09, 5.9, 6).translate(0, 2.95, 0), new THREE.MeshLambertMaterial({ color: '#7a5534' }), poles.length); poles.forEach(([x, z], i) => { _m.makeTranslation(x, 0, z); pm.setMatrixAt(i, _m); }); pm.visible = false; scene.add(pm); im.userData.poles = pm;
     const lines = []; for (const g of [-40, 0, 40]) for (let t = -72; t <= 72; t += 9) { if (GRID.some(q => Math.abs(q - t) < 6)) continue; for (let q = 0; q < 12; q++) { const u0 = -5 + q * 10 / 12, u1 = u0 + 10 / 12, y0 = 5.75 - Math.sin(Math.PI * (q / 12)) * .75, y1 = 5.75 - Math.sin(Math.PI * ((q + 1) / 12)) * .75; lines.push(t, y0, g + u0, t, y1, g + u1, g + u0, y0, t, g + u1, y1, t); } }
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)); const ln = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#3a2a1a' })); ln.visible = false; scene.add(ln); im.userData.line = ln; return im; })();
-  const XMAS = (() => { const g = new THREE.Group(), x = -29, z = -12; for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(2.6 - k * .55, 2.4, 10), mat('#1f7a3a')); c.position.set(x, 1.6 + k * 1.5, z); g.add(c); }
+  const XMAS = (() => { const g = new THREE.Group(), x = -10, z = -14; for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(2.6 - k * .55, 2.4, 10), mat('#1f7a3a')); c.position.set(x, 1.6 + k * 1.5, z); g.add(c); }
     const st = new THREE.Mesh(new THREE.OctahedronGeometry(.45), new THREE.MeshBasicMaterial({ color: '#ffd84a' })); st.position.set(x, 8.2, z); g.add(st); mCyl(g, .3, 1, '#6b4420', x, 0, z);
     for (let k = 0; k < 18; k++) { const a = k * 2.4, h = 1 + (k % 6) * .95, r = 2.4 - (k % 6) * .36, b = new THREE.Mesh(new THREE.SphereGeometry(.16, 8, 6), new THREE.MeshBasicMaterial({ color: ['#e53945', '#ffd84a', '#ffffff'][k % 3] })); b.position.set(x + Math.cos(a) * r, h, z + Math.sin(a) * r); g.add(b); }
     g.visible = false; scene.add(g); return g; })(); /* sapin décoré sur la place (thème Noël créole) */
@@ -1226,9 +1228,10 @@ export async function createVille(api) {
   let projSolids = []; const COLL0 = COLL.length;
   function refreshDyn() { if (!VS) return;
     const hs = []; PIERS.length = 0; HOUSES.forEach((h, i) => { const d = DYN.house[i], o = VS.houses && VS.houses[i]; const lv = o ? o[2] || 0 : -1; const fr = lv >= 0 ? footRect(h, lv) : null; if (fr) hs.push(fr); if (h.beach && lv === 9) PIERS.push(rectW(h, -1.25, -16.8, 1.25, -6)); if (lv >= 7) hs.push(h.beach ? rectW(h, -5, -6.5, 5, -2.8) : rectW(h, -5.7, 2.2, -.5, 5.2));
-      const key = o ? 'o' + o.join('|') : 's'; if (d.key === key) return; d.key = key;
-      if (o) d.pl.userData.draw([`${(h.beach ? VS.prices.hlb : VS.prices.hl)[lv][1]} Chez`, o[0]], 'rgba(255,255,255,.95)', '#3a2a1a'); else d.pl.userData.draw(['TERRAIN À VENDRE', housePrice(h) + ' 🪙'], 'rgba(229,57,69,.95)', '#ffffff');
+      const key = o ? 'o' + o.join('|') : 's' + (VS.city ? VS.city.beachN + '/' + VS.city.beachMax + '/' + VS.city.premN + '/' + VS.city.premMax : ''); if (d.key === key) return; d.key = key;
+      if (o) d.pl.userData.draw([`${(h.beach ? VS.prices.hlb : VS.prices.hl)[lv][1]} Chez`, o[0]], 'rgba(255,255,255,.95)', '#3a2a1a'); else if ((h.beach && VS.city && VS.city.beachN >= VS.city.beachMax) || (h.prem && !h.beach && VS.city && VS.city.premN >= VS.city.premMax)) d.pl.userData.draw(['ZONE COMPLÈTE', 'plus au prochain niveau'], 'rgba(90,90,100,.95)', '#ffffff'); else d.pl.userData.draw(['TERRAIN À VENDRE', housePrice(h) + ' 🪙'], 'rgba(229,57,69,.95)', '#ffffff');
       scene.remove(d.lvG); d.lvG = buildLevel(lv, h, o && o[1] !== null && o[1] !== undefined ? HCOL[o[1]] : null); scene.add(d.lvG); });
+    STANDS.forEach(([k], si) => { const d = DYN.stand[k]; d.pl.visible = CL >= (si >= 3 ? 4 : 2); }); /* panneaux des stands : marché au niveau 2, food trucks au niveau 4 */
     for (const [k, e, n] of STANDS) { const d = DYN.stand[k], o = VS.stands && VS.stands[k]; const key = o ? o.o + o.lvl : 'free'; if (d.key === key) continue; d.key = key; d.crowd.visible = !!o;
       if (o) d.pl.userData.draw([`${e} ${n}`, `chez ${o.o} · niv. ${o.lvl}`], 'rgba(255,248,230,.95)', '#3a2a1a'); else d.pl.userData.draw([`${e} ${n}`, 'À VENDRE · 3000 🪙'], 'rgba(229,57,69,.95)', '#ffffff'); }
     projSolids = []; for (const P of VS.proj || []) { DYN.proj[P.k].visible = P.done; const sg = DYN.projSign[P.k]; sg.g.visible = false; /* les projets se construisent avec les niveaux de ville : plus de panneau de chantier */ const key = P.got + '/' + P.goal; if (sg.key !== key) { sg.key = key; sg.pl.userData.draw(['🚧 Projet de la ville', `${P.e} ${P.n}`, `${P.got} / ${P.goal} 🪙 · dons à la mairie`], 'rgba(255,216,74,.96)', '#1b1b2e'); }
@@ -1288,7 +1291,7 @@ export async function createVille(api) {
     if (k === 'job' || k === 'donate') return [SPOTS.mairie[0], SPOTS.mairie[1]];
     if (k === 'work') { const J = me.job; if (J === 'casseur') return [HEIST.epicerie[0], HEIST.epicerie[1]]; return J && JOBSPOT[J] ? [SPOTS[JOBSPOT[J]][0], SPOTS[JOBSPOT[J]][1]] : ANNONCES; }
     if (k === 'shell') { let b = null; SHELLS.forEach(sh => { if (!b || d2(sh[0], sh[1]) < d2(b[0], b[1])) b = sh; }); return b; }
-    if (k === 'buy') { if (CL < 2) { const i = HOUSES.findIndex((x, q) => !x.beach && !x.prem && !(VS && VS.houses && VS.houses[q])); if (i >= 0) return [HOUSES[i].x, HOUSES[i].z]; } return [SHOPS.mode[0], SHOPS.mode[1]]; } return null; }
+    if (k === 'buy') { if (CL < 3) { const i = HOUSES.findIndex((x, q) => !x.beach && !x.prem && !(VS && VS.houses && VS.houses[q])); if (i >= 0) return [HOUSES[i].x, HOUSES[i].z]; } return [SHOPS.mode[0], SHOPS.mode[1]]; } return null; }
   // ================================================================ mouettes et coquillages
   const GULLS = []; for (let i = 0; i < 7; i++) { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(.18, .16, .6), mat('#ffffff')); g.add(b);
     for (const sd of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(.9, .03, .28), mat('#e8eef5')); w.geometry.translate(sd * .45, 0, 0); w.userData.sd = sd; g.add(w); const tip = new THREE.Mesh(new THREE.BoxGeometry(.25, .031, .2), mat('#3a3a3a')); tip.position.set(sd * .82, 0, 0); w.add(tip); }
@@ -1361,6 +1364,10 @@ export async function createVille(api) {
   let ride = null; // { k, mesh, v, h }
   function rideKinds() { if (!VS) return []; const l = VS.me.veh.slice(); if (VS.me.hasCar) l.push('car'); const U = (VS.city && VS.city.unlock.veh) || {}; return l.filter(k => (U[k] || 1) <= CL); }
   const lotLv = h => h.beach ? 7 : h.prem ? 5 : 3;
+  /* pourquoi un terrain libre ne peut pas être acheté (null = achetable) : déjà un terrain, ou quota de la zone atteint (plage / boulevard du Lagon) */
+  function lotBlock(h) { if (!VS) return null; const M = VS.me; if (M.house !== null && M.house !== undefined) return 'Tu as déjà un terrain (un seul par personne)'; const C = VS.city || {};
+    if (h.beach && C.beachN >= C.beachMax) return `Complet : ${C.beachMax} maisons de plage pour l'instant (plus au prochain niveau de la ville)`;
+    if (h.prem && !h.beach && C.premN >= C.premMax) return `Complet : ${C.premMax} maisons du boulevard du Lagon pour l'instant (plus au prochain niveau de la ville)`; return null; }
   function toggleRide() { if (swimming && !ride) return toast('🏊 Sors de l\'eau pour monter sur un véhicule'); if (ride) { lastSend = 0; lastSent = null; scene.remove(ride.mesh); const off = VSPEC[ride.k].r > 1 ? 1.8 : .8; me.x += Math.cos(ride.h) * off; me.z -= Math.sin(ride.h) * off; if (!free(me.x, me.z)) { me.x -= Math.cos(ride.h) * 1.6; me.z += Math.sin(ride.h) * 1.6; } ride = null; me.g.visible = true; resetPose(); return; }
     const L = rideKinds(); if (!L.length) return showDlg({ who: '🛵 Pas de véhicule', text: 'Choisis ton véhicule à la concession **Auto Caraïbes** (au nord, à côté du garage) : trottinette, scooter, moto, citadine, SUV, pick-up, van, sportive… Ta voiture du garage Discolife marche aussi.' });
     if (L.length === 1) return mount(L[0]); showDlg({ who: '🛵 Quel véhicule ?', text: 'Choisis ta monture :', opts: L.slice(0, 9).map(k => `${VSPEC[k].e} ${VSPEC[k].n}`), cb: i => mount(L[i]) }); }
@@ -1432,12 +1439,12 @@ export async function createVille(api) {
     if (mission) list.push({ x: mission.x, z: mission.z, r: 3.5, label: 'Livrer le colis 📦', act: () => api.send({ t: 'mg', g: 'ville', a: 'deliver' }) });
     for (const n of NPCS) list.push({ x: n.x, z: n.z, r: 2.6, label: `Parler à ${n.name}`, act: () => talk(n) });
     SHELLS.forEach(([x, z], i) => { if (!((shellHide[i] || 0) > Date.now())) list.push({ x, z, r: 2.2, label: '🐚 Ramasser un coquillage', act: () => api.send({ t: 'mg', g: 'ville', a: 'shell', i }) }); });
-    list.push({ x: SHOPS.mode[0], z: SHOPS.mode[1], r: 3.5, lv: 2, label: 'Boutique Mode Caraïbes 👕', act: () => openPanel('mode') });
+    list.push({ x: SHOPS.mode[0], z: SHOPS.mode[1], r: 3.5, lv: 3, label: 'Boutique Mode Caraïbes 👕', act: () => openPanel('mode') });
     list.push({ x: SHOPS.agence[0], z: SHOPS.agence[1], r: 3.5, lv: 3, label: 'Agence immobilière 🏠', act: () => openPanel('agence') });
     list.push({ x: 31.5, z: -56.5, r: 3, lv: 4, label: 'Concession Auto Caraïbes : choisir un véhicule 🚗', act: () => openPanel('veh') });
     if (VS && VS.me.fuel < 100) list.push({ x: SHOPS.station[0], z: SHOPS.station[1], r: 5, lv: 4, label: `Faire le plein (${Math.ceil((100 - VS.me.fuel) * .2)} 🪙) ⛽`, act: () => api.send({ t: 'mg', g: 'ville', a: 'refuel' }) });
     if (VS) STANDS.forEach(([k, e, n, x, z], si) => { const o = VS.stands[k]; list.push({ x, z, r: 2.6, lv: si >= 3 ? 4 : 2, label: !o ? `${e} Acheter le stand « ${n} » (3000 🪙)` : o.mine ? `${e} Ma caisse : ${o.bank} 🪙` : `${e} Acheter à manger chez ${o.o} (10 🪙)`, act: () => standDlg(k) }); });
-    if (VS) HOUSES.forEach((h, i) => { const o = VS.houses[i]; list.push({ x: h.x, z: h.z, r: 2.4, label: !o ? `🟫 Terrain à vendre (${housePrice(h)} 🪙)` : VS.me.house === i ? '🏗️ Chez toi : construire / agrandir' : `🏠 Chez ${o[0]}`, act: () => houseDlg(i) }); });
+    if (VS) HOUSES.forEach((h, i) => { const o = VS.houses[i]; list.push({ x: h.x, z: h.z, r: 2.4, label: !o ? (lotBlock(h) ? '🔒 Terrain indisponible' : `🟫 Terrain à vendre (${housePrice(h)} 🪙)`) : VS.me.house === i ? '🏗️ Chez toi : construire / agrandir' : `🏠 Chez ${o[0]}`, act: () => houseDlg(i) }); });
     let best = null, bd = 1e9; for (const it of list) { if (it.lv && CL < it.lv) continue; const d = Math.hypot(it.x - me.x, it.z - me.z); if (d < it.r && d < bd) { bd = d; best = it; } } return best;
   }
   function standDlg(k) { const [, e, n] = STANDS.find(q => q[0] === k), o = VS.stands[k], go = op => api.send({ t: 'mg', g: 'ville', a: 'stand', k, op });
@@ -1445,6 +1452,7 @@ export async function createVille(api) {
     if (o.mine) { const up = o.lvl < 3 ? VS.prices.up[o.lvl] : 0; return showDlg({ who: `${e} Ton stand (niveau ${o.lvl})`, text: `Caisse : **${o.bank} 🪙**.${up ? `\nAméliorer au niveau ${o.lvl + 1} : ${up} 🪙 (plus de clients, plafond plus haut).` : '\nNiveau maximum !'}`, opts: ['Encaisser', ...(up ? [`Améliorer (${up} 🪙)`] : []), 'Fermer'], cb: i => { if (i === 0) go('collect'); else if (i === 1 && up) go('up'); } }); }
     showDlg({ who: `${e} ${n} · chez ${o.o}`, text: 'Un petit creux ? **10 🪙** (ils vont dans la caisse du stand) et tu cours plus vite pendant 2 minutes.', opts: ['Acheter (10 🪙)', 'Non merci'], cb: i => { if (i === 0) go('eat'); } }); }
   function houseDlg(i) { const h = HOUSES[i], o = VS.houses[i];
+    if (!o && lotBlock(h)) return showDlg({ who: `🔒 Terrain · ${h.addr}`, text: lotBlock(h) + '.' });
     if (!o && h.beach) return showDlg({ who: `🏖️ Terrain en bord de plage · ${h.addr}`, text: `Terrain les pieds dans le sable : **${housePrice(h)} 🪙** (travaux un peu plus chers qu'en ville).\nTu y construis étape par étape : cabane de plage → bungalow en bois → petite case → maison de plage → grande maison → petite villa → villa pieds dans l'eau → grande villa → 👑 domaine de plage avec ponton privé. Un terrain par personne.`, opts: ['Acheter le terrain', 'Non merci'], cb: k => { if (k === 0) api.send({ t: 'mg', g: 'ville', a: 'buyHouse', i }); } });
     if (!o) return showDlg({ who: `🟫 Terrain · ${h.addr}`, text: `Terrain à bâtir : **${housePrice(h)} 🪙**.\nTu y construis ta maison étape par étape : 🚐 mobil-home → 🏗️ préfabriqué → 🏡 petite maison → 🏠 maison → 🏘️ grande maison → 🏖️ petite villa → 🏊 villa avec piscine → 🏰 grande villa → 👑 domaine de luxe. Un terrain par personne.`, opts: ['Acheter le terrain', 'Non merci'], cb: k => { if (k === 0) api.send({ t: 'mg', g: 'ville', a: 'buyHouse', i }); } });
     const HLi = h.beach ? VS.prices.hlb : VS.prices.hl;
@@ -1467,10 +1475,10 @@ export async function createVille(api) {
     if (panelKind === 'mode') { el.innerHTML = `<h3>👕 Mode Caraïbes</h3><div class="vm">Ta tenue se voit par tous les joueurs en ville. Une fois acheté, un vêtement est à toi pour toujours : tu peux le remettre gratuitement.</div>` +
         Object.entries(WEAR).map(([sl, L]) => `<h4 style="margin:12px 0 4px">${WSLOT[sl]}</h4><div class="vjbs">${L.map((it, i) => { const own = M.own.includes(sl + ':' + i), on = M.wear[sl] === i; return `<button class="vjb ${on ? 'mine' : ''}" data-sl="${sl}" data-i="${i}"><b>${esc(it[0])}</b>${on ? '✅ porté' : own ? 'à toi · porter' : it[2] + ' 🪙'}</button>`; }).join('')}${M.wear[sl] !== undefined ? `<button class="vjb" data-sl="${sl}" data-off="1"><b>Retirer</b>gratuit</button>` : ''}</div>`).join('') + close;
       b('[data-sl]', d => { if (d.off) return api.send({ t: 'mg', g: 'ville', a: 'wear', slot: d.sl, i: null }); const own = M.own.includes(d.sl + ':' + d.i); api.send({ t: 'mg', g: 'ville', a: own ? 'wear' : 'buyWear', slot: d.sl, i: +d.i }); }); }
-    if (panelKind === 'agence') { const mineH = M.house !== null && M.house !== undefined ? HOUSES[M.house] : null; const free = HOUSES.map((h, i) => [h, i]).filter(([, i]) => !VS.houses[i]);
+    if (panelKind === 'agence') { const mineH = M.house !== null && M.house !== undefined ? HOUSES[M.house] : null; const free = HOUSES.map((h, i) => [h, i]).filter(([h, i]) => !VS.houses[i] && !lotBlock(h));
       const HL = (mineH && mineH.beach) ? VS.prices.hlb : VS.prices.hl, lv = M.hl, nx = HL[lv + 1];
       el.innerHTML = `<h3>🏠 Agence immobilière</h3>${mineH ? `<div>Chez toi : <b>${HL[lv][1]} ${esc(HL[lv][2])}</b> · ${esc(mineH.addr)}</div><div style="display:flex;gap:3px;margin:8px 0;flex-wrap:wrap">${HL.map((L, q) => `<span title="${esc(L[2])}" style="font-size:20px;opacity:${q <= lv ? 1 : .3}">${L[1]}</span>`).join('')}</div>${nx ? `<button class="vb pri" id="vbBuild">🏗️ Construire : ${nx[1]} ${esc(nx[2])} (${nx[3]} 🪙)</button>` : '<div>👑 Niveau maximum !</div>'}<div class="vm" style="margin:10px 0 6px">Repeindre les murs (150 🪙) :</div><div style="display:flex;gap:6px;flex-wrap:wrap">${HCOL.map((c, i) => `<button class="vb" data-c="${i}" style="background:${c};width:38px;height:34px"></button>`).join('')}</div><div style="margin-top:8px"><button class="vb" id="vbSell">Revendre (moitié prix)</button></div>` : '<div class="vm">Tu n\'as pas encore de terrain. Les terrains à bâtir ont un panneau rouge « TERRAIN À VENDRE » : va devant et appuie sur E. Ensuite tu construis : 🚐 → 🏗️ → 🏡 → 🏠 → 🏘️ → 🏖️ → 🏊 → 🏰 → 👑</div>'}
-        <h4 style="margin:12px 0 4px">Terrains à vendre (${free.length})</h4><div class="vjbs">${free.map(([h, i]) => `<button class="vjb" data-h="${i}"><b>${esc(h.addr)}</b>${housePrice(h)} 🪙<div class="vm">📍 voir sur la carte</div></button>`).join('')}</div>` + close;
+        <h4 style="margin:12px 0 4px">Terrains à vendre (${free.length})</h4><div class="vjbs">${free.map(([h, i]) => `<button class="vjb" data-h="${i}"><b>${esc(h.addr)}</b>${housePrice(h)} 🪙<div class="vm">📍 voir sur la carte</div></button>`).join('')}</div>${VS.city ? `<div class="vm" style="margin-top:8px">🏖️ Plage : ${VS.city.beachN}/${VS.city.beachMax} · 🏠 Boulevard du Lagon : ${VS.city.premN}/${VS.city.premMax} · 🟫 Rue des Flamboyants : libre${VS.me.house == null ? '' : ' · tu as déjà ton terrain'}</div>` : ''}` + close;
       b('[data-c]', d => api.send({ t: 'mg', g: 'ville', a: 'paint', c: +d.c })); { const bb = el.querySelector('#vbBuild'); if (bb) bb.onclick = () => api.send({ t: 'mg', g: 'ville', a: 'build' }); } b('[data-h]', d => { target = HOUSES[+d.h]; closeBoard(); toast('📍 La maison est marquée en jaune sur ta carte'); });
       const sb = el.querySelector('#vbSell'); if (sb) sb.onclick = () => { if (confirmSell) { api.send({ t: 'mg', g: 'ville', a: 'sellHouse' }); confirmSell = false; } else { confirmSell = true; sb.textContent = 'Sûr ? Clique encore pour revendre'; } }; }
     if (panelKind === 'veh') { return renderShowroom(el); }
@@ -1558,7 +1566,7 @@ export async function createVille(api) {
     const M = VS.me, J = Object.fromEntries(VS.jobs.map(j => [j.k, j])), hon = VS.bonus && J[VS.bonus];
     el.innerHTML = `<h3>📋 Tableau des métiers · Mairie</h3><div class="vm">${M.job ? `Tu es <b>${J[M.job].e} ${esc(J[M.job].n)}</b>.` : 'Tu es sans emploi : choisis un métier (ou fais des petits boulots au panneau du marché).'} Places limitées ; une place se libère après 3 jours sans travailler. ${VS.mairie && VS.mairie.mayor ? `🏛️ Maire : <b>${esc(VS.mairie.mayor)}</b>${VS.mairie.sal ? ` · salaires +${VS.mairie.sal} %` : ''}${VS.mairie.tax ? ` · impôt chantier ${VS.mairie.tax} %` : ''}.` : ''} ${hon ? `⭐ Aujourd'hui, <b>${hon.e} ${esc(hon.n)}</b> est à l'honneur (paie ×1,5).` : ''}</div>
       ${M.job === 'maire' ? `<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="vb pri" id="vbWork">💼 Service du maire</button><button class="vb pri" id="vbMairie">🏛️ Bureau du maire</button>${M.canBonus ? `<select id="vbSel" class="vb">${VS.jobs.filter(j => j.k !== 'maire' && j.k !== 'casseur').map(j => `<option value="${j.k}">${j.e} ${esc(j.n)}</option>`).join('')}</select><button class="vb" id="vbBonus">⭐ Mettre à l'honneur</button>` : ''}</div>` : ''}
-      ${cityBar()}<div class="vjbs">${VS.jobs.map(j => { const lk = jobLv(j.k); return lk > CL ? `<button class="vjb full" data-lk="${lk}"><div class="e">🔒</div><b>${esc(j.n)}</b>Niveau ${lk} de la ville<div class="vm">${esc(cityName(lk))}</div></button>` : `<button class="vjb ${M.job === j.k ? 'mine' : ''} ${j.names.length >= j.places && M.job !== j.k ? 'full' : ''} ${VS.bonus === j.k ? 'hon' : ''}" data-j="${j.k}"><div class="e">${j.e}</div><b>${esc(j.n)}</b>${j.names.length}/${j.places} · ${j.pay ? j.pay + ' 🪙' : 'butin ?'}<div class="vm">${esc(j.names.join(', ') || 'libre')}</div><div class="vm">📍 ${j.k === 'casseur' ? 'portes arrière' : esc((SPOTS[JOBSPOT[j.k]] || [0, 0, ''])[2])}</div></button>`; }).join('')}</div>
+      ${cityBar()}<div class="vjbs">${VS.jobs.map(j => { const lk = jobLv(j.k); return lk > CL ? `<button class="vjb full" data-lk="${lk}"><div class="e">🔒</div><b>${esc(j.n)}</b>Niveau ${lk} de la ville<div class="vm">${esc(cityName(lk))}</div></button>` : `<button class="vjb ${M.job === j.k ? 'mine' : ''} ${j.names.length >= j.places && M.job !== j.k ? 'full' : ''} ${VS.bonus === j.k ? 'hon' : ''}" data-j="${j.k}"><div class="e">${j.e}</div><b>${esc(j.n)}</b>${j.names.length}/${j.places} · ${j.pay ? j.pay + ' 🪙' : 'butin ?'}<div class="vm">${esc(j.names.join(', ') || 'libre')}</div><div class="vm">📍 ${j.k === 'casseur' ? 'portes arrière' : esc(spotLbl(JOBSPOT[j.k]))}</div></button>`; }).join('')}</div>
       <div style="display:flex;gap:6px;margin-top:12px">${M.job ? '<button class="vb" id="vbQuit">Démissionner</button>' : ''}<button class="vb pri" id="vbProj">🏗️ Faire grandir la ville</button><button class="vb" id="vbClose">Fermer</button></div>`;
     const b = (id, f) => { const e = el.querySelector('#' + id); if (e) e.onclick = f; };
     b('vbClose', closeBoard); b('vbProj', () => openPanel('proj')); b('vbMairie', () => openPanel('maire')); b('vbQuit', () => { api.send({ t: 'mg', g: 'ville', a: 'quit' }); }); b('vbWork', () => { closeBoard(); work(); }); b('vbBonus', () => api.send({ t: 'mg', g: 'ville', a: 'bonus', job: el.querySelector('#vbSel').value }));
@@ -1572,7 +1580,7 @@ export async function createVille(api) {
     for (const R0 of MAPR) { if (!lvOk(R0.lv, CL)) continue; const [x, z, w, d, c, round] = R0; g.fillStyle = c; if (round) { g.beginPath(); g.ellipse((x + w / 2 + OX) * s, (z + d / 2 + OZ) * s, w / 2 * s, d / 2 * s, 0, 0, 7); g.fill(); } else g.fillRect((x + OX) * s, (z + OZ) * s, w * s, d * s); }
     if (CL >= 8) { g.strokeStyle = '#4a4e57'; g.lineWidth = CIRC.W * s; g.lineJoin = 'round'; g.beginPath(); CIRC.pts.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); g.closePath(); g.stroke(); } } drawMapC();
   function mapLabels(g, s, o, big) { g.textAlign = 'center'; g.font = `800 ${big ? 12 : 11}px system-ui`; for (const LB of LABELS) { if (!lvOk(LB.lv, CL)) continue; const [x, z, t] = LB; const tw = g.measureText(t).width, X = Math.max(tw / 2 + 4, Math.min(g.canvas.width - tw / 2 - 4, (x + OX) * s)), Y = (z + OZ - o) * s; g.fillStyle = 'rgba(15,20,40,.75)'; g.fillRect(X - tw / 2 - 4, Y - 10, tw + 8, 18); g.fillStyle = '#fff'; g.fillText(t, X, Y + 4); } }
-  function markers() { const l = []; if (me.job && JOBSPOT[me.job]) { const s = SPOTS[JOBSPOT[me.job]]; l.push([s[0], s[1], '#ffd84a', '💼']); } if (me.job === 'casseur') for (const h of Object.values(HEIST)) l.push([h[0], h[1], '#ff3b3b', '🦹']);
+  function markers() { const l = []; if (me.job && JOBSPOT[me.job]) { const s = SPOTS[JOBSPOT[me.job]]; l.push([s[0], s[1], '#ffd84a', '💼']); } if (me.job === 'casseur') for (const [hk, h] of Object.entries(HEIST)) if (hk !== 'banque' || CL >= 5) l.push([h[0], h[1], '#ff3b3b', '🦹']);
     if (!me.job) l.push([ANNONCES[0], ANNONCES[1], '#ffd84a', '📌']); l.push([SPOTS.mairie[0], SPOTS.mairie[1], '#ffffff', '📋']); if (mission) l.push([mission.x, mission.z, '#ffd84a', '📦']); if (alarm) l.push([alarm.x, alarm.z, '#ff3b3b', '🚨']); if (target) l.push([target.x, target.z, '#ffd84a', '🏠']); if (VS && VS.party && VS.party.end > Date.now() && HOUSES[VS.party.i]) l.push([HOUSES[VS.party.i].x, HOUSES[VS.party.i].z, '#ff4fd8', '🎉']); return l; }
   function renderMap() { const el = $('#vMap'); el.innerHTML = `<h3>🗺️ Carte de la ville</h3><canvas width="900" height="310" style="cursor:crosshair"></canvas><div class="vm" style="margin-top:6px">📍 <b>Clique sur la carte pour poser une destination GPS</b> · 💼 ton lieu de travail · 📋 tableau des métiers · 📦 livraison · 🚨 alarme · ⬆️ toi</div><div style="margin-top:8px"><button class="vb" id="vmClose">Fermer</button></div>`;
     const c = el.querySelector('canvas'), g = c.getContext('2d'), s = 900 / MSZ, Z0 = 150, k = 1024 / MSZ; g.drawImage(MAPC, 0, (OZ - Z0) * k, 1024, 2 * Z0 * k, 0, 0, 900, 2 * Z0 * s); mapLabels(g, s, OZ - Z0, true);
@@ -1767,7 +1775,7 @@ export async function createVille(api) {
     { const T = tutoNext(), tg = T && !inside && tutoTarget(T[0]); set(BEAM.tuto, !!tg && T[0] !== 'look', tg ? tg[0] : 0, tg ? tg[1] : 0); }
     set(BEAM.mis, !!mission || !!target, mission ? mission.x : target ? target.x : 0, mission ? mission.z : target ? target.z : 0); if (target && Math.hypot(target.x - me.x, target.z - me.z) < 3) target = null;
     if (alarm && Date.now() > alarm.end + 1500) alarm = null; set(BEAM.alarm, !!alarm, alarm ? alarm.x : 0, alarm ? alarm.z : 0);
-    set(BEAM.h1, J === 'casseur' && ready, HEIST.banque[0], HEIST.banque[1]); set(BEAM.h2, J === 'casseur' && ready, HEIST.epicerie[0], HEIST.epicerie[1]); }
+    set(BEAM.h1, J === 'casseur' && ready && CL >= 5, HEIST.banque[0], HEIST.banque[1]); /* la banque n'existe qu'à l'âge moderne */ set(BEAM.h2, J === 'casseur' && ready, HEIST.epicerie[0], HEIST.epicerie[1]); }
   // ---- HUD
   function hud(hour, day) {
     if (TOUCH) $('#vHbB').style.display = ride && VSPEC[ride.k].r > 1 ? 'block' : 'none';
@@ -1781,7 +1789,7 @@ export async function createVille(api) {
     else if (mission) m = `📦 Livraison → ${mission.addr} · ${dist(mission.x, mission.z)} m`;
     else if (VS) { const M = VS.me; if (M.jail) m = `🚔 En cellule encore ${Math.ceil((M.jail - Date.now()) / 60e3)} min`; else if (M.n >= M.max) m = '😴 Journée de travail terminée, profite de la ville !';
       else if (M.next > Date.now()) m = `⏳ Prochain service dans ${Math.ceil((M.next - Date.now()) / 60e3)} min`;
-      else if (J === 'casseur') m = '🦹 Va derrière la banque ou l\'épicerie (colonnes rouges)'; else if (J && JOBSPOT[J]) { const s = SPOTS[JOBSPOT[J]]; m = `💼 Service prêt : va à ${s[2]} · ${dist(s[0], s[1])} m`; } else m = '📋 Trouve un métier au tableau de la mairie, ou un petit boulot au marché'; }
+      else if (J === 'casseur') m = CL >= 5 ? '🦹 Va derrière la banque ou l\'épicerie (colonnes rouges)' : '🦹 Va derrière l\'épicerie (colonne rouge)'; else if (J && JOBSPOT[J]) { const s = SPOTS[JOBSPOT[J]]; m = `💼 Service prêt : va à ${spotLbl(JOBSPOT[J])} · ${dist(s[0], s[1])} m`; } else m = '📋 Trouve un métier au tableau de la mairie, ou un petit boulot au marché'; }
     if (VS && VS.mairie && VS.mairie.boost > Date.now()) m = `🏗️ Grand chantier : activités ×2 pour la ville · encore ${Math.ceil((VS.mairie.boost - Date.now()) / 60e3)} min` + (m ? ' · ' + m : '');
     if (VS && VS.mairie && VS.mairie.ev && VS.mairie.ev.end > Date.now()) { const N = { feu: '🎆 Feu d\'artifice partout en ville', carnaval: '🎭 Carnaval : suis le défilé (+10 🪙)', happy: '💸 Happy hour : salaires ×2', concert: '🎤 Concert sur la plage (+20 🪙)' }; m = `${N[VS.mairie.ev.k] || '🎉'} · encore ${Math.ceil((VS.mairie.ev.end - Date.now()) / 60e3)} min` + (m ? ' · ' + m : ''); }
     if (me.x > CX - 80 && me.x < CX + 80 && me.z > CZ - 225 && me.z < CZ - 115 && !inside) { const C = VS && VS.circuit, rec = C && C.top[0]; m = (ride ? (LAP.on ? `🏁 Tour en cours : ${fmtLap(performance.now() - LAP.t0)}` : '🏁 Passe la ligne de départ pour lancer le chrono') : '🏁 Monte sur un véhicule (F) pour faire des tours') + (C && C.me ? ` · ton record ${fmtLap(C.me)}` : '') + (rec ? ` · record du circuit ${fmtLap(rec[1])} (${rec[0]})` : ''); }

@@ -59,7 +59,7 @@ export const EVENING = [['melodie', '🎵 Devine la mélodie', 'arcade'], ['dess
 
 export function installMinigames(House) {
   const origXP = House.prototype.addXP;
-  House.prototype.addXP = function (p, n) { const r = origXP.call(this, p, n); try { this.cityAdd(Math.max(1, Math.round(n / 4)), true); } catch (e) {} return r; };
+  // (l'ancienne « ville de La Maison » qui grandissait avec l'XP est remplacée par la 🌴 Ville et ses niveaux : src/ville.js)
 
   Object.assign(House.prototype, {
     MG() { if (!this._mg) this._mg = { melodie: null, dessin: null, lg: null, bj: {} }; return this._mg; },
@@ -71,7 +71,7 @@ export function installMinigames(House) {
       const M = this.MG();
       if (g === 'melodie') { const s = M.melodie; if (!s) return null; return { id: s.id, st: s.st, round: s.round, rounds: s.rounds, t: s.t, notes: s.st === 'play' ? s.tune[2] : null, ans: s.st === 'reveal' || s.st === 'end' ? s.tune[0] : null, found: s.found, sc: s.sc, names: s.names, players: Object.keys(s.sc) }; }
       if (g === 'dessin') { const s = M.dessin; if (!s) return null; return { id: s.id, st: s.st, round: s.round, rounds: s.rounds, t: s.t, drawer: s.drawer, hint: s.word ? s.word.replace(/[a-z]/g, '_') : null, ans: s.st !== 'draw' ? s.word : null, found: s.found, sc: s.sc, names: s.names, players: s.order }; }
-      if (g === 'city') { const c = this.city(); return { lvl: c.lvl, pts: c.pts, need: cityNeed(c.lvl + 1), built: CITY.slice(0, c.lvl), next: CITY[c.lvl] || null, top: Object.entries(c.top || {}).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => [(this.profiles[id] || {}).name || '?', n]) }; }
+      if (g === 'city') return this.cityLegacy ? this.cityLegacy() : null; // vue de la 🌴 Ville (niveaux) pour le tableau de bord
       if (g === 'soir') { const e = this.eveningGame(); return { k: e[0], n: e[1], room: e[2] }; }
       if (g === 'podium') { const P = Object.values(this.profiles), R = this.world.records || {};
         const top = (f) => P.filter(p => p.stats && p.stats[f]).sort((a, b) => a.stats[f] - b.stats[f]).slice(0, 3).map(p => ({ id: p.id, n: p.name, v: p.stats[f] }));
@@ -89,7 +89,7 @@ export function installMinigames(House) {
       if (g === 'casino') return this.casinoMsg(a, p, m);
       if (g === 'lg') return this.lgMsg(p, m);
       if (g === 'pets') return this.petsMsg(a, p, m);
-      if (g === 'city') { if (m.a === 'give') { const n = Math.floor(+m.n || 0); if (n < 10 || n > 1000 || n > p.coins) return this.toast(a.id, 'Don entre 10 et 1000 🪙 (et dans la limite de tes pièces)'); p.coins -= n; this.pushProf(p); this.cityAdd(n * 2, false, p); this.log('info', p.name, `offre ${n} 🪙 pour la ville 🏙️`, 'chill'); } return; }
+      if (g === 'city') { if (m.a === 'give') { const n = Math.floor(+m.n || 0); if (n < 10 || n > 1000 || n > p.coins) return this.toast(a.id, 'Don entre 10 et 1000 🪙 (et dans la limite de tes pièces)'); p.coins -= n; this.addXP(p, Math.ceil(n / 25)); this.cityAdd(p, n, true); this.pushProf(p); this.save(); this.mgB('city'); if (this.villeBcast) this.villeBcast(); return this.toast(a.id, `🎁 Merci ! ${n} 🪙 pour faire grandir la ville`); } return; }
       if (g === 'bet') return this.raceBet(a, p, m);
     },
 
