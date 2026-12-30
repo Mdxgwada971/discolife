@@ -318,6 +318,7 @@ export class House extends DurableObject {
   async alarmBody() {
     try { await this.vocTick(); } catch (e) { console.log('voc', e); }
     try { await this.announceUpdate(); await this.announceRecruit(); } catch (e) { console.log('annonces', e); }
+    try { if (this.announceVille) await this.announceVille(); } catch (e) { console.log('annonce ville', e); }
     try { await this.plusTick(); } catch (e) { console.log('plus', e); }
     try { await this.vague1Tick(); } catch (e) { console.log('vague1', e); }
     try { await this.vague2Tick(); } catch (e) { console.log('vague2', e); }

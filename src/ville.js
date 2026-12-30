@@ -228,16 +228,31 @@ export function installVille(House) {
       if (L) { const k = L.cp === 0 ? 0 : L.cp === 1 ? 1 : L.cp === 3 ? 2 : -1; if (k >= 0 && Math.hypot(x - CIRCUIT_CP[k][0], z - CIRCUIT_CP[k][1]) < 14) L.cp |= 1 << k; }
       if (inStart && !(L && L.inS)) { if (L && L.cp === 7 && now - L.t0 >= CIRCUIT_MIN) this.vLapDone(p, now - L.t0, vk); LP[a.id] = L = { t0: now, cp: 0, inS: true }; }
       else if (L) L.inS = inStart; },
+    async announceVille() { // 📣 annonce générale de la mise à jour « la ville grandit » (une seule fois, demandée par Warren le 30/12/2026)
+      const X = this.X(); if (X.annVille1 === 1) return; const ch = await this.chanId(/annonce/i, 0) || this.env.ANNOUNCE_CHANNEL_ID; if (!ch) return; X.annVille1 = 1; this.save();
+      const base = 'https://discolife.warren-molongo.workers.dev';
+      const r = await this.discord('POST', `/channels/${ch}/messages`, {
+        content: '@everyone 🏗️ **Grosse mise à jour de la 🌴 Ville de Discolife !**', allowed_mentions: { parse: ['everyone'] },
+        embeds: [{ color: 0x3bd16f, title: '🛖 Nouveau départ : à vous de faire grandir l\'île !', description: [
+          '🛖 **Nouveau départ** : l\'île redevient un petit village (mairie, ponton des pêcheurs, Ti Kafé, chemins de terre). **Tout ce que vous aviez dépensé en ville vous a été remboursé** (terrains, maisons, véhicules, stands, dons).',
+          '🏗️ **La ville grandit avec vous** : 8 niveaux, du village à la grande ville. Dons à la mairie, services, livraisons, courses, montée du volcan et fêtes font monter la barre. À chaque niveau, de nouveaux **bâtiments, routes, métiers et véhicules** apparaissent pour de vrai.',
+          '🏠 **Des maisons dès le village** : les maisons de plage sont en nombre limité et s\'agrandissent avec le niveau de la ville.',
+          '🏛️ **Le maire gouverne** : thèmes de ville (carnaval, fleurs, nuit des lumières, Noël créole), **défilé du carnaval en musique** dans les rues, feu d\'artifice partout, annonces aux habitants, prime de la ville et **grand chantier** (activités ×2). Tout est payé en influence, jamais avec ses pièces.',
+          '🏁 **Vraies courses à plusieurs** sur le circuit des Alizés (au niveau 8) : grille, 5 feux rouges, 3 tours, podium.',
+          '⛰️ **La Soufrière** est devenue un vrai volcan, avec son cratère et sa lave.',
+          '', '👉 Entrez en ville (`/ville` ou dans l\'Activité Discolife) et faites grandir l\'île ensemble !'].join('\n'), footer: { text: 'Bonne partie à tous · La Maison' } }],
+        components: [{ type: 1, components: [{ type: 2, style: 1, label: 'Ouvrir Discolife', emoji: { name: '🏠' }, custom_id: 'launch:annonce' }, { type: 2, style: 5, label: 'Version navigateur', url: base }] }] });
+      if (!r) { X.annVille1 = 0; this.save(); console.log('annonce ville : échec'); } },
     // 🏗️ niveaux de ville
     city() { const v = this.world.ville; return v.city = v.city || { n: 1, pts: 0, top: {} }; },
     cityLv() { return this.city().n; },
     cityAdd(p, n, free) { n = Math.max(0, Math.round(n)); if (!n) return; const C = this.city();
-      if (p && !free) { const s = this.vilP(p), d = parisDay(); if (s.cpDay !== d) { s.cpDay = d; s.cpN = 0; } n = Math.min(n, CITY_DAY_CAP - s.cpN); if (n <= 0) return; s.cpN += n; }
+      if (p && !free) { const s = this.vilP(p), d = parisDay(); if (s.cpDay !== d) { s.cpDay = d; s.cpN = 0; } n = Math.min(n, CITY_DAY_CAP - s.cpN); if (n <= 0) return; s.cpN += n; const MB = this.world.ville.mairie; if (MB && MB.boost > Date.now()) n *= 2; } // 🏗️ grand chantier du maire : activités ×2
       C.pts += n; if (p) C.top[p.id] = (C.top[p.id] || 0) + n; let up = false;
       while (C.n < CITY.length && C.pts >= CITY[C.n][0]) { C.n++; up = true; const L = CITY[C.n - 1];
         this.villeNews(`${L[1]} La ville passe au niveau ${C.n} : ${L[2]} !`);
         this.villeAnnounce(`🏗️ **La 🌴 Ville passe au niveau ${C.n} : ${L[1]} ${L[2]} !**\n${L[3]}\nMerci à tous ceux qui ont donné et travaillé pour l'île ! → \`/ville\``);
-        if (this.log) this.log('info', 'La ville', `passe au niveau ${C.n} (${L[2]}) 🏗️`); this.vBcastTown({ t: 'vlvl', n: C.n, e: L[1], name: L[2], text: L[3] }); }
+        if (this.log) this.log('info', 'La ville', `passe au niveau ${C.n} (${L[2]}) 🏗️`); this.vBcastTown({ t: 'vlvl', n: C.n, e: L[1], name: L[2], text: L[3] }); const MI = this.world.ville.mairie; if (MI && MI.mayor && this.profiles[MI.mayor]) { MI.inf += 30; MI.earned += 30; this.toast(MI.mayor, `✂️ Inauguration du niveau ${C.n} : +30 ⭐ d'influence pour toi, monsieur ou madame le maire !`); } }
       if (up) { this.save(); this.villeBcast(); } },
     cityView(p) { const C = this.city(), s = p ? (p.vil || {}) : {}, top = Object.entries(C.top).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, c]) => [(this.profiles[id] || {}).name || '?', c]);
       return { n: C.n, pts: C.pts, list: CITY, unlock: UNLOCK, beachMax: BEACH_MAX[C.n - 1], caps: { beach: Math.min(9, C.n + 2), prem: Math.min(9, C.n + 4) }, top, mine: p ? C.top[p.id] || 0 : 0, today: s.cpDay === parisDay() ? s.cpN || 0 : 0, cap: CITY_DAY_CAP }; },
@@ -323,8 +338,8 @@ export function installVille(House) {
       const proj = PROJ.map(([k, e, n, goal]) => { const P = E.proj[k] || { got: 0, d: {} }; return { k, e, n, goal, got: this.cityLv() >= PROJ_LV[k] ? goal : 0, done: this.cityLv() >= PROJ_LV[k], lv: PROJ_LV[k], top: Object.entries(P.d).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, c]) => [(this.profiles[id] || {}).name || '?', c]) }; });
       const party = v.party && v.party.end > now ? { i: v.party.i, owner: (this.profiles[v.party.owner] || {}).name || '?', end: v.party.end, mine: v.party.owner === p.id } : null;
       const MM = this.mairie(), isMayor = !!mine && mine.k === 'maire';
-      const mairie = { beach: MM.beach, decor: MM.decor, tax: MM.tax, sal: MM.sal, ev: MM.ev ? { k: MM.ev.k, end: MM.ev.end } : null, theme: MM.theme && MM.theme.end > now ? MM.theme : null, mayor: MM.mayor && this.profiles[MM.mayor] ? this.profiles[MM.mayor].name : null, rank: this.mRank(MM),
-        ...(isMayor ? { inf: MM.inf, earned: MM.earned, cd: MM.evCd, policyT: MM.policyT || 0, defs: { ranks: M_RANKS, beach: M_BEACH, events: M_EVENTS, decor: M_DECOR, sal: M_SAL_COST, themes: M_THEMES } } : {}) };
+      const mairie = { beach: MM.beach, decor: MM.decor, tax: MM.tax, sal: MM.sal, ev: MM.ev ? { k: MM.ev.k, end: MM.ev.end } : null, theme: MM.theme && MM.theme.end > now ? MM.theme : null, boost: MM.boost > now ? MM.boost : 0, mayor: MM.mayor && this.profiles[MM.mayor] ? this.profiles[MM.mayor].name : null, rank: this.mRank(MM),
+        ...(isMayor ? { inf: MM.inf, earned: MM.earned, cd: MM.evCd, policyT: MM.policyT || 0, decT: MM.decT || 0, primeT: MM.primeT || 0, boostCd: MM.boostCd || 0, defs: { ranks: M_RANKS, beach: M_BEACH, events: M_EVENTS, decor: M_DECOR, sal: M_SAL_COST, themes: M_THEMES } } : {}) };
       const circuit = { top: ((v.circuit || {}).top || []).map(r => [r[0], r[1], r[2]]), me: s.lapBest || 0 };
       return { city: this.cityView(p), race: this.vRaceView(), circuit, mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: HLEVELS, hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)) },
         me: { refund1: s.refund1 || 0, tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car && this.vVip(p), vip: this.vVip(p), garageCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
@@ -561,6 +576,16 @@ export function installVille(House) {
           if (cat === 'beach') { const it = M_BEACH.find(x => x[0] === k); if (!it || M.beach.includes(k)) return this.villeTo(ws, p); const idx = M_BEACH.indexOf(it); if (idx > 0 && !M.beach.includes(M_BEACH[idx - 1][0])) return this.villeTo(ws, p, { who: '🏖️ La plage', text: `Il faut d'abord : ${M_BEACH[idx - 1][1]} ${M_BEACH[idx - 1][2]}.` });
             if (!pay(it[3], it[4])) return; M.beach.push(k); this.villeNews(`${it[1]} Le maire ${p.name} équipe la plage : ${it[2].toLowerCase()} !`); this.villeAnnounce(`${it[1]} Le maire **${p.name}** a équipé la plage de la 🌴 Ville : **${it[2].toLowerCase()}** !`); }
           else if (cat === 'decor') { const it = M_DECOR.find(x => x[0] === k); if (!it || M.decor.includes(k)) return this.villeTo(ws, p); if (!pay(it[3], it[4])) return; M.decor.push(k); this.villeNews(`${it[1]} Le maire ${p.name} embellit la ville : ${it[2].toLowerCase()} !`); }
+          else if (cat === 'decree') { const text = String(m.text || '').replace(/[\u0000-\u001f]/g, ' ').replace(/[@<>]/g, '').trim().slice(0, 140); if (text.length < 3) return this.villeTo(ws, p, { who: '📢 Annonce', text: 'Écris ton annonce (3 caractères minimum).' });
+            if (now < (M.decT || 0)) return this.villeTo(ws, p, { who: '📢 Annonce', text: `Prochaine annonce dans ${Math.ceil((M.decT - now) / 60e3)} min.` }); if (!pay(5, 0)) return; M.decT = now + 30 * 60e3;
+            this.villeNews(`📢 Le maire ${p.name} : « ${text} »`); this.vBcastTown({ t: 'vdecree', name: p.name, text }); }
+          else if (cat === 'prime') { if (now < (M.primeT || 0)) return this.villeTo(ws, p, { who: '💰 Prime de la ville', text: `Prochaine prime dans ${Math.ceil((M.primeT - now) / 60e3)} min.` });
+            const ids = [...new Set(this.vTown().map(w => this.att(w).id))].filter(id => this.profiles[id]); if (ids.length < 2) return this.villeTo(ws, p, { who: '💰 Prime de la ville', text: 'Il faut au moins 2 joueurs en ville pour distribuer une prime.' });
+            if (!pay(50, 1)) return; M.primeT = now + 6 * 3600e3; for (const id of ids) { const q = this.profiles[id]; q.coins += 15; this.pushProf(q); this.toast(id, `💰 Prime de la ville offerte par le maire ${p.name} : +15 🪙 !`); }
+            this.villeNews(`💰 Le maire ${p.name} offre une prime de 15 🪙 à ${ids.length} habitants !`); }
+          else if (cat === 'boost') { if (now < (M.boostCd || 0)) return this.villeTo(ws, p, { who: '🏗️ Grand chantier', text: `Prochain grand chantier dans ${Math.ceil((M.boostCd - now) / 60e3)} min.` });
+            if (!pay(60, 1)) return; M.boost = now + 30 * 60e3; M.boostCd = now + 6 * 3600e3;
+            this.villeNews(`🏗️ Grand chantier lancé par le maire ${p.name} : 30 min où chaque activité compte double pour la ville !`); this.villeAnnounce(`🏗️ Le maire **${p.name}** lance un **grand chantier** dans la 🌴 Ville : pendant **30 min**, services, livraisons, courses et fêtes font grandir la ville **deux fois plus vite** ! → \`/ville\``); this.vBcastTown({ t: 'vev', k: 'boost', end: M.boost }); }
           else if (cat === 'theme') { const it = M_THEMES.find(x => x[0] === k); if (!it) return; if (M.theme && M.theme.k === k && M.theme.end > now) return this.villeTo(ws, p, { who: '🎨 Thème', text: 'Ce thème est déjà en place.' });
             if (!pay(it[3], it[4])) return; M.theme = { k, end: now + 864e5 }; this.villeNews(`${it[1]} Le maire ${p.name} décore la ville : ${it[2].split(' :')[0].toLowerCase()} pendant 24 h !`); this.villeAnnounce(`${it[1]} Le maire **${p.name}** décore la 🌴 Ville : **${it[2]}** pendant 24 h !`); }
           else if (cat === 'event') { const it = M_EVENTS.find(x => x[0] === k); if (!it) return; if (M.ev) return this.villeTo(ws, p, { who: '🎉 Événement', text: 'Un événement est déjà en cours !' });

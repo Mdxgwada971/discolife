@@ -64,3 +64,5 @@
 - Nouveau départ (`cityReset1`, une seule fois) : sauvegarde dans le stockage (`bk1:ville`, `bk1:p:<id>`), remboursement de tout ce qui avait été dépensé en ville (terrains + travaux, véhicules sauf trottinette, stands + améliorations + caisse, dons aux projets), message de remboursement à l'entrée en ville.
 - Maire : thèmes de 24 h (`M_THEMES`, fanions au-dessus des rues), défilé du carnaval qui fait le tour du centre (`PARADE`, même calcul serveur/client), feu d'artifice tiré de partout. Toujours payé en influence ⭐, jamais avec ses pièces.
 - Tests locaux : actions DEV `devlvl` (n), `devreset`, `devev` (k), `devinf`, `devcoins`.
+- Maire (suite) : annonce aux habitants (5 ⭐, toutes les 30 min), prime de la ville (+15 🪙 à chaque joueur en ville, payée par la ville, 50 ⭐, toutes les 6 h), grand chantier (activités ×2 pour la barre pendant 30 min, 60 ⭐, toutes les 6 h), +30 ⭐ d'inauguration à chaque niveau de ville.
+- Annonce Discord @everyone de la mise à jour « la ville grandit » : `announceVille` (une seule fois, drapeau `annVille1`).
