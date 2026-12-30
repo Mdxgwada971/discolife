@@ -1225,14 +1225,14 @@ export async function createVille(api) {
     // invité : bonus en arrivant près de la maison ou dedans
     if (!P.mine && partyJoined !== P.end && ((inside && inside.i === P.i) || Math.hypot(me.x - h.x, me.z - h.z) < 8)) { partyJoined = P.end; api.send({ t: 'mg', g: 'ville', a: 'partyJoin', i: P.i }); } }
   // ================================================================ missions de départ
-  const TUTO = [['look', '🧍', 'Crée ton personnage (bouton 🧍)'], ['talk', '💬', 'Parle à un habitant'], ['job', '📋', 'Prends un métier à la mairie'], ['work', '💼', 'Fais ton premier service'], ['shell', '🐚', 'Ramasse un coquillage sur la plage'], ['buy', '🛍️', 'Achète un vêtement ou un véhicule'], ['donate', '🏛️', 'Fais un don à un projet de la ville']];
+  const TUTO = [['look', '🧍', 'Crée ton personnage (bouton 🧍)'], ['talk', '💬', 'Parle à un habitant'], ['job', '📋', 'Prends un métier à la mairie'], ['work', '💼', 'Fais ton premier service'], ['shell', '🐚', 'Ramasse un coquillage sur la plage'], ['buy', '🛍️', 'Achète un vêtement, un véhicule ou un terrain'], ['donate', '🏛️', 'Fais un don à la mairie pour la ville']];
   function tutoNext() { if (!VS || VS.me.tutoDone) return null; return TUTO.find(t => !VS.me.tuto.includes(t[0])) || null; }
   function tutoTarget(k) { const d2 = (x, z) => Math.hypot(x - me.x, z - me.z);
     if (k === 'talk') { let b = null; for (const n of NPCS) if (n.key && (!b || d2(n.x, n.z) < d2(b.x, b.z))) b = n; return b && [b.x, b.z]; }
     if (k === 'job' || k === 'donate') return [SPOTS.mairie[0], SPOTS.mairie[1]];
     if (k === 'work') { const J = me.job; if (J === 'casseur') return [HEIST.epicerie[0], HEIST.epicerie[1]]; return J && JOBSPOT[J] ? [SPOTS[JOBSPOT[J]][0], SPOTS[JOBSPOT[J]][1]] : ANNONCES; }
     if (k === 'shell') { let b = null; SHELLS.forEach(sh => { if (!b || d2(sh[0], sh[1]) < d2(b[0], b[1])) b = sh; }); return b; }
-    if (k === 'buy') return [SHOPS.mode[0], SHOPS.mode[1]]; return null; }
+    if (k === 'buy') { if (CL < 2) { const i = HOUSES.findIndex((x, q) => !x.beach && !x.prem && !(VS && VS.houses && VS.houses[q])); if (i >= 0) return [HOUSES[i].x, HOUSES[i].z]; } return [SHOPS.mode[0], SHOPS.mode[1]]; } return null; }
   // ================================================================ mouettes et coquillages
   const GULLS = []; for (let i = 0; i < 7; i++) { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(.18, .16, .6), mat('#ffffff')); g.add(b);
     for (const sd of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(.9, .03, .28), mat('#e8eef5')); w.geometry.translate(sd * .45, 0, 0); w.userData.sd = sd; g.add(w); const tip = new THREE.Mesh(new THREE.BoxGeometry(.25, .031, .2), mat('#3a3a3a')); tip.position.set(sd * .82, 0, 0); w.add(tip); }
