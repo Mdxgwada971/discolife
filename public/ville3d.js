@@ -69,6 +69,9 @@ export async function createVille(api) {
 #v3d #vTR{right:12px;top:12px;display:flex;gap:8px;align-items:center}
 #v3d #vMis{left:50%;top:60px;transform:translateX(-50%);text-align:center;max-width:56vw}
 #v3d #vMis .vc{display:inline-block;font-size:15px}
+#v3d #vLights{position:absolute;left:50%;top:22%;transform:translateX(-50%);display:none;gap:10px;padding:12px 16px;border-radius:14px;background:rgba(15,15,25,.85);pointer-events:none;z-index:5;font:800 40px system-ui;color:#3bd16f}
+#v3d #vLights i{display:inline-block;width:38px;height:38px;border-radius:50%;background:#333;border:3px solid #111}
+#v3d #vLights i.on{background:#ff2b2b;box-shadow:0 0 18px #ff2b2b}
 #v3d #vTuto{left:12px;top:60px;max-width:280px}#v3d #vTuto .vc{display:block;font-size:13px;line-height:1.35;border-color:#4fe3ff}#v3d #vEmo{left:50%;bottom:118px;transform:translateX(-50%);display:none;gap:6px}#v3d #vEmo .vb{font-size:22px;padding:6px 10px}
 #v3d #vMini{left:12px;bottom:12px;width:150px;height:150px;border-radius:50%;border:4px solid #0f1428;box-shadow:0 4px 18px #0006;cursor:pointer}
 #v3d #vClock{left:50%;bottom:14px;transform:translateX(-50%)}#v3d #vClock .vc{font-size:16px;padding:8px 16px}
@@ -97,7 +100,7 @@ export async function createVille(api) {
 <div id="vLoad">🌴 Chargement de la ville…<div class="vm" id="vLoadT"></div></div>
 <div class="vh" id="vTL"><button class="vb" id="vQuit">✕ Quitter</button><span class="vc" id="vJob"></span></div>
 <div class="vh" id="vTR"><span class="vc" id="vCoins">🪙 0</span><button class="vb" id="vSetB">⚙️</button><button class="vb" id="vSndB">🔊</button><button class="vb" id="vLookB">🧍</button><button class="vb" id="vBoardB">📋 Métiers</button><button class="vb" id="vMapB">🗺️</button></div>
-<div class="vh" id="vMis"></div><div class="vh" id="vTuto"></div><div class="vh" id="vEmo"></div>
+<div class="vh" id="vMis"></div><div id="vLights"></div><div class="vh" id="vTuto"></div><div class="vh" id="vEmo"></div>
 <div class="vh" id="vToast"><span class="vc"></span></div>
 <canvas class="vh" id="vMini" width="300" height="300"></canvas>
 <div class="vh" id="vClock"><span class="vc" id="vClockT"></span></div>
@@ -1206,6 +1209,26 @@ export async function createVille(api) {
   let emote = '', emoteT = 0; function setEmote(e) { if (ride || swimming) return; emote = emote === e ? '' : e; emoteT = 0; lastSend = 0; lastSent = null; }
   let drifting = false; let offTrack = false;
   const LAP = { on: false, t0: 0, cp: 0, last: -1, msg: '', best: 0 };
+  // 🏁 course à plusieurs : l'état vient du serveur ; les horaires sont recalés sur l'horloge locale
+  let RACE = null, raceEnd = 0, raceGo = 0, raceTickT = 0, raceGrid = false;
+  const raceMine = () => RACE && RACE.ids.find(r => r[0] === api.me());
+  const raceHold = () => !!(RACE && RACE.st === 'count' && raceMine());
+  function raceSet(r) { const was = RACE; RACE = r; if (!r) { raceGrid = false; return; } raceEnd = Date.now() + r.left; if (r.st === 'run') raceGo = Date.now() - r.go;
+    if (r.st === 'lobby' && (!was || was.st !== 'lobby')) toast('🏁 Une course part bientôt au circuit des Alizés ! Viens t\'inscrire à la ligne de départ');
+    const mine = raceMine(); if (r.st === 'count' && mine && ride && !raceGrid) { raceGrid = true; const sl = mine[6]; me.x = CX - 8 - Math.floor(sl / 2) * 7; me.z = CZ - 142 + (sl % 2 ? 2.6 : -2.6); ride.h = Math.PI / 2; ride.v = 0; ride.vx = ride.vz = 0; lastSend = 0; lastSent = null; }
+    if (r.st !== 'count') raceGrid = false;
+    if (r.st === 'done' && mine && (!was || was.st !== 'done')) showDlg({ who: '🏁 Résultats de la course', text: r.fin.length ? r.fin.map((f, i) => `${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} **${f[0]}** · ${fmtLap(f[1])}`).join('\n') : 'Personne n\'a fini les 3 tours.' }); }
+  function raceRank() { const L = RACE.ids.slice().sort((a, b) => (b[4] - a[4]) || (b[2] - a[2]) || (b[3] - a[3])); const fin = RACE.fin.map(f => f[0]); L.sort((a, b) => { const ia = fin.indexOf(a[1]), ib = fin.indexOf(b[1]); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); }); return L.findIndex(r => r[0] === api.me()) + 1; }
+  function raceHud() { const el = $('#vLights'); if (!RACE) { el.style.display = 'none'; return ''; } const mine = raceMine(), now = Date.now();
+    if (mine && now - raceTickT > 1000 && RACE.st !== 'run') { raceTickT = now; api.send({ t: 'mg', g: 'ville', a: 'race', k: 'tick' }); }
+    if (RACE.st === 'count' && mine) { const lit = clamp(Math.floor((6000 - (raceEnd - now)) / 1000), 0, 5); el.style.display = 'flex'; el.innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < lit ? 'on' : ''}"></i>`).join(''); }
+    else if (RACE.st === 'run' && mine && now - raceGo < 1500) { el.style.display = 'flex'; el.textContent = 'GO !'; } else el.style.display = 'none';
+    const n = RACE.ids.length, left = Math.max(0, Math.ceil((raceEnd - now) / 1000));
+    if (RACE.st === 'lobby') return mine ? `🏁 Inscrit ! Départ dans ${left} s · ${n} pilote${n > 1 ? 's' : ''}` : `🏁 Course en préparation (${n}/8) : départ dans ${left} s · appuie sur E à la ligne de départ`;
+    if (!mine) return RACE.st === 'run' ? `🏁 Course en cours (${n} pilotes) : attends la prochaine` : '';
+    if (RACE.st === 'count') return '🏁 Attends que les 5 feux s\'éteignent…';
+    if (RACE.st === 'run') return mine[5] ? '🏁 Course abandonnée' : mine[4] ? '🏁 Arrivé ! On attend les autres pilotes' : `🏁 Tour ${Math.min(mine[2] + 1, RACE.laps)}/${RACE.laps} · ${raceRank()}${raceRank() === 1 ? 'er' : 'e'} sur ${n} · ${fmtLap(now - raceGo)}`;
+    return '🏁 Course terminée'; }
   function circNear(x, z) { let bi = 0, bd = 1e9; const P = CIRC.pts; for (let i = 0; i < CIRC.N; i += 2) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < bd) { bd = d; bi = i; } } return [bi, Math.sqrt(bd)]; }
   function lapTick() { offTrack = false; const inC = me.x > CX - 80 && me.x < CX + 80 && me.z > CZ - 228 && me.z < CZ - 112; /* zone du circuit (déplacé sur la pointe est) */ if (!ride || inside || !inC) { if (LAP.on && !inC) { LAP.on = false; } LAP.last = -1; return; }
     const [i, d] = circNear(me.x, me.z); offTrack = d > CIRC.W / 2 + 1.2; const now = performance.now();
@@ -1244,6 +1267,7 @@ export async function createVille(api) {
     if (J && J !== 'casseur' && J !== 'maire') { const s = SPOTS[JOBSPOT[J]]; list.push({ x: s[0], z: s[1], r: 3.5, label: `Commencer ton service (${JOBN[J].toLowerCase()})`, act: () => work() }); }
     if (!J) list.push({ x: ANNONCES[0], z: ANNONCES[1], r: 3.2, label: 'Petit boulot (petites annonces)', act: () => work() });
     if (J === 'casseur') for (const [k, h] of Object.entries(HEIST)) list.push({ x: h[0], z: h[1], r: 3, label: `Braquer ${h[2]} 🦹`, act: () => work() });
+    if (ride && (!RACE || (RACE.st === 'lobby' && !raceMine()))) list.push({ x: CX - 12, z: CZ - 142, r: 12, label: RACE ? '🏁 Rejoindre la course (3 tours)' : '🏁 Lancer une course (3 tours, 30 s pour s\'inscrire)', act: () => api.send({ t: 'mg', g: 'ville', a: 'race' }) });
     if (mission) list.push({ x: mission.x, z: mission.z, r: 3.5, label: 'Livrer le colis 📦', act: () => api.send({ t: 'mg', g: 'ville', a: 'deliver' }) });
     for (const n of NPCS) list.push({ x: n.x, z: n.z, r: 2.6, label: `Parler à ${n.name}`, act: () => talk(n) });
     SHELLS.forEach(([x, z], i) => { if (!((shellHide[i] || 0) > Date.now())) list.push({ x, z, r: 2.2, label: '🐚 Ramasser un coquillage', act: () => api.send({ t: 'mg', g: 'ville', a: 'shell', i }) }); });
@@ -1443,7 +1467,7 @@ export async function createVille(api) {
     let ix = 0, iz = 0; if (!chatOpen && !board && !mapOpen) { if (keys.KeyW || keys.ArrowUp) iz -= 1; if (keys.KeyS || keys.ArrowDown) iz += 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1; if (joy.on) { ix += joy.x; iz += joy.y; } }
     const run = me.run || keys.ShiftLeft || keys.ShiftRight || (joy.on && Math.hypot(joy.x, joy.y) > .95 && false);
     const il = Math.hypot(ix, iz); let speed = 0;
-    if (ride) { const S = VSPEC[ride.k], noFuel = S.fuel && fuelLocal <= 0; const thr = clamp(-iz, -1, 1), st = clamp(ix, -1, 1);
+    if (ride) { const S = VSPEC[ride.k], noFuel = S.fuel && fuelLocal <= 0; const thr = raceHold() ? 0 : clamp(-iz, -1, 1), st = raceHold() ? 0 : clamp(ix, -1, 1); if (raceHold()) { ride.v = 0; ride.vx = ride.vz = 0; }
       const hb = !!(keys.Space || keys.Hb) && S.r > 1; const car = S.r > 1;
       // vitesse « monde » (vx, vz) : la voiture tourne, mais la vitesse ne suit qu'autant que les pneus accrochent → glisse / drift
       if (ride.vx === undefined || !car) { ride.vx = Math.sin(ride.h) * ride.v; ride.vz = Math.cos(ride.h) * ride.v; }
@@ -1584,6 +1608,7 @@ export async function createVille(api) {
       else if (J === 'casseur') m = '🦹 Va derrière la banque ou l\'épicerie (colonnes rouges)'; else if (J && JOBSPOT[J]) { const s = SPOTS[JOBSPOT[J]]; m = `💼 Service prêt : va à ${s[2]} · ${dist(s[0], s[1])} m`; } else m = '📋 Trouve un métier au tableau de la mairie, ou un petit boulot au marché'; }
     if (VS && VS.mairie && VS.mairie.ev && VS.mairie.ev.end > Date.now()) { const N = { feu: '🎆 Feu d\'artifice', carnaval: '🎭 Carnaval : salaires +20 %', happy: '💸 Happy hour : salaires ×2', concert: '🎤 Concert sur la plage (+20 🪙)' }; m = `${N[VS.mairie.ev.k] || '🎉'} · encore ${Math.ceil((VS.mairie.ev.end - Date.now()) / 60e3)} min` + (m ? ' · ' + m : ''); }
     if (me.x > CX - 80 && me.x < CX + 80 && me.z > CZ - 225 && me.z < CZ - 115 && !inside) { const C = VS && VS.circuit, rec = C && C.top[0]; m = (ride ? (LAP.on ? `🏁 Tour en cours : ${fmtLap(performance.now() - LAP.t0)}` : '🏁 Passe la ligne de départ pour lancer le chrono') : '🏁 Monte sur un véhicule (F) pour faire des tours') + (C && C.me ? ` · ton record ${fmtLap(C.me)}` : '') + (rec ? ` · record du circuit ${fmtLap(rec[1])} (${rec[0]})` : ''); }
+    { const rh = raceHud(); if (rh) m = rh; }
     $('#vMis').innerHTML = m ? `<span class="vc">${esc(m)}</span>` : '';
     { const T = tutoNext(); $('#vTuto').innerHTML = T && !inside ? `<span class="vc">🎯 Mission ${VS.me.tuto.length + 1}/7<br>${T[1]} ${esc(T[2])}${(() => { const tg = tutoTarget(T[0]); return tg ? ` · ${Math.round(Math.hypot(tg[0] - me.x, tg[1] - me.z))} m` : ''; })()}</span>` : ''; }
     if (inside) $('#vMis').innerHTML = '<span class="vc">🏠 À l\'intérieur · approche-toi de la porte et appuie sur E pour sortir</span>';
@@ -1598,10 +1623,11 @@ export async function createVille(api) {
     if (m.t === 'vev') { const E = { feu: '🎆 Feu d\'artifice sur la plage !', carnaval: '🎭 Carnaval en ville : salaires +20 % !', happy: '💸 Happy hour : salaires ×2 !', concert: '🎤 Concert sur la plage : viens, +20 🪙 !' }; toast(E[m.k] || '🎉 Événement en ville !'); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
     if (m.t === 'vparty') { toast(`🎉 Fête chez ${m.owner} ! Suis la colonne rose 💃`); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
     if (m.t === 'vtuto') { showDlg({ who: '🎯 Mission réussie !', text: m.text }); setTimeout(() => api.send({ t: 'mg', g: 'ville', a: 'sync' }), 300); return; }
+    if (m.t === 'vrace') { raceSet(m.r); return; }
     if (m.t === 'vleave') { dropOther(m.id); return; }
     if (m.t === 'vsay') { say(m.id, m.text); return; }
     if (m.t === 'valarm') { if (m.off) { alarm = null; return; } alarm = { x: m.x, z: m.z, where: m.where, end: m.end }; toast(`🚨 Alarme à ${m.where} ! Fonce attraper le casseur !`); return; }
-    if (m.t === 'ville') { VS = m.s; fuelLocal = VS.me.fuel; const nj = VS.me.job || null, wk = wearKey(api.me()); if (nj !== me.job || wk !== me.wk) { me.job = nj; me.wk = wk; const vis = me.g ? me.g.visible : true; makeMe(); me.g.visible = vis; } refreshDyn();
+    if (m.t === 'ville') { VS = m.s; if ('race' in VS && !RACE !== !VS.race) raceSet(VS.race); fuelLocal = VS.me.fuel; const nj = VS.me.job || null, wk = wearKey(api.me()); if (nj !== me.job || wk !== me.wk) { me.job = nj; me.wk = wk; const vis = me.g ? me.g.visible : true; makeMe(); me.g.visible = vis; } refreshDyn();
       if (!me.spawned && !VS.me.look) setTimeout(() => { if (VS.me.look || board) return; if (dlg) pendingLook = true; else openPanel('look'); }, 1800);
       if (!me.spawned) { me.spawned = true; const hi = VS.me.house; if (hi !== null && hi !== undefined && HOUSES[hi]) { me.x = HOUSES[hi].x; me.z = HOUSES[hi].z + 2; camTarget.set(me.x, 1, me.z); } } if (m.dlg && m.dlg.boost) boostUntil = m.dlg.boost; if (m.dlg && m.dlg.shellT !== undefined) { shellHide[m.dlg.shellT] = Date.now() + 15 * 60e3; placeShells(); }
       if (VS.me.mis !== undefined && !(m.dlg && 'mis' in m.dlg)) mission = VS.me.mis; if (m.dlg) { if ('mis' in m.dlg) mission = m.dlg.mis; if (m.dlg.heist) heistEnd = m.dlg.heist; else if (/Coup réussi|Attrapé|fui/.test(m.dlg.who)) heistEnd = 0; showDlg(m.dlg); }

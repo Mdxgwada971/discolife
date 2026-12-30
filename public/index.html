@@ -1632,7 +1632,7 @@ let V3D=null,v3dLoading=false;
 function openVille3D(){if(V3D){V3D.open();return}if(v3dLoading)return;v3dLoading=true;toast('🌴 Chargement de la ville…');
   import('./ville3d.js').then(mod=>mod.createVille({send,me:()=>ME,prof:id=>PROF[id],avatar:id=>{const p=PROF[id];return p?avatarSrc(p):null},amb:()=>ambState(now()),
     seen:()=>{const s=store.get('v3dSeen',0);store.set('v3dSeen',1);return s},onClose:()=>{if(cur==='ville')villePanel()}})).then(v=>{V3D=v;window.__v3d=V3D;V3D.open()}).catch(e=>{toast('Impossible de charger la ville 3D : '+e.message);repErr('ville3d '+e.message,'import')}).finally(()=>v3dLoading=false)}
-{const _om=onMsg;onMsg=function(m){if(m&&['vp','vall','vleave','vsay','valarm','vtuto','vparty','vev'].includes(m.t)){if(V3D&&V3D.isOpen())V3D.onMsg(m);return}
+{const _om=onMsg;onMsg=function(m){if(m&&['vp','vall','vleave','vsay','valarm','vtuto','vparty','vev','vrace'].includes(m.t)){if(V3D&&V3D.isOpen())V3D.onMsg(m);return}
   if(m&&m.t==='ville'){VILLE=m.s;if(V3D&&V3D.isOpen()){V3D.onMsg(m);return}if(m.dlg)villeDlg(m.dlg);if(cur==='ville')villePanel();return}return _om(m)}}
 {const _sv=switchView;switchView=function(k){_sv(k);if(k==='ville')setTimeout(openVille3D,350)}}
 setInterval(()=>{if(cur==='ville'&&VILLE&&document.visibilityState==='visible'&&!document.activeElement?.closest?.('#panel select'))villePanel()},20000);

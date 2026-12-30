@@ -203,6 +203,33 @@ export function installVille(House) {
       if (L) { const k = L.cp === 0 ? 0 : L.cp === 1 ? 1 : L.cp === 3 ? 2 : -1; if (k >= 0 && Math.hypot(x - CIRCUIT_CP[k][0], z - CIRCUIT_CP[k][1]) < 14) L.cp |= 1 << k; }
       if (inStart && !(L && L.inS)) { if (L && L.cp === 7 && now - L.t0 >= CIRCUIT_MIN) this.vLapDone(p, now - L.t0, vk); LP[a.id] = L = { t0: now, cp: 0, inS: true }; }
       else if (L) L.inS = inStart; },
+    // 🏁 vraie course à plusieurs sur le circuit : inscription 30 s, grille, 5 feux, 3 tours, podium (sans nitro)
+    vRaceView() { const R = this._race; if (!R) return null; const nm = id => (this.profiles[id] || {}).name || '?';
+      return { st: R.st, left: Math.max(0, R.at - Date.now()), laps: R.laps, go: R.go ? Date.now() - R.go : 0,
+        ids: R.ids.map(id => { const P = (R.prog || {})[id] || {}; return [id, nm(id), P.lap || 0, [1, 2, 4].filter(b => (P.cp || 0) & b).length, P.done ? 1 : 0, P.out ? 1 : 0, P.slot || 0]; }),
+        fin: R.fin.map(([id, ms]) => [nm(id), ms]) }; },
+    vRaceSend() { this.vBcastTown({ t: 'vrace', r: this.vRaceView() }); },
+    vRaceTick(now) { const R = this._race; if (!R) return;
+      if (R.st === 'lobby' && now >= R.at) { const P = this.vPos(); R.ids = R.ids.filter(id => P[id] && P[id].v && now - P[id].t < 20000).slice(0, 8);
+        if (!R.ids.length) { this._race = null; return this.vRaceSend(); }
+        R.st = 'count'; R.at = now + 6000; R.prog = {}; R.ids.forEach((id, i) => R.prog[id] = { lap: 0, cp: 0, inS: false, t0: 0, slot: i }); return this.vRaceSend(); }
+      if (R.st === 'count' && now >= R.at) { R.st = 'run'; R.go = R.at; R.at = now + 6 * 60e3; Object.values(R.prog).forEach(P => P.t0 = now); return this.vRaceSend(); }
+      if (R.st === 'run' && (now >= R.at || R.ids.every(id => R.prog[id].done || R.prog[id].out))) return this.vRaceEnd(now);
+      if (R.st === 'done' && now >= R.at) { this._race = null; this.vRaceSend(); } },
+    vRacePos(a, x, z, vk, now) { const R = this._race; if (!R || R.st !== 'run') return; const P = R.prog[a.id]; if (!P || P.done || P.out) return;
+      const [CX, CZ] = CIRCUIT_OFF; if (!vk || !(x > CX - 80 && x < CX + 80 && z > CZ - 228 && z < CZ - 112)) { P.out = true; this.toast(a.id, '🏁 Tu as quitté la piste : course abandonnée'); return this.vRaceSend(); }
+      const k = P.cp === 0 ? 0 : P.cp === 1 ? 1 : P.cp === 3 ? 2 : -1; if (k >= 0 && Math.hypot(x - CIRCUIT_CP[k][0], z - CIRCUIT_CP[k][1]) < 14) { P.cp |= 1 << k; this.vRaceSend(); }
+      const inS = Math.abs(x - CX) < 4.5 && Math.abs(z - CZ + 142) < 7;
+      if (inS && !P.inS) { if (P.cp === 7 && now - P.t0 >= CIRCUIT_MIN) { P.lap++; P.cp = 0; P.t0 = now;
+          if (P.lap >= R.laps) { P.done = true; R.fin.push([a.id, now - R.go]); if (R.fin.length === 1) R.at = Math.min(R.at, now + 90e3); }
+          this.vRaceSend(); } else if (P.cp !== 7) { P.cp = 0; P.t0 = now; } }
+      P.inS = inS; },
+    vRaceEnd(now) { const R = this._race; R.st = 'done'; R.at = now + 15000; const multi = R.ids.length >= 2, PAY = [60, 40, 25], day = parisDay();
+      R.fin.forEach(([id, ms], i) => { const p = this.profiles[id]; if (!p) return; const s = this.vilP(p); if (s.raceDay !== day) { s.raceDay = day; s.raceN = 0; }
+        const g = multi && s.raceN < 5 ? (PAY[i] || 10) : 0; if (g) { s.raceN++; p.coins += g; this.pushProf(p); }
+        this.toast(id, `🏁 Arrivée : ${i + 1}${i ? 'e' : 'er'} sur ${R.ids.length}` + (g ? ` · +${g} 🪙` : multi ? ' (5 courses payées par jour, déjà atteint)' : ' · course solo : invite des amis pour gagner des pièces')); });
+      if (multi && R.fin.length) this.villeNews(`🏁 ${(this.profiles[R.fin[0][0]] || {}).name || '?'} gagne la course du circuit des Alizés (${R.ids.length} pilotes) !`);
+      this.save(); this.vRaceSend(); },
     vLapDone(p, ms, k) { const v = this.V(), s = this.vilP(p), C = v.circuit = v.circuit || { top: [] }, day = parisDay(); let gain = 0; const txt = [];
       if (s.lapDay !== day) { s.lapDay = day; s.lapPb = 0; gain += 20; txt.push('+20 🪙 (premier tour du jour)'); }
       if (!s.lapBest || ms < s.lapBest) { if (s.lapBest && (s.lapPb || 0) < 3) { s.lapPb = (s.lapPb || 0) + 1; gain += 10; txt.push('+10 🪙 (record perso battu)'); } s.lapBest = ms; }
@@ -243,7 +270,7 @@ export function installVille(House) {
       const mairie = { beach: MM.beach, decor: MM.decor, tax: MM.tax, sal: MM.sal, ev: MM.ev ? { k: MM.ev.k, end: MM.ev.end } : null, mayor: MM.mayor && this.profiles[MM.mayor] ? this.profiles[MM.mayor].name : null, rank: this.mRank(MM),
         ...(isMayor ? { inf: MM.inf, earned: MM.earned, cd: MM.evCd, policyT: MM.policyT || 0, defs: { ranks: M_RANKS, beach: M_BEACH, events: M_EVENTS, decor: M_DECOR, sal: M_SAL_COST } } : {}) };
       const circuit = { top: ((v.circuit || {}).top || []).map(r => [r[0], r[1], r[2]]), me: s.lapBest || 0 };
-      return { circuit, mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: HLEVELS, hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)) },
+      return { race: this.vRaceView(), circuit, mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: HLEVELS, hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)) },
         me: { tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car && this.vVip(p), vip: this.vVip(p), garageCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
     },
     villeBcast() { for (const ws of this.sockets()) { const id = this.att(ws).id; if (id && this.profiles[id]) this.send(ws, { t: 'ville', s: this.villeView(this.profiles[id]) }); } },
@@ -267,7 +294,7 @@ export function installVille(House) {
       const x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z) || ((x < -500 || x > 375 || z > 150 || z < -150) && !(x > 380 && x < 1300 && z > 380 && z < 460))) return;
       const r = +m.r || 0, mv = [0, 1, 2, 3, 4].includes(m.m) ? m.m : 0, vk = (m.v === 'car' ? !!p.car && this.vVip(p) : (this.vilP(p).veh || []).includes(m.v)) ? m.v : '', enter = !prev || now - prev.t > 12000;
       const em = ['wave', 'dance', 'sit', 'clap', 'cheer'].includes(m.e) ? m.e : ''; P[a.id] = { x, z, r, m: mv, v: vk, e: em, t: now };
-      this.vLap(a, p, x, z, vk, now); this.vClimb(a, p, x, z, now);
+      this.vLap(a, p, x, z, vk, now); this.vRacePos(a, x, z, vk, now); this.vRaceTick(now); this.vClimb(a, p, x, z, now);
       { const V0 = this.V(); if (V0.jobs[a.id] && V0.jobs[a.id].k === 'maire') { const M = this.mairie(), d = parisDay(); if (M.pres.day !== d) M.pres = { day: d, n: 0, t: now }; if (now - M.pres.t > 5 * 60e3 && M.pres.n < 24) { M.pres.t = now; M.pres.n++; this.mGain(1); } } }
       { const M = this.mairie(); if (M.ev && M.ev.k === 'concert' && Math.hypot(x - (-74), z - 103) < 18 && !M.ev.seen.includes(a.id) && M.ev.seen.length < 40) { M.ev.seen.push(a.id); p.coins += 20; this.pushProf(p); this.toast(a.id, '🎤 Tu assistes au concert sur la plage ! +20 🪙'); if (M.mayor && M.mayor !== a.id) this.mGain(2); } }
       this.vBcastTown({ t: 'vp', id: a.id, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, r: Math.round(r * 100) / 100, m: mv, v: vk, e: em, j: (this.V().jobs[a.id] || {}).k || '' }, a.id);
@@ -481,6 +508,12 @@ export function installVille(House) {
             this.villeNews(`⚖️ Budget du maire ${p.name} : salaires ${M.sal ? '+' + M.sal + ' %' : 'normaux'}${M.tax ? ` · impôt chantier ${M.tax} %` : ''}.`); }
           else return;
           this.log('info', p.name, `(maire) ${cat} ${k || ''}`); this.save(); this.villeBcast(); return; }
+        case 'race': { if (m.k === 'tick') return this.vRaceTick(now); const q = this.vPos()[a.id], [CX, CZ] = CIRCUIT_OFF;
+          if (!q || !q.v || !(Math.abs(q.x - CX + 14) < 22 && Math.abs(q.z - CZ + 142) < 14)) return this.toast(a.id, '🏁 Viens sur la ligne de départ avec un véhicule pour t\'inscrire');
+          let R = this._race; if (R && R.st !== 'lobby') return this.toast(a.id, '🏁 Une course est déjà en cours : attends la prochaine');
+          if (!R) { R = this._race = { st: 'lobby', at: now + 30000, laps: 3, ids: [], fin: [] }; this.villeNews(`🏁 ${p.name} lance une course au circuit des Alizés : venez !`); }
+          if (R.ids.includes(a.id)) return; if (R.ids.length >= 8) return this.toast(a.id, '🏁 La grille est pleine (8 pilotes)');
+          R.ids.push(a.id); return this.vRaceSend(); }
         case 'lap': return; // le chrono est mesuré par le serveur (positions), plus par le client
         case 'partyJoin': { const P0 = v.party; const ow = this.profiles[P0 && P0.owner]; const park = !!P0 && !!ow && !!HOUSES[P0.i] && ((ow.vil || {}).hl || 0) >= 6; // villa avec parking des invités : fête plus grande et mieux payée
           if (!P0 || P0.end < now || P0.owner === p.id || P0.guests.includes(p.id) || P0.guests.length >= (park ? 30 : 20)) return; if (+m.i !== P0.i) return;
