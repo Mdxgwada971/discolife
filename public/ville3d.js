@@ -98,7 +98,7 @@ export async function createVille(api) {
 @media (max-width:700px){#v3d #vKeys{display:none}#v3d #vMini{width:110px;height:110px;bottom:10px}#v3d #vTL{max-width:48vw}#v3d #vTR{gap:5px}#v3d #vTR .vb,#v3d #vTR .vc{padding:6px 9px;font-size:13px}#v3d #vMis{top:104px;width:92vw;max-width:92vw}#v3d #vMis .vc{font-size:13px}#v3d #vClock{bottom:auto;top:58px;left:auto;right:12px;transform:none}#v3d #vClock .vc{font-size:13px}#v3d #vJob{font-size:12px;padding:6px 8px}}
 </style>
 <div id="vLoad">🌴 Chargement de la ville…<div class="vm" id="vLoadT"></div></div>
-<div class="vh" id="vTL"><button class="vb" id="vQuit">✕ Quitter</button><span class="vc" id="vJob"></span></div>
+<div class="vh" id="vTL"><button class="vb" id="vQuit">✕ Quitter</button><span class="vc" id="vJob"></span><span class="vc" id="vCity" style="cursor:pointer"></span></div>
 <div class="vh" id="vTR"><span class="vc" id="vCoins">🪙 0</span><button class="vb" id="vSetB">⚙️</button><button class="vb" id="vSndB">🔊</button><button class="vb" id="vLookB">🧍</button><button class="vb" id="vBoardB">📋 Métiers</button><button class="vb" id="vMapB">🗺️</button></div>
 <div class="vh" id="vMis"></div><div id="vLights"></div><div class="vh" id="vTuto"></div><div class="vh" id="vEmo"></div>
 <div class="vh" id="vToast"><span class="vc"></span></div>
@@ -153,6 +153,12 @@ export async function createVille(api) {
   const hmatCache = {}; const hmat = c => hmatCache[c] || (hmatCache[c] = new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .05 })); // cheveux avec un léger reflet
   // ================================================================ décor fusionné (un seul gros maillage = rapide, même sur téléphone)
   const PARTS = { op: [], glow: [] }; const COLL = []; const MAPR = []; const LABELS = [];
+  // 🏗️ niveaux de ville : chaque morceau du décor retient le niveau à partir duquel il apparaît (LV) ; négatif = visible seulement AVANT ce niveau
+  let LV = 1, CL = 1; const LVG = {}, LVM = [];
+  const lvOk = (t, n) => !t || t === 1 || (t > 0 ? n >= t : n < -t);
+  for (const A of [COLL, MAPR, LABELS]) A.push = function (...e) { for (const x of e) if (x && typeof x === 'object') x.lv = LV; return Array.prototype.push.apply(this, e); };
+  const _sceneAdd = scene.add; /* pendant la construction du décor, ce qui n'est pas du niveau 1 va dans un groupe par niveau */
+  function installLvHook() { scene.add = function (...o) { if (LV === 1) return _sceneAdd.apply(this, o); let G = LVG[LV]; if (!G) { G = LVG[LV] = new THREE.Group(); G.userData.lv = LV; _sceneAdd.call(this, G); } G.add(...o); return this; }; }
   const UNIT = { box: new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), cyl: new THREE.CylinderGeometry(.5, .5, 1, 10).toNonIndexed(), cyl6: new THREE.CylinderGeometry(.5, .5, 1, 6).toNonIndexed(),
     cone4: new THREE.ConeGeometry(.7071, 1, 4).toNonIndexed().rotateY(Math.PI / 4), sph: new THREE.IcosahedronGeometry(.5, 0).toNonIndexed(), sph1: new THREE.IcosahedronGeometry(.5, 1).toNonIndexed() };
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color();
@@ -161,7 +167,7 @@ export async function createVille(api) {
     _q.setFromEuler(_e.set(rx, ry, rz, 'YZX')); _m.compose(new THREE.Vector3(x, y, z), _q, new THREE.Vector3(sx, sy, sz));
     const g = geo.clone().applyMatrix4(_m); g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3); _c.set(col);
     const v = R() * .06 - .03; for (let i = 0; i < n; i++) { a[i * 3] = clamp(_c.r + v, 0, 1); a[i * 3 + 1] = clamp(_c.g + v, 0, 1); a[i * 3 + 2] = clamp(_c.b + v, 0, 1); }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); PARTS[kind].push(g);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.userData = { lv: LV }; /* objet neuf : clone() partage userData avec la forme d'origine */ PARTS[kind].push(g);
   }
   const box = (x, y, z, w, h, d, col, ry = 0) => add('op', UNIT.box, x, y + h / 2, z, w, h, d, col, ry);
   const glowBox = (x, y, z, w, h, d, col, ry = 0) => add('glow', UNIT.box, x, y + h / 2, z, w, h, d, col, ry);
@@ -234,7 +240,7 @@ export async function createVille(api) {
     if (o.label) LABELS.push([x, z, o.label]);
   }
   const PALMS = [];
-  function palm(x, z, h = 6.5 + R() * 3) { if (typeof CURVES !== 'undefined' && CURVES.some(C => C.pts.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < (C.w / 2 + 2.2) ** 2))) return; PALMS.push([x, z, h]); solid(x, z, .7, .7); }
+  function palm(x, z, h = 6.5 + R() * 3) { if (typeof CURVES !== 'undefined' && CURVES.some(C => C.pts.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < (C.w / 2 + 2.2) ** 2))) return; PALMS.push([x, z, h]); { const l0 = LV; LV = 1; solid(x, z, .7, .7); LV = l0; } }
   function palmGeo(h, lean) { // un palmier détaillé, centré en 0 (sera instancié partout)
     const dir = 0, segs = 9; let px = 0, pz = 0, py = 0;
     for (let i = 0; i < segs; i++) { const k = (i + 1) / segs, off = lean * h * k * k, nx = Math.cos(dir) * off, nz = Math.sin(dir) * off, sh = h / segs;
@@ -255,7 +261,7 @@ export async function createVille(api) {
     for (let i = 0; i < 5; i++) ball(px + Math.cos(i * 1.3) * .3, py - .35 - (i % 2) * .15, pz + Math.sin(i * 1.3) * .3, .2, i % 2 ? '#5a6b2a' : '#6b4a22');
   }
   const TREES = []; // arbres Blender instanciés (manguier, flamboyant, arbre à pain, buissons) ; formes simples si le modèle manque
-  function tree(x, z, s = 1, kind) { const r = R(); TREES.push([x, z, s, kind || (r < .5 ? 'mango' : r < .75 ? 'flamboyant' : 'breadfruit'), R() * 6.28]); solid(x, z, .6, .6); }
+  function tree(x, z, s = 1, kind) { const r = R(); TREES.push([x, z, s, kind || (r < .5 ? 'mango' : r < .75 ? 'flamboyant' : 'breadfruit'), R() * 6.28]); { const l0 = LV; LV = 1; solid(x, z, .6, .6); LV = l0; } }
   function treeOld(x, z, s = 1) { cyl(x, 0, z, .25 * s, 2.2 * s, '#6b4420'); ball(x, 3 * s, z, 1.6 * s, R() < .5 ? '#3f9e45' : '#4fb04f', .85); ball(x + .7 * s, 2.6 * s, z + .3 * s, 1 * s, '#3a8f40'); }
   function lamp(x, z) { cyl(x, 0, z, .09, 4.2, '#2b2f3a', 1); box(x, 4.1, z, .9, .12, .2, '#2b2f3a'); glowBox(x + .35, 3.9, z, .4, .2, .3, '#fff1c2'); LAMPS.push([x + .35, z]); solid(x, z, .3, .3); }
   const shadeHex = (h, f) => '#' + new THREE.Color(h).multiplyScalar(f).getHexString();
@@ -287,6 +293,7 @@ export async function createVille(api) {
     road: noiseTex('#454952', ['#3c4048', '#4e525c', '#383b43', '#565b65'], null), pave: noiseTex('#c2c4ca', ['#b5b8bf', '#cfd1d6', '#aeb1b9', '#c9b99c'], null) };
   const TEX = { grass: ptex('grass'), sand: ptex('sand'), road: ptex('asphalt'), pave: ptex('pavers') }; /* (TEX0 : anciennes textures dessinées, gardées en secours) */
   function texPlane(tex, x, y, z, w, d, tile) { const t = tex.clone(); t.repeat.set(w / tile, d / tile); const nk = Object.keys(TEX).find(k => TEX[k] === tex), nm = nk && NTEX[nk] ? NTEX[nk].clone() : null; if (nm) nm.repeat.copy(t.repeat); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: t, normalMap: nm })); m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m; }
+  LV = 1; installLvHook();
   // 🏝️ les îles : sable tout autour, herbe à l'intérieur (formes dans public/ville_map.js)
   const inset = (P, d) => { const n = P.length, out = [], sg = area(P) > 0 ? -1 : 1; for (let i = 0; i < n; i++) { const a = P[(i - 1 + n) % n], b = P[(i + 1) % n], tx = b[0] - a[0], tz = b[1] - a[1], l = Math.hypot(tx, tz) || 1; out.push([P[i][0] - tz / l * d * sg, P[i][1] + tx / l * d * sg]); } return out; };
   function area(P) { let A = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) A += (P[j][0] + P[i][0]) * (P[j][1] - P[i][1]); return A; }
@@ -300,8 +307,10 @@ export async function createVille(api) {
   { const G = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); } 
   for (const g of GRID) { mapR(0, g, 172, 8, '#e9edf4'); mapR(g, 0, 8, 172, '#e9edf4'); } /* les rues elles-mêmes : réseau routier unifié plus bas */
   const BLOCKTYPE = { '1,0': 'pave', '1,1': 'pave', '0,1': 'pave', '2,1': 'pave', '2,0': 'pave', '3,1': 'pave' };
+  LV = 2; /* pavés des pâtés de maisons : arrivent avec le bourg */
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const cx = -60 + 40 * i, cz = -60 + 40 * j; box(cx, 0, cz, 31.8, .14, 31.8, '#c9ccd4'); texPlane(TEX.pave, cx, .142, cz, 31.8, 31.8, 4); box(cx, 0, cz, 27.2, .155, 27.2, '#8a8f99'); texPlane(BLOCKTYPE[`${i},${j}`] ? TEX.pave : TEX.grass, cx, .162, cz, 27, 27, BLOCKTYPE[`${i},${j}`] ? 3 : 9); }
   // trottoirs extérieurs (tour de ville)
+  LV = 1;
   const ROADNET = []; /* réseau routier (pour le GPS) */
   let VOLC_REF = null; /* relief du volcan (rempli quand le volcan est construit) : on peut le gravir */
   const groundY = (x, z) => { if (VOLC_REF) { const V = VOLCAN, dx = x - V.x, dz = z - V.z; if (dx * dx + dz * dz < (V.r * 1.35) ** 2) return Math.max(0, VOLC_REF.surf(x, z)); } const inX = Math.abs(x) < 84 && Math.abs(((x + 100) % 40 + 40) % 40 - 20) < 15.9, inZ = Math.abs(z) < 84 && Math.abs(((z + 100) % 40 + 40) % 40 - 20) < 15.9; return inX && inZ ? .16 : 0; };
@@ -321,19 +330,24 @@ export async function createVille(api) {
   for (const [x, z] of [[-27, -11], [-13, -11]]) { box(x, 0, z, 2.6, .5, .7, '#a8743f'); box(x, .5, z - .3, 2.6, .6, .12, '#a8743f'); solid(x, z, 2.6, .8); }
 
   // ---------------------------------------------------------------- banque + commissariat (2,1)
+  LV = 5; /* banque */
   building({ x: 13, z: -25, w: 12, d: 10, h: 7.5, col: '#e3cf9f', floors: 2, label: '🏦 Banque', mapCol: '#f2d98a', win: 'sew' });
   for (let i = 0; i < 4; i++) cyl(8.5 + i * 3, 0, -19.6, .32, 7.4, '#fffaf0'); sign('BANQUE', 13, 6.4, -19.9, 6, 1, 0, '#e3cf9f', '#5a3e12'); glowBox(13, 8, -20.2, 12.2, .25, .2, '#ffd84a');
   box(13, 0, -30.05, 1.6, 2.3, .12, '#3a3a3a'); // porte arrière
+  LV = 3; /* commissariat */
   building({ x: 28, z: -25, w: 10, d: 10, h: 6.5, col: '#f2f5fa', floors: 2, label: '👮 Commissariat', mapCol: '#bcd3ff', win: 'sew' });
   box(28, 4.6, -19.95, 10, .9, .1, '#2c4fa3'); sign('POLICE', 28, 5.05, -19.85, 5, .8, 0, '#2c4fa3', '#ffffff'); glowBox(26.6, 6.9, -21, .8, .3, .5, '#ff3b3b'); glowBox(29.4, 6.9, -21, .8, .3, .5, '#3b7bff');
   car(24, -12.5, '#f4f7ff', 0); car(31.5, -12.5, '#f4f7ff', 0); box(24, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3'); box(31.5, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3');
+  LV = 1;
   tree(8, -10); palm(17, -9);
 
   // ---------------------------------------------------------------- épicerie, marché et Ti Kafé (0,1)
+  LV = 2; /* épicerie */
   building({ x: -66, z: -25, w: 10, d: 8, h: 4.5, col: '#9fe0cb', floors: 1, label: '🛒 Épicerie', mapCol: '#9fe0cb', win: 'sew' });
   for (let i = 0; i < 8; i++) add('op', UNIT.box, -70.4 + i * 1.26, 3.6, -20.2, 1.26, .08, 2, i % 2 ? '#ffffff' : '#ff5c6c', 0, .35);
   sign('ÉPICERIE', -66, 4.15, -20.95, 6, .8, 0, '#2f8f73', '#ffffff'); box(-66, 0, -29.05, 1.5, 2.3, .12, '#3a3a3a');
   for (let i = 0; i < 4; i++) { box(-70 + i * 2.6, 0, -18.6, 1.8, .8, 1, '#a8743f'); ball(-70 + i * 2.6, 1, -18.6, .55, ['#ff9a2e', '#ffd84a', '#7ac943', '#e53945'][i], .55); } solid(-66, -18.6, 10, 1.2);
+  LV = 1; /* Ti Kafé, marché, petites annonces : dès le village */
   building({ x: -53, z: -25, w: 10, d: 8, h: 4.2, col: '#ffcf8a', floors: 1, label: '🍹 Ti Kafé', mapCol: '#ffcf8a', win: 'sew', roof: 'gable', roofCol: '#a0522d', rh: 1.8 });
   sign('TI KAFÉ', -53, 3.6, -20.95, 5, .9, 0, '#7a3e12', '#ffe9b0');
   for (const [x, z] of [[-56.5, -16.5], [-52, -16.5], [-47.5, -16.5]]) { cyl(x, 0, z, .7, .75, '#ffffff'); cyl(x, 0, z, .05, 2.6, '#888', 1); add('op', UNIT.cone4, x, 2.8, z, 2.8, .7, 2.8, '#ff5c8a'); solid(x, z, 1.4, 1.4); }
@@ -343,12 +357,14 @@ export async function createVille(api) {
   for (let i = 0; i < 5; i++) glowBox(ANNONCES[0] - .9 + i * .45, 1.2 + (i % 2) * .4, ANNONCES[1] - 2.06, .35, .45, .02, ['#ffffff', '#ffe9a8', '#cfe8ff'][i % 3]); solid(ANNONCES[0], ANNONCES[1] - 2.2, 2.6, .4);
   palm(-73, -8); palm(-47, -8); palm(-73, -32);
 
+  LV = 6; /* hôpital */
   // ---------------------------------------------------------------- hôpital (1,2)
   building({ x: -20, z: 16, w: 22, d: 12, h: 10.5, col: '#f6f8fb', floors: 3, label: '🏥 Hôpital', mapCol: '#ffd1d6', win: 'sewn' });
   box(-20, 0, 23, 8, .2, 3, '#e3e7ee'); box(-20, 3, 23.6, 8, .25, 3.4, '#ffffff'); for (const dx of [-3.7, 3.7]) cyl(-20 + dx, 0, 25, .12, 3, '#cfd6e0');
   box(-20, 8.2, 22.04, 1, 3, .1, '#e53945'); box(-20, 9.2, 22.05, 3, 1, .1, '#e53945'); sign('HÔPITAL', -20, 6.7, 22.08, 6, .9, 0, '#ffffff', '#c0283a');
   car(-30, 27, '#ffffff', 0); box(-30, 1.6, 27, 1, .2, 1.4, '#e53945'); tree(-9, 28); tree(-31, 9); tree(-9, 9);
 
+  LV = 4; /* garage + concession */
   // ---------------------------------------------------------------- garage + concession (2,0)
   building({ x: 13, z: -64, w: 12, d: 10, h: 5.5, col: '#8b93a6', floors: 1, label: '🔧 Garage', mapCol: '#b5bccb', win: 'ew' });
   box(13, 0, -58.95, 9, 4.2, .1, '#2a2e38'); box(13, 4.4, -58.9, 12, .9, .12, '#ff8a3d'); sign('GARAGE · MÉCANO', 13, 4.85, -58.8, 7, .75, 0, '#ff8a3d', '#1b1b2e');
@@ -357,6 +373,7 @@ export async function createVille(api) {
   glowBox(28, .2, -58.97, 9.4, 4.2, .1, '#9ccbe8'); sign('AUTO CARAÏBES', 28, 5.4, -58.8, 7, .8, 0, '#1b1b2e', '#ffd84a');
   car(24.5, -54, '#e53945', 0.5, 0, 'sportive'); car(31.5, -54, '#3b7bff', -0.5, 0, 'suv'); car(28, -50, '#ffd84a', 1.57, 0, 'citadine'); palm(7, -48); palm(33, -72);
 
+  LV = 2; /* port */
   // ---------------------------------------------------------------- port (3,1) + docks + ponton
   building({ x: 54, z: -25, w: 11, d: 12, h: 7, col: '#c96a3b', floors: 1, label: '📦 Entrepôt', mapCol: '#e0a07c', win: 'ew', roof: 'gable', roofCol: '#7d8597', rh: 1.6 });
   box(54, 0, -18.95, 6, 5, .1, '#5a3a24'); sign('ENTREPÔT 1', 54, 5.8, -18.9, 5, .8, 0, '#c96a3b', '#ffffff');
@@ -373,9 +390,12 @@ export async function createVille(api) {
   // camion de livraison
   { const x = 60, z = -11; box(x, .5, z, 2.4, 2.6, 5.5, '#ffffff'); box(x, .5, z + 3.6, 2.3, 1.8, 1.8, '#e53945'); glowBox(x, 1.6, z + 4.51, 2, .7, .04, '#9ccbe8'); for (const [dx, dz] of [[-1.2, -1.8], [1.2, -1.8], [-1.2, 3.4], [1.2, 3.4]]) add('op', UNIT.cyl, x + dx, .45, z + dz, .9, .32, .9, '#151515', 0, 0, Math.PI / 2); sign('LIVRAISONS DE L\'ÎLE', x - 1.22, 2.3, z - .6, 4.6, .8, -Math.PI / 2, '#ffffff', '#c0392b'); solid(x, z + 1, 2.6, 8); }
   building({ x: 70.8, z: -10, w: 8, d: 6, h: 3.4, col: '#e8e2d4', floors: 1, label: '⚓ Capitainerie', mapCol: '#e8e2d4', win: 'sew' }); sign('CAPITAINERIE', 70.8, 3, -6.94, 5, .6, 0, '#e8e2d4', '#2c4fa3');
+  LV = 4;
   for (let i = 0; i < 4; i++) car(47 + i * 3.2, -9.5, CAR_PARK[i], Math.PI / 2);
+  LV = 1; /* ponton des pêcheurs : dès le village */
   box(112, -.5, -20, 24, .55, 5, '#a8743f'); mapR(112, -20, 24, 5, '#c9a06a'); for (let x = 101; x <= 123; x += 3) for (const dz of [-2.3, 2.3]) cyl(x, -2.5, -20 + dz, .18, 3, '#6b4420');
   const BOATS = [];
+  LV = 3; /* parc */
   // ---------------------------------------------------------------- parc (2,2)
    mapR(20, 20, 27, 27, '#98e08e');
   box(20, .2, 20, 27, .01, 2.4, '#e8d6a8'); box(20, .201, 20, 2.4, .01, 27, '#e8d6a8');
@@ -383,12 +403,14 @@ export async function createVille(api) {
   for (const [x, z] of [[10, 10], [30, 11], [11, 30], [29, 30], [8, 20], [32, 22]]) tree(x, z, 1 + R() * .3);
   for (const [x, z, ry] of [[14, 24, 0], [26, 16, 0], [16, 13.5, Math.PI / 2]]) { box(x, 0, z, 2.6, .5, .7, '#a8743f', ry); solid(x, z, 2.6, 2.6); }
   for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; ball(20 + Math.cos(a) * 5, .35, 20 + Math.sin(a) * 5, .4, ['#ff5c8a', '#ffd84a', '#ff8a3d', '#c06bff'][i % 4], .7); }
+  LV = 5; /* stade */
   // ---------------------------------------------------------------- stade (3,2)
   texPlane(TEX.grass, 60, .17, 20, 27, 27, 5); mapR(60, 20, 27, 27, '#5fbf5f'); box(60, .2, 20, 24, .01, 16, '#57b957');
   for (const [x, z, w, d] of [[60, 12, 24, .2], [60, 28, 24, .2], [48, 20, .2, 16], [72, 20, .2, 16], [60, 20, .2, 16]]) box(x, .21, z, w, .01, d, '#ffffff');
   for (const gx of [48.3, 71.7]) { box(gx, 0, 18.2, .15, 2.4, .15, '#fff'); box(gx, 0, 21.8, .15, 2.4, .15, '#fff'); box(gx, 2.3, 20, .15, .15, 3.7, '#fff'); }
   for (let k = 0; k < 3; k++) box(60, 0, 31.2 + k * .9, 24, .6 + k * .6, .9, ['#3b7bff', '#ffffff', '#3b7bff'][k]); solid(60, 32.5, 24, 3);
   ball(62, .4, 21, .35, '#ffffff');
+  LV = 3; /* cases du centre */
   // ---------------------------------------------------------------- quartiers résidentiels : cases créoles
   const HOUSES = [];
   const WALLS = ['#ffe1a8', '#b8e6ff', '#ffc2d1', '#c9f2c2', '#fff3b0', '#e3d0ff', '#ffd6a5'], ROOFS = ['#c2453f', '#2f7d8c', '#3f8f4a', '#b5552b', '#5b4a9e'];
@@ -403,11 +425,13 @@ export async function createVille(api) {
       glowBox(x + w / 2 + .03, 1, z, .06, 1.1, 1.3, '#9ccbe8'); glowBox(x - w / 2 - .03, 1, z, .06, 1.1, 1.3, '#9ccbe8');
       if (R() < .6) palm(x + (dx > 0 ? 4.6 : -4.6), z - 2.5, 5 + R() * 2); });
   });
+  LV = 1;
   // 🏝️ île des Flamboyants (habitation) : tous les terrains à bâtir, rues, parc, pont
   LOTS.forEach((l, k) => { HOUSES.push({ ...l, wc: l.beach ? ['#fff3d6', '#bfe9ff', '#ffd6e0', '#d8f5c8', '#fff0b3', '#e3d0ff'][k % 6] : WALLS[k % WALLS.length], rc: l.beach ? '#3fb6c9' : ROOFS[k % ROOFS.length] }); mapR(l.cx, l.cz, l.beach ? 13 : 12, l.beach ? 13 : 12, l.beach ? '#f2d9a0' : '#d9c79a'); });
   // 🛣️ routes courbes (boucle des Flamboyants, bretelle du pont, corniche du Centre) : ruban de bitume, lignes, lampadaires
   const CURV = CURVES.map(C => { const P = C.pts, n = P.length, L = [], cum = [0]; const m = C.closed ? n : n - 1; for (let i = 0; i < m; i++) { const a = P[i], b = P[(i + 1) % n]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); } return { ...C, cum }; });
   const nearRoad = (x, z, m) => CURV.some(C => C.pts.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < (m + C.w / 2) ** 2));
+  const RDM = {}; /* matériaux des routes : bitume à partir du niveau 2, chemin de terre avant */
   const ROADM = (() => { const t = TEX.road.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; return new THREE.MeshLambertMaterial({ map: t, normalMap: NTEX.road, normalScale: new THREE.Vector2(.7, .7) }); })();
   function ribbon(C, o0, o1, y, mtl, uv) { const P = C.pts, n = P.length, pos = [], uvs = [], idx = [], cnt = C.closed ? n + 1 : n;
     for (let i = 0; i < cnt; i++) { const p = P[i % n], a = P[Math.max(0, (C.closed ? i - 1 + n : i - 1)) % n] || p, b = P[Math.min(C.closed ? i + 1 : n - 1, i + 1) % n], tx = b[0] - a[0], tz = b[1] - a[1], l = Math.hypot(tx, tz) || 1, nx = -tz / l, nz = tx / l;
@@ -418,7 +442,7 @@ export async function createVille(api) {
   // 🛣️ RÉSEAU ROUTIER UNIFIÉ : rues du centre (quadrillage), routes courbes, raccords, route du circuit.
   //    Carrefours détectés automatiquement : plaque de bitume, marquages et trottoirs coupés proprement,
   //    passages piétons en ville, ligne « cédez le passage » sur la route secondaire. Marquages blancs (normes françaises).
-  { const LINEM = new THREE.MeshLambertMaterial({ color: '#ecebe6', side: THREE.DoubleSide });
+  { const LINEM = new THREE.MeshLambertMaterial({ color: '#ecebe6', side: THREE.DoubleSide }); RDM.line = LINEM;
     const resample = (P, closed, st) => { const out = [], n = P.length, m = closed ? n : n - 1; for (let i = 0; i < m; i++) { const a = P[i], b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.round(l / st)); for (let q = 0; q < k; q++) out.push([a[0] + (b[0] - a[0]) * q / k, a[1] + (b[1] - a[1]) * q / k]); } if (!closed) out.push(P[n - 1]); return out; };
     const NET = ROADNET;
     const addRoad = (P, closed, w, town, edge) => { const pts = resample(P, closed, 1.5), cum = [0]; for (let i = 1; i < pts.length + (closed ? 1 : 0); i++) { const a = pts[i - 1], b = pts[i % pts.length]; cum.push(cum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); } NET.push({ pts, closed, w, town, edge, cum }); };
@@ -447,9 +471,10 @@ export async function createVille(api) {
         for (let q = 0; q < run.length; q++) { const c = R.cum[run[q]] ?? 0, on = (c % per) < dl; if (on && i0 === null) i0 = q; if ((!on || q === run.length - 1) && i0 !== null) { if (q - i0 >= 1) strip(R, run.slice(i0, q + 1), -.08, .08, .057, LINEM); i0 = null; } } }
       if (R.edge) for (const run of runs(R, 0)) for (const sd of [-1, 1]) { strip(R, run, sd * (R.w / 2 + .18), sd * (R.w / 2 + 1.15), .09, PAVEM); strip(R, run, sd * R.w / 2, sd * (R.w / 2 + .2), .13, CURBM); } });
     for (const [mtl, list] of BK) { const m = new THREE.Mesh(mergeGeometries(list), mtl); m.receiveShadow = true; scene.add(m); }
-    const plateM = (() => { const t = TEX.road.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 6, 1 / 6); const n = NTEX.road.clone(); n.repeat.set(1 / 6, 1 / 6); return new THREE.MeshLambertMaterial({ map: t, normalMap: n, normalScale: new THREE.Vector2(.7, .7) }); })();
+    const plateM = (() => { const t = TEX.road.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 6, 1 / 6); const n = NTEX.road.clone(); n.repeat.set(1 / 6, 1 / 6); return new THREE.MeshLambertMaterial({ map: t, normalMap: n, normalScale: new THREE.Vector2(.7, .7) }); })(); RDM.plate = plateM;
     const hull = P => { P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = []; for (const p of P) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (const p of P.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } return lo.slice(0, -1).concat(up.slice(0, -1)); };
     const PLATES = [];
+    LV = 2; /* passages piétons et cédez-le-passage */
     for (const j of J) { const corners = [], arms = [];
       for (const R of j.roads) { const [, ci] = near(R, j.x, j.z); for (const sg of [-1, 1]) { /* chaque branche du carrefour */ let i = ci; const n = R.pts.length; let ok = false;
           for (let s2 = 0; s2 < 40; s2++) { i += sg; if (R.closed) i = (i + n) % n; else if (i < 0 || i >= n) break; const p = R.pts[i]; if (Math.hypot(p[0] - j.x, p[1] - j.z) > j.R) { ok = true; break; } }
@@ -465,13 +490,17 @@ export async function createVille(api) {
       const geos = [new THREE.CircleGeometry(Math.max(...[...j.roads].map(r => r.w)) / 2 + .1, 24)];
       for (let q = 0; q + 1 < corners.length; q += 2) { const [a, b] = [corners[q], corners[q + 1]], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, ux = j.x - mx, uz = j.z - mz; const sh = new THREE.Shape(); [a, b, [b[0] + ux, b[1] + uz], [a[0] + ux, a[1] + uz]].forEach(([x, z], i) => i ? sh.lineTo(x - j.x, -(z - j.z)) : sh.moveTo(x - j.x, -(z - j.z))); sh.closePath(); geos.push(new THREE.ShapeGeometry(sh)); }
       for (const gg of geos) PLATES.push(gg.rotateX(-Math.PI / 2).translate(j.x, .05, j.z)); }
+    LV = 1;
     { const m = new THREE.Mesh(mergeGeometries(PLATES.map(g => g.index ? g.toNonIndexed() : g)), plateM); m.receiveShadow = true; scene.add(m); }
   }
+  LV = 3; /* lampadaires des routes courbes */
   for (const C of CURV) { const P = C.pts, n = P.length;
     let lacc = 0; for (let i = 0; i < (C.closed ? n : n - 1); i++) { const a = P[i], b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); lacc += l; if (lacc < 22) continue; const tx = (b[0] - a[0]) / (l || 1), tz = (b[1] - a[1]) / (l || 1);
       for (const sd of [1, -1]) { const x = a[0] - tz * sd * (C.w / 2 + .7), z = a[1] + tx * sd * (C.w / 2 + .7); if (!onLand(x, z) || HOUSES.some(h => Math.hypot(h.cx - x, h.cz - z) < 8.6) || nearRoad(x, z, -1.5) || ROADNET.some(R => R.pts.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < (R.w / 2 + .3) ** 2))) continue; lamp(x, z); lacc = 0; break; } } }
+  LV = 7; /* terrains de plage */
   // sable sous les terrains de plage
   for (const h of HOUSES) if (h.beach) { const t = TEX.sand.clone(); t.repeat.set(1.6, 1.6); const m = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: t })); m.position.set(h.cx, -.002, h.cz); m.rotation.y = h.rot; scene.add(m); }
+  LV = 1;
   // ⛰️ « La Soufrière » : vrai volcan antillais — large base couverte de forêt tropicale, savane d'altitude, dôme de lave
   //    nu et raide au sommet (roche grise et ocre, soufre jaune), fumerolles qui fument et chapeau de nuages
   const VOLC_H = (() => { const V = VOLCAN, H = V.h * .72 + 4, rad = a => V.r * 1.2 * (1 + .05 * Math.sin(a * 3 + 1) + .03 * Math.sin(a * 7 + 2) + .015 * Math.sin(a * 13)); /* base large (piémont) qui s'arrête avant la route du Tour du Volcan */
@@ -539,6 +568,7 @@ export async function createVille(api) {
        puis chemin caillouteux qui grimpe en lacets (marches en bois, Grande Faille), plateau sommital, abri et sommet « La Découverte » (1467 m).
        Balisage PR jaune de la FFRandonnée (rectangle jaune = bonne direction, flèche = changement de direction), poteaux directionnels à lames jaune d'or,
        panneau de départ, balises de secours numérotées, barrières et panneaux « gaz toxiques » autour des gouffres. */
+    LV = 6; /* sentier et parking des Bains Jaunes */
     { const a0 = .35, N = 900, pts = [], hy = (x, z) => Math.max(0, VH.surf(x, z)), at = u => pts[Math.min(N, Math.max(0, Math.round(u * N)))];
       for (let k = 0; k <= N; k++) { const u = k / N, t = .94 - u * .89, /* départ au pied du piémont, avant la route */ a = a0 + u * Math.PI * 2.3 + Math.sin(u * 40) * .05 * (1 - u); pts.push([V.x + Math.cos(a) * VH.rad(a) * t, V.z + Math.sin(a) * VH.rad(a) * t]); }
       const dirAt = i => { const q = pts[Math.min(N, i + 1)], r = pts[Math.max(0, i - 1)], l = Math.hypot(q[0] - r[0], q[1] - r[1]) || 1; return [(q[0] - r[0]) / l, (q[1] - r[1]) / l]; };
@@ -564,6 +594,7 @@ export async function createVille(api) {
           let yy = H * .26; for (const [t, sz, wt] of L2) { fitText(G, t, W * .92, H * sz, wt); G.fillText(t, W * .04, yy); yy += H * (sz + .028); } }, px + Math.sin(pr) * .05, 1.55, pz + Math.cos(pr) * .05, 1.6, 1.1, pr, 512);
         box(px - Math.sin(pr) * .02, .95, pz - Math.cos(pr) * .02, 1.7, 1.2, .04, '#4a3322', pr); } /* dos du panneau */
       } } /* (sentier sans objets sur les pentes : seulement le chemin, le parking et le panneau de départ) */
+  LV = 1;
   function stepSteam(t) { for (const sp of STEAM) { const u = sp.userData; if (u.cloud) { const a = u.a + t * u.w; if (u.o0 === undefined) u.o0 = sp.material.opacity; const dS = Math.hypot(me.x - VOLCAN.x, me.z - VOLCAN.z); sp.material.opacity = u.o0 * Math.min(1, Math.max(.12, (dS - 15) / 45)); /* on voit quand même le sommet quand on y est */ sp.position.set(VOLCAN.x + Math.cos(a) * u.r, u.y + Math.sin(t * .2 + u.a) * .8, VOLCAN.z + Math.sin(a) * u.r); continue; }
     const f = (u.ph + t * u.sp) % 1, s = 2 + f * 7; sp.position.set(u.bx + f * 7 + Math.sin(t * .7 + u.ph * 9) * .8, u.by + .5 + f * 16, u.bz + f * 2); sp.scale.set(s, s, 1); sp.material.opacity = Math.min(1, f * 6) * (1 - f) * .5; } }
   // croix au bout de la pointe de l'est
@@ -572,18 +603,23 @@ export async function createVille(api) {
 
   LABELS.push([-190, 30, '🏘️ Quartier des Flamboyants']); LABELS.push([-200, 76, '🏠 boulevard du Lagon']); LABELS.push([-196, -60, '🏠 rue des Flamboyants']); LABELS.push([-440, 100, '🏖️ Plage des Raisins-Clairs']); LABELS.push([0, -60, '🏙️ Centre-ville']); LABELS.push([-200, 132, '🐠 Lagon et récif']); LABELS.push([-205, -106, '🌿 Mangrove']); LABELS.push([-370, -98, '🛣️ Tour du Volcan']);
   // ---------------------------------------------------------------- quartier commerçant (1,0) : Mode Caraïbes, agence immobilière, station-service
+  LV = 2; /* Mode Caraïbes */
   building({ x: -28, z: -52, w: 10, d: 8, h: 5, col: '#ff8fb1', floors: 1, label: '👕 Mode Caraïbes', mapCol: '#ffb3c8', win: 'ew' });
   glowBox(-28, .2, -47.97, 8.4, 3.6, .1, '#bfe6ff'); sign('MODE CARAÏBES', -28, 4.4, -47.85, 7, .9, 0, '#2b1b3b', '#ffd84a');
   for (let i = 0; i < 3; i++) { const x = -31 + i * 3; cyl(x, .2, -48.6, .06, 1.6, '#888', 1); ball(x, 2, -48.6, .3, '#c58c5c'); box(x, .9, -48.6, .7, .9, .4, ['#e53945', '#ffd84a', '#3b7bff'][i]); }
+  LV = 3; /* agence immobilière */
   building({ x: -13, z: -52, w: 8, d: 8, h: 5.5, col: '#cfe7f5', floors: 2, label: '🏠 Agence immobilière', mapCol: '#cfe7f5', win: 'sew' }); sign('AGENCE IMMOBILIÈRE', -13, 4.9, -47.85, 6, .7, 0, '#1f4f7a', '#ffffff');
   // station-service, à l'arrière du pâté (côté rue nord)
+  LV = 4; /* station-service */
   box(-20, .15, -70, 12, .05, 7, '#8a8f99'); for (const [dx, dz] of [[-5, -2.5], [5, -2.5], [-5, 2.5], [5, 2.5]]) cyl(-20 + dx, .2, -70 + dz, .2, 4.4, '#e8e8e8', 1);
   box(-20, 4.6, -70, 13, .6, 8, '#e53945'); box(-20, 4.5, -70, 13.2, .15, 8.2, '#ffffff'); sign('⛽ STATION', -20, 4.9, -65.95, 4, .55, 0, '#e53945', '#ffffff');
   for (const dx of [-2.2, 2.2]) { box(-20 + dx, .2, -71, .9, 1.7, .6, '#f4f4f4'); glowBox(-20 + dx, 1.2, -70.69, .6, .35, .03, '#7fe3a0'); box(-20 + dx, .2, -71, 1.2, .2, 1.2, '#c9ccd4'); solid(-20 + dx, -71, 1, .8); }
   box(-29, .15, -68, 5, 3, 5, '#f4f1ea'); glowBox(-29, .4, -65.47, 3.6, 2, .05, '#bfe6ff'); sign('BOUTIQUE', -29, 2.6, -65.4, 3, .45, 0, '#e53945', '#ffffff'); solid(-29, -68, 5, 5); mapR(-20, -70, 13, 8, '#ffd0d0'); LABELS.push([-20, -71, '⛽ Station']);
+  LV = 2; /* food trucks */
   // stands : 3 étals du marché (déjà construits) + 3 food trucks sur la plage
   for (const [k, e, n, x, z] of STANDS.slice(3)) { box(x, 0, z + 2.6, 5, 2.6, 2.4, ['#ffffff', '#ffd84a', '#7fd6ff'][STANDS.findIndex(q => q[0] === k) - 3]); box(x, 2.6, z + 2.6, 5.1, .6, 2.5, '#e53945');
     add('op', UNIT.box, x, 2.2, z + 1.2, 5, .08, 1.3, '#ff5c8a', 0, .3); glowBox(x, 1, z + 1.39, 3.4, 1.2, .05, '#ffe9a8'); for (const dx of [-1.6, 1.6]) add('op', UNIT.cyl, x + dx, .4, z + 3.6, .8, .3, .8, '#151515', 0, 0, Math.PI / 2); solid(x, z + 2.6, 5, 2.4); }
+  LV = 1;
   // ---------------------------------------------------------------- végétation tropicale : hibiscus, bougainvilliers, bananiers
   function hibiscus(x, z, s2 = 1) { if (MODELS.trees) { TREES.push([x, z, s2 * 1.1, R() < .7 ? 'bushF' : 'bush', R() * 6.28]); solid(x, z, 1.2 * s2, 1.2 * s2); return; } const fl = ['#ff3b5c', '#ff8a3d', '#ffd84a', '#ff5cc8', '#ffffff'][Math.floor(R() * 5)]; ball(x, .5 * s2, z, .7 * s2, '#2f8f3a', .8); ball(x + .45 * s2, .55 * s2, z + .2, .5 * s2, '#3a9e42', .8); ball(x - .4 * s2, .45 * s2, z - .2, .45 * s2, '#2a7f34', .8);
     for (let i = 0; i < 7; i++) { const a = i * 2.4, rr = .55 * s2; ball(x + Math.cos(a) * rr, .45 * s2 + (i % 3) * .2 * s2, z + Math.sin(a) * rr, .13 * s2, fl); } solid(x, z, 1.2 * s2, 1.2 * s2); }
@@ -594,6 +630,7 @@ export async function createVille(api) {
   for (const [x, z] of [[11, 26], [29, 13], [24, 31], [8, 14], [-31, 33], [-9, 33]]) hibiscus(x, z, 1.1);
   for (let t = -95; t <= 95; t += 19) { banana(t + 4, 89.5, 2.8 + R()); hibiscus(t - 3, 89, .9); }
   for (const [x, z] of [[-32, -8], [-8, -32], [-74, -14], [-45, -14], [6, -8], [33, -33]]) hibiscus(x, z, .85);
+  LV = 5; /* mobilier urbain, parkings */
   // ---------------------------------------------------------------- mobilier urbain
   function planter(x, z) { box(x, .14, z, 1.4, .6, 1.4, '#9a9fa8'); box(x, .74, z, 1.2, .05, 1.2, '#5a3a24'); tree(x, z, .55, R() < .5 ? 'flamboyant' : 'mango'); }
   function bin(x, z) { cyl(x, .14, z, .3, .9, '#2f7d4a', 1); cyl(x, 1.04, z, .33, .08, '#25603a', 1); solid(x, z, .6, .6); }
@@ -604,13 +641,17 @@ export async function createVille(api) {
   // parking de l'hôpital et du garage
   for (let i = 0; i < 4; i++) { car(-29 + i * 3.2, 30.5, CAR_PARK[(i + 3) % 8], Math.PI / 2); box(-30.6 + i * 3.2, .17, 30.5, .1, .01, 4.6, '#ffffff'); }
   for (let i = 0; i < 3; i++) car(6 + i * 3.2, -48.5, CAR_PARK[(i + 5) % 8], Math.PI / 2);
+  LV = 3; /* lampadaires du centre */
   // ---------------------------------------------------------------- lampadaires le long des rues
   for (const g of GRID) for (let t = -70; t <= 70; t += 20) { lamp(t, g - 5.4); lamp(g + 5.4, t); }
+  LV = 1;
   // ---------------------------------------------------------------- plage, palmiers du bord de mer, phare
   for (let t = -100; t <= 100; t += 9) { palm(t + R() * 3, 96 + R() * 5); { const px = -98 - R() * 4, pz = t + R() * 3; if (Math.abs(pz) > 8) palm(px, pz); } if (t < -45 || t > 5) palm(t + R() * 3, -98 - R() * 4); if (t > 10 || t < -45) palm(98 + R() * 4, t + R() * 3); }
   for (let i = 0; i < GRASSP.ile.length; i += 9) { const [x, z] = GRASSP.ile[i]; if (!HOUSES.some(h => Math.abs(x - h.cx) < 8 && Math.abs(z - h.cz) < 8) && !nearRoad(x, z, 3)) palm(x, z, 6 + R() * 2.5); }
+  LV = 7; /* plage aménagée */
   for (let i = 0; i < 10; i++) { const x = -70 + i * 15, z = 100; box(x, 0, z, 1, .35, 2.2, '#ffffff', .3); cyl(x + 1.4, 0, z - .4, .05, 2.4, '#888', 1); add('op', UNIT.cone4, x + 1.4, 2.5, z - .4, 3, .6, 3, ['#ff5c8a', '#ffd84a', '#4fc3ff', '#3bd16f'][i % 4]); }
   box(-30, 0, 101, 2.4, 3, 2.4, '#ffffff'); box(-30, 3, 101, 3, .3, 3, '#e53945'); solid(-30, 101, 2.4, 2.4);
+  LV = 1;
   cyl(100, 0, 100, 2.4, 3, '#ffffff'); for (let k = 0; k < 5; k++) cyl(100, 3 + k * 2.4, 100, 2 - k * .2, 2.4, k % 2 ? '#e53945' : '#ffffff'); glowBox(100, 15, 100, 1.6, 1.4, 1.6, '#ffe9a8'); cyl(100, 16.4, 100, 1.2, .6, '#e53945'); solid(100, 100, 4.8, 4.8); LABELS.push([100, 100, '🗼 Phare']);
   LABELS.push([10, 100, '🏖️ Plage']); LABELS.push([112, -26, '🎣 Ponton']); LABELS.push([95, -36, '⚓ Port']); LABELS.push([60, 20, '⚽ Stade']); LABELS.push([20, 26, '🌳 Parc']);
 
@@ -619,6 +660,7 @@ export async function createVille(api) {
   const CIRC = (() => { const P = [[0, -142], [40, -142], [58, -150], [62, -168], [50, -181], [32, -178], [19, -189], [27, -204], [10, -213], [-28, -214], [-54, -206], [-62, -188], [-51, -171], [-31, -167], [-40, -151], [-24, -142]];
     const curve = new THREE.CatmullRomCurve3(P.map(([x, z]) => new THREE.Vector3(x + CX, 0, z + CZ)), true, 'centripetal'); const N = 480, pts = curve.getSpacedPoints(N).slice(0, N).map(v => [v.x, v.z]);
     let L = 0; for (let i = 0; i < N; i++) { const a = pts[i], b = pts[(i + 1) % N]; L += Math.hypot(b[0] - a[0], b[1] - a[1]); } return { pts, N, L, W: 11 }; })();
+  LV = 8; /* circuit des Alizés */
   { const C = CIRC, pos = [], col = [], idx = [], cA = new THREE.Color('#3c4048'), cR = new THREE.Color('#e53945'), cW = new THREE.Color('#f4f4f4'), cL = new THREE.Color('#e9e9e9');
     const push = (x, y, z, c) => { pos.push(x, y, z); col.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
     // bandes : [décalage intérieur, décalage extérieur, couleur] (vers l'extérieur de chaque côté)
@@ -642,6 +684,7 @@ export async function createVille(api) {
       if (Math.abs(x - CX) > 72 || z < CZ - 218 || z > CZ - 122) continue; for (let r = 0; r < 2; r++) cyl(x, r * .32, z, .42, .32, r % 2 ? '#e53945' : '#1b1b1b'); }
     for (let t = -70; t <= 70; t += 14) palm(CX + t + R() * 3, CZ - 217 - R() * 2, 5 + R() * 2);
     LABELS.push([CX, CZ - 178, '🏁 Circuit']); }
+  LV = 4; /* maisons des voisins */
   // 🏘️ quartiers vivants (PC) : cases créoles et villas des voisins le long des rues qui tournent — pas de quadrillage,
   //    retraits et orientations un peu irréguliers comme dans un vrai quartier antillais
   if (MODELS.houses && PC) { let parkedN = 0; const G = GRASSP.ile, V = VOLCAN, placed = [], TY = ['case3', 'case3', 'case4', 'case4', 'maison5', 'villa6', 'villa7'];
@@ -665,10 +708,12 @@ export async function createVille(api) {
     /* un maillage par zone de 80 m : seules les zones à l'écran sont dessinées */ const cells = {}, saved = PARTS.op, HMAT = new THREE.MeshLambertMaterial({ vertexColors: true });
     for (const q of placed) { const key = Math.floor(q[0] / 80) + ',' + Math.floor(q[1] / 80); (cells[key] = cells[key] || []).push(q); }
     for (const list of Object.values(cells)) { PARTS.op = []; for (const [x, z, ty, rot, tint] of list) houseModel(ty, x, z, tint, rot); const m = new THREE.Mesh(merge(PARTS.op), HMAT); m.castShadow = m.receiveShadow = true; scene.add(m); } PARTS.op = saved; }
+  LV = 1;
   // 🍌 bananeraie (champ de bananiers en rangs) dans le grand terrain libre au cœur du quartier, comme dans les mornes de Basse-Terre
   if (PC) { let n = 0; for (let gx = -232; gx <= -168; gx += 4.2) for (let gz = -48; gz <= -14; gz += 4.2) { const x = gx + (R() - .5) * 1.2, z = gz + (R() - .5) * 1.2; if (nearRoad(x, z, 4) || COLL.some(c => x + 1.5 > c[0] && x - 1.5 < c[2] && z + 1.5 > c[1] && z - 1.5 < c[3]) || n > 90) continue; n++;
       TREES.push([x, z, .85 + R() * .35, MODELS.trees ? 'banana' : 'bush', R() * 6.28]); solid(x, z, .5, .5); }
     if (n) LABELS.push([-200, -32, '🍌 Bananeraie']); }
+  LV = 5; /* panneaux, abribus, plaques de rue */
   // 🪧 signalisation à la française (code de la route) : panneaux de direction en flèche (blanc = local, marron = touristique),
   //    panneaux de confirmation après les carrefours, entrée/sortie d'agglomération « LES ALIZÉS » (EB10/EB20)
   dirSign(-94, 13, 0, [['Flamboyants · Tour du Volcan', -1, 'w'], ['La Soufrière', -1, 'b']]);
@@ -692,6 +737,7 @@ export async function createVille(api) {
   for (const [x, z, ry, t] of [[-124, 14, -Math.PI / 2, 'Rue des Flamboyants'], [-112, -6, Math.PI / 2, 'Route des Flamboyants'], [-104, 76, Math.PI, 'Boulevard du Lagon'], [-288, -14, Math.PI / 2, 'Route du Tour du Volcan'], [94, 50, -Math.PI / 2, 'Route de la Pointe'], [-258, -14, Math.PI / 2, 'Rue des Flamboyants']]) {
     cyl(x, 0, z, .04, 2.45, '#a9adb3'); box(x - Math.sin(ry) * .01, 2.09, z - Math.cos(ry) * .01, 1.32, .34, .02, '#8f949b', ry); plate((g, W, H) => { g.fillStyle = '#1f4e9c'; g.fillRect(0, 0, W, H); g.strokeStyle = '#fff'; g.lineWidth = H * .07; g.strokeRect(H * .08, H * .08, W - H * .16, H - H * .16); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; fitText(g, t, W * .86, H * .46, 800); g.fillText(t, W / 2, H / 2 + 1); }, x + Math.sin(ry) * .05, 2.25, z + Math.cos(ry) * .05, 1.3, .32, ry, 256); }
   townSign('LES ALIZÉS', -122, 10, -Math.PI / 2); townSign('LES ALIZÉS', -118, 91, -Math.PI / 2); townSign('LES ALIZÉS', 121, 44, Math.PI / 2);
+  LV = 1;
   // 🌳 végétation : forêt autour du volcan, bosquets et buissons dans les grands espaces vides des Flamboyants
   { const V = VOLCAN, okSpot = (x, z, m) => onLand(x, z) && inPoly(GRASSP.ile, x, z) && !nearRoad(x, z, m) && !HOUSES.some(h => Math.hypot(h.cx - x, h.cz - z) < 10) && !COLL.some(c => x > c[0] - 1 && x < c[2] + 1 && z > c[1] - 1 && z < c[3] + 1);
     for (let k = 0; k < (PC ? 2600 : 900) && TREES.length < (PC ? 1000 : 340); k++) { const x = -480 + R() * 370, z = -118 + R() * 236; const dv = Math.hypot(x - V.x, z - V.z); if (dv < V.r * 1.2) continue; /* le volcan a sa propre forêt */ const dense = dv < V.r * 1.2 + 14 ? .55 : .28; if (R() > dense || !okSpot(x, z, 3)) continue;
@@ -709,7 +755,11 @@ export async function createVille(api) {
   function merge(list) { let n = 0; for (const g of list) n += g.attributes.position.count; const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let o = 0;
     for (const g of list) { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); }
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('color', new THREE.BufferAttribute(C, 3)); G.computeBoundingSphere(); return G; }
-  const city = new THREE.Mesh(merge(PARTS.op), new THREE.MeshLambertMaterial({ vertexColors: true })); city.castShadow = city.receiveShadow = true; scene.add(city);
+  LV = 1; scene.add = _sceneAdd;
+  const byLv = list => { const o = {}; for (const g of list) { const t = g.userData.lv || 1; (o[t] = o[t] || []).push(g); } return o; };
+  const CITYMAT = new THREE.MeshLambertMaterial({ vertexColors: true }), CITYP = byLv(PARTS.op);
+  const city = new THREE.Mesh(merge(CITYP[1] || []), CITYMAT); city.castShadow = city.receiveShadow = true; scene.add(city);
+  for (const [t, list] of Object.entries(CITYP)) if (+t !== 1) { const m = new THREE.Mesh(merge(list), CITYMAT); m.castShadow = m.receiveShadow = true; m.userData.lv = +t; LVM.push(m); scene.add(m); }
   /* 🌬️ vent dans la végétation (d'après GPU Gems 3, ch. 16 « Crysis ») : flexion principale qui croît avec la hauteur (pied fixe),
      phase différente par arbre, frémissement des feuilles en haut. Calculé dans le shader : aucun coût processeur. */
   const WIND = { value: 0 };
@@ -738,11 +788,22 @@ export async function createVille(api) {
     variants.forEach((g, v) => { const list = PALMS.filter((_, i) => i % variants.length === v); const im = new THREE.InstancedMesh(g, pm, list.length);
       list.forEach(([x, z, h], i) => { const sc = h / 7.5; _q.setFromEuler(_e.set(0, R() * 6.28, 0)); _m.compose(new THREE.Vector3(x, groundY(x, z), z), _q, new THREE.Vector3(sc, sc, sc)); im.setMatrixAt(i, _m); });
       im.castShadow = true; im.receiveShadow = true; scene.add(im); }); }
-  const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: '#ffffff' }); const glow = new THREE.Mesh(merge(PARTS.glow), glowMat); scene.add(glow);
+  const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: '#ffffff' }), GLOWP = byLv(PARTS.glow); const glow = new THREE.Mesh(merge(GLOWP[1] || []), glowMat); scene.add(glow);
+  for (const [t, list] of Object.entries(GLOWP)) if (+t !== 1) { const m = new THREE.Mesh(merge(list), glowMat); m.userData.lv = +t; LVM.push(m); scene.add(m); }
   // halos des lampadaires (visibles la nuit)
   const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const r = g.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, 'rgba(255,190,90,.75)'); r.addColorStop(.5, 'rgba(255,170,70,.25)'); r.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
   const halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }), LAMPS.length);
   LAMPS.forEach(([x, z], i) => { _m.makeTranslation(x, .25, z); halos.setMatrixAt(i, _m); }); scene.add(halos);
+  // 🏗️ la ville affichée selon son niveau : bâtiments et objets par niveau, chemins de terre au village, bitume ensuite
+  const dirtTex = rep => { const t = TEX.sand.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.needsUpdate = true; return t; };
+  function applyCity(n, force) { n = Math.max(1, Math.min(8, n | 0 || 1)); if (n === CL && !force) return; CL = n;
+    for (const G of Object.values(LVG)) G.visible = lvOk(G.userData.lv, n); for (const m of LVM) m.visible = lvOk(m.userData.lv, n);
+    const paved = n >= 2; if (!RDM.asph) { RDM.asph = ROADM.map; RDM.dirt = dirtTex(1); RDM.rn = ROADM.normalMap; if (RDM.plate) { RDM.pasph = RDM.plate.map; RDM.pdirt = dirtTex(1 / 6); RDM.pn = RDM.plate.normalMap; } }
+    ROADM.map = paved ? RDM.asph : RDM.dirt; ROADM.normalMap = paved ? RDM.rn : null; ROADM.color.set(paved ? '#ffffff' : '#b08458'); ROADM.needsUpdate = true;
+    if (RDM.plate) { RDM.plate.map = paved ? RDM.pasph : RDM.pdirt; RDM.plate.normalMap = paved ? RDM.pn : null; RDM.plate.color.set(paved ? '#ffffff' : '#b08458'); RDM.plate.needsUpdate = true; }
+    if (RDM.line) RDM.line.visible = paved; PAVEM.visible = CURBM.visible = paved; halos.visible = n >= 3; trafficVis(); try { drawMapC(); } catch { /* carte pas encore créée (premier appel) */ } }
+  function trafficVis() { try { CARS.forEach((c, i) => { c.g.visible = CL >= 4 && i < (CL >= 6 ? 11 : CL >= 5 ? 8 : 5); }); } catch { /* voitures pas encore créées */ } } /* pas de circulation au village : elle arrive avec la concession */
+  applyCity(1, true);
   // mer animée
   const seaG = new THREE.PlaneGeometry(1400, 900, 140, 90).rotateX(-Math.PI / 2).translate(-60, 0, 0); const seaBase = seaG.attributes.position.array.slice();
   { const pa = seaG.attributes.position.array, col = new Float32Array(pa.length), cA = new THREE.Color('#25bfc0'), cB = new THREE.Color('#1798bd'), cC = new THREE.Color('#0f6fa3'), tmp = new THREE.Color();
@@ -887,12 +948,12 @@ export async function createVille(api) {
     g.add(b, c); for (const [x, z] of [[-.95, 1.35], [.95, 1.35], [-.95, -1.35], [.95, -1.35]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.4, .4, .3, 10), mat('#151515')); w.rotation.z = Math.PI / 2; w.position.set(x, .4, z); g.add(w); }
     const hl = new THREE.Mesh(new THREE.BoxGeometry(1.5, .2, .05), new THREE.MeshBasicMaterial({ color: '#fff6c8' })); hl.position.set(0, .8, 2.12); g.add(hl); b.castShadow = true; return g; }
   const ROUTES = [[...CURVES[2].pts.filter((_, i) => i % 2 === 0), [80, 80]], [[-38, -38], [38, -38], [38, 38], [-38, 38]], [[-42, 42], [42, 42], [42, -42], [-42, -42]], [[-78, -78], [78, -78], [78, 78], [-78, 78]], [[-82, 82], [82, 82], [82, -82], [-82, -82]], [[-2, -78], [-2, 78], [2, 78], [2, -78]]];
-  for (let i = 0; i < 11; i++) { const g = carMesh(CAR_COLS[i % CAR_COLS.length]); scene.add(g); CARS.push({ g, route: ROUTES[i % ROUTES.length], d: i * 37, v: 9 + (i % 3) * 2, cur: 0 }); }
+  for (let i = 0; i < 11; i++) { const g = carMesh(CAR_COLS[i % CAR_COLS.length]); scene.add(g); CARS.push({ g, route: ROUTES[i % ROUTES.length], d: i * 37, v: 9 + (i % 3) * 2, cur: 0 }); } trafficVis();
   // dès que les voitures Blender sont chargées : on remplace l'ancien modèle (circulation + voitures garées)
   if (MODELS.vehReady) MODELS.vehReady.then(() => { const TM = ['citadine', 'berline', 'suv', 'pickup', 'van', 'citadine', 'berline', 'sportive'];
     const dress = (name, pm) => { const n = MODELS['veh_' + name].scene.clone(true); n.traverse(o => { if (o.isMesh) { if (o.material.name === 'paint') o.material = pm; o.castShadow = true; } }); return n; };
     CARS.forEach((c, i) => { const old = c.g.children[0]; const pm = new THREE.MeshStandardMaterial({ color: CAR_COLS[i % CAR_COLS.length], roughness: .35, metalness: .25 }); const n = dress(TM[i % TM.length], pm); if (old) { n.position.copy(old.position); n.rotation.copy(old.rotation); n.scale.copy(old.scale); c.g.remove(old); } c.g.add(n); });
-    PARKED.forEach(P => { if (!MODELS['veh_' + P.mname]) return; const n = dress(P.mname, P.pm); n.position.copy(P.c.position); n.rotation.copy(P.c.rotation); scene.remove(P.c); scene.add(n); }); PARKED.length = 0; }).catch(() => { });
+    PARKED.forEach(P => { if (!MODELS['veh_' + P.mname]) return; const n = dress(P.mname, P.pm); n.position.copy(P.c.position); n.rotation.copy(P.c.rotation); const par = P.c.parent || scene; par.remove(P.c); par.add(n); }); PARKED.length = 0; }).catch(() => { });
 
   // ================================================================ objets qui changent avec l'état du serveur (maisons, stands, projets)
   const DYN = { house: [], stand: {}, proj: {}, projSign: {} };
@@ -902,7 +963,7 @@ export async function createVille(api) {
   const HFOOTB = [null, [4.2, 4.2, -1], [7.2, 6.2, -1], [6.8, 5.8, -1.2], [8.4, 7, -1.4], [9.4, 7.6, -1.6], [9.4, 7, -1.8], [9.4, 6, -2.4], [11.4, 6.6, -2.4], [11.4, 6.6, -2.4]];
   const HFOOT = [null, [7.4, 4.2, -1], [7.4, 5.8, -1.2], [6.8, 5.8, -1], [8.6, 7.6, -1.4], [9.6, 8.4, -1.4], [9.4, 6.4, -2.4], [9.4, 6.4, -3], [11.4, 7, -3], [11.4, 7, -3]];
   function houseModel(name, px, pz, tint, rot = 0) { const node = MODELS.houses && MODELS.houses.scene.getObjectByName(name); if (!node) return false; node.updateMatrixWorld(true); const T = new THREE.Matrix4().makeTranslation(px, .16, pz).multiply(new THREE.Matrix4().makeRotationY(rot)).multiply(new THREE.Matrix4().makeTranslation(-node.position.x, 0, -node.position.z));
-    node.traverse(o => { if (!o.isMesh) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(T, o.matrixWorld)); const nm = (o.material.name || '').replace(/\.\d+$/, ''), c = tint[nm] ? new THREE.Color(tint[nm]) : o.material.color, n = g.attributes.position.count, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) { C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(C, 3)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); PARTS.op.push(g); }); return true; }
+    node.traverse(o => { if (!o.isMesh) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(T, o.matrixWorld)); const nm = (o.material.name || '').replace(/\.\d+$/, ''), c = tint[nm] ? new THREE.Color(tint[nm]) : o.material.color, n = g.attributes.position.count, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) { C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(C, 3)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); g.userData = { lv: LV }; PARTS.op.push(g); }); return true; }
   function buildBeach(lv, P, wall) { // construit en repère local (0,0), puis tourné : avant (+z) vers la route, arrière (-z) vers la mer
     const sO = PARTS.op, sG = PARTS.glow; PARTS.op = []; PARTS.glow = []; NOSOLID = true; const x = 0, z = 0, W = wall || P.wc;
     const WOOD = '#c9a06a', DARK = '#8a5a2b', TEAL = '#3fb6c9';
@@ -1061,18 +1122,46 @@ export async function createVille(api) {
       g.add(fl); MAIRIE.guirlandes = g; }
     for (const g of Object.values(MAIRIE)) { g.visible = false; scene.add(g); }
     // feu d'artifice d'événement (indépendant du projet « feu »)
-    { const pts = new THREE.BufferGeometry(), N = 600; pts.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3).fill(-99), 3)); pts.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-      const fw = new THREE.Points(pts, new THREE.PointsMaterial({ size: .6, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); fw.frustumCulled = false; fw.position.set(0, 0, 100); scene.add(fw); MAIRIE.fw = { pts, N, bursts: [], o: fw }; }
+    { const pts = new THREE.BufferGeometry(), N = 1000; pts.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3).fill(-99), 3)); pts.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+      const fw = new THREE.Points(pts, new THREE.PointsMaterial({ size: .6, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); fw.frustumCulled = false; scene.add(fw); MAIRIE.fw = { pts, N, bursts: [], o: fw }; }
     // confettis du carnaval (autour du joueur)
     { const N = 500, pts = new THREE.BufferGeometry(), P = new Float32Array(N * 3), C = new Float32Array(N * 3), col = new THREE.Color(); for (let i = 0; i < N; i++) { P[i * 3] = (Math.random() - .5) * 40; P[i * 3 + 1] = Math.random() * 14; P[i * 3 + 2] = (Math.random() - .5) * 40; col.setHSL(Math.random(), 1, .6); C[i * 3] = col.r; C[i * 3 + 1] = col.g; C[i * 3 + 2] = col.b; }
       pts.setAttribute('position', new THREE.BufferAttribute(P, 3)); pts.setAttribute('color', new THREE.BufferAttribute(C, 3)); const cf = new THREE.Points(pts, new THREE.PointsMaterial({ size: .22, vertexColors: true })); cf.frustumCulled = false; cf.visible = false; scene.add(cf); MAIRIE.confetti = cf; }
   }
   buildMairie();
-  function fwTick(F, dt) { const P = F.pts.attributes.position.array, C = F.pts.attributes.color.array; if (Math.random() < dt * 1.6 && F.bursts.length < 6) F.bursts.push({ x: (Math.random() - .5) * 70, y: 20 + Math.random() * 16, z: (Math.random() - .5) * 10, t: 0, c: new THREE.Color().setHSL(Math.random(), 1, .6), s: Math.random() * 1000 });
+  // 🎭 défilé du carnaval : chars et danseurs costumés qui font le tour du centre-ville (même trajet et même vitesse que le serveur)
+  const PARADE = [[-40, -40], [40, -40], [40, 40], [-40, 40]], PARADE_V = 2.4;
+  const PSEG = PARADE.map((a, i) => { const b = PARADE[(i + 1) % PARADE.length]; return [a, b, Math.hypot(b[0] - a[0], b[1] - a[1])]; }), PTOT = PSEG.reduce((q, x) => q + x[2], 0);
+  const paradeAt = d => { d = ((d % PTOT) + PTOT) % PTOT; for (const [a, b, l] of PSEG) { if (d <= l) return [a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l, Math.atan2(b[0] - a[0], b[1] - a[1])]; d -= l; } return [PARADE[0][0], PARADE[0][1], 0]; };
+  const PARADE_G = (() => { const G = new THREE.Group(), units = [], FC = ['#e53945', '#ffd84a', '#3bd16f', '#3b7bff', '#ff5c8a', '#b07cff', '#ff8a3d'];
+    for (let k = 0; k < 3; k++) { const f = new THREE.Group(), c = FC[k * 2]; mBox(f, 3.2, .9, 6, c, 0, .4, 0); mBox(f, 3.4, .2, 6.2, '#ffffff', 0, 1.3, 0); /* char */
+      const mask = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), mat(FC[(k * 2 + 1) % 7])); mask.scale.set(1, 1.2, .6); mask.position.set(0, 3.2, 1.2); f.add(mask);
+      for (let q = 0; q < 7; q++) { const pl = new THREE.Mesh(new THREE.ConeGeometry(.25, 3.2, 6), mat(FC[(q + k) % 7])); pl.position.set(Math.cos(q / 6 * Math.PI) * 1.6, 4.6, 1.2 + Math.sin(q / 6 * Math.PI) * .2); pl.rotation.z = (q / 6 - .5) * 1.6; f.add(pl); } /* plumes */
+      for (const x of [-1.4, 1.4]) for (const z of [-2.2, 2.2]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .3, 10), mat('#151515')); w.rotation.z = Math.PI / 2; w.position.set(x, .45, z); f.add(w); }
+      G.add(f); units.push({ o: f, off: k * 16, float: true }); }
+    for (let k = 0; k < 14; k++) { const d = new THREE.Group(), c = FC[k % 7]; const body = new THREE.Mesh(new THREE.CylinderGeometry(.28, .42, 1.3, 8), mat(c)); body.position.y = 1.05; d.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(.24, 10, 8), mat(['#6b4423', '#8d5a3b', '#c68e63'][k % 3])); head.position.y = 1.95; d.add(head);
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(.42, 1.1, 8), mat(FC[(k + 3) % 7])); hat.position.y = 2.6; d.add(hat);
+      for (const sx of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(.12, .7, .12), mat(c)); arm.position.set(sx * .4, 1.6, 0); arm.rotation.z = sx * 2.4; d.add(arm); }
+      G.add(d); units.push({ o: d, off: 6 + k * 3.2, side: (k % 2 ? 1 : -1) * 1.6, ph: k }); }
+    G.visible = false; scene.add(G); G.userData.units = units; return G; })();
+  function paradeTick(t) { const on = evOn('carnaval') && CL >= 1; PARADE_G.visible = on && !inside; if (!PARADE_G.visible) return; const ev = VS.mairie.ev, d0 = (Date.now() - (ev.end - 15 * 60e3)) / 1000 * PARADE_V;
+    for (const u of PARADE_G.userData.units) { const [x, z, r] = paradeAt(d0 - u.off), sd = u.side || 0; u.o.position.set(x + Math.cos(r) * sd, u.float ? 0 : Math.abs(Math.sin(t * 6 + u.ph)) * .35, z - Math.sin(r) * sd); u.o.rotation.y = r + (u.float ? 0 : Math.sin(t * 3 + u.ph) * .6); } }
+  // 🎨 thèmes du maire : fanions au-dessus des rues du centre (couleurs selon le thème, lumineux pour la « nuit des lumières »)
+  const THEME_COL = { carnaval: ['#e53945', '#ffd84a', '#3bd16f', '#3b7bff', '#ff5c8a', '#b07cff'], fleurs: ['#ff5c8a', '#ffd84a', '#ff9ec4', '#fff3b0', '#ff8a3d'], nuit: ['#ffe9a8', '#9ccbe8', '#ffb3ff', '#b8ffcf'], noel: ['#e53945', '#2f9e5f', '#ffd84a', '#ffffff'] };
+  const BUNT = (() => { const spots = []; for (const g of [-40, 0, 40]) for (let t = -72; t <= 72; t += 9) { if (GRID.some(q => Math.abs(q - t) < 6)) continue; for (let q = 0; q < 12; q++) { const u = -4.6 + q * .84; spots.push([t, 5.4 - Math.sin(Math.PI * (q / 11)) * .7, g + u, 0], [g + u, 5.4 - Math.sin(Math.PI * (q / 11)) * .7, t, Math.PI / 2]); } }
+    const geo = new THREE.ConeGeometry(.28, .6, 3); geo.rotateX(Math.PI); const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff' }), spots.length);
+    spots.forEach(([x, y, z, ry], i) => { _q.setFromEuler(_e.set(0, ry, 0)); _m.compose(new THREE.Vector3(x, y, z), _q, new THREE.Vector3(1, 1, .15)); im.setMatrixAt(i, _m); im.setColorAt(i, new THREE.Color('#ffffff')); });
+    im.visible = false; scene.add(im); im.userData.key = ''; return im; })();
+  function themeTick() { const th = VS && VS.mairie && VS.mairie.theme && VS.mairie.theme.end > Date.now() ? VS.mairie.theme.k : ''; BUNT.visible = !!th && !inside; if (!th || BUNT.userData.key === th) return; BUNT.userData.key = th;
+    const P = THEME_COL[th] || THEME_COL.carnaval, c = new THREE.Color(); for (let i = 0; i < BUNT.count; i++) BUNT.setColorAt(i, c.set(P[i % P.length])); BUNT.instanceColor.needsUpdate = true; }
+  /* 🎆 le feu d'artifice du maire part de partout : place, port, plage, quartier des Flamboyants, cratère du volcan (souvent depuis le point le plus proche du joueur) */
+  const FW_SPOTS = [[-20, -20, 24], [62, -20, 22], [0, 100, 24], [-190, 30, 24], [-370, -4, 74], [100, 100, 28], [-100, 60, 22]];
+  function fwTick(F, dt) { const P = F.pts.attributes.position.array, C = F.pts.attributes.color.array; if (Math.random() < dt * 2.6 && F.bursts.length < 9) { const near = FW_SPOTS.slice().sort((a, b) => Math.hypot(a[0] - me.x, a[1] - me.z) - Math.hypot(b[0] - me.x, b[1] - me.z))[0], sp = Math.random() < .55 ? near : FW_SPOTS[Math.floor(Math.random() * FW_SPOTS.length)]; F.bursts.push({ x: sp[0] + (Math.random() - .5) * 40, y: sp[2] + Math.random() * 14, z: sp[1] + (Math.random() - .5) * 30, t: 0, c: new THREE.Color().setHSL(Math.random(), 1, .6), s: Math.random() * 1000 }); }
     let n = 0; F.bursts = F.bursts.filter(b => (b.t += dt) < 2.2); for (const b of F.bursts) for (let i = 0; i < 100 && n < F.N; i++, n++) { const a = (i * 2.399 + b.s), el = Math.acos(1 - 2 * ((i + .5) / 100)), r = b.t * 9 * (1 - b.t * .2); P[n * 3] = b.x + Math.sin(el) * Math.cos(a) * r; P[n * 3 + 1] = b.y + Math.cos(el) * r - b.t * b.t * 2; P[n * 3 + 2] = b.z + Math.sin(el) * Math.sin(a) * r; const f = Math.max(0, 1 - b.t / 2.2); C[n * 3] = b.c.r * f; C[n * 3 + 1] = b.c.g * f; C[n * 3 + 2] = b.c.b * f; }
     for (; n < F.N; n++) P[n * 3 + 1] = -99; F.pts.attributes.position.needsUpdate = F.pts.attributes.color.needsUpdate = true; }
   const evOn = k => VS && VS.mairie && VS.mairie.ev && VS.mairie.ev.k === k && VS.mairie.ev.end > Date.now();
-  function mairieTick(t, dt) { if (!VS || !VS.mairie) return;
+  function mairieTick(t, dt) { if (!VS || !VS.mairie) return; paradeTick(t); themeTick();
     if (MAIRIE.jetski.visible) MAIRIE.jetski.userData.bob.forEach((o, i) => { o.position.y = -.28 + Math.sin(t * 1.6 + i) * .08; });
     const conc = evOn('concert'); MAIRIE.scene.userData.spots.forEach((c, i) => { c.visible = conc && MAIRIE.scene.visible; if (conc) { c.rotation.z = Math.sin(t * 1.4 + i * 1.3) * .5; c.rotation.x = -.35 + Math.cos(t * 1.1 + i) * .3; c.material.color.setHSL((t * .2 + i / 4) % 1, 1, .6); } });
     if (evOn('feu')) fwTick(MAIRIE.fw, dt); else if (MAIRIE.fw.bursts.length) { MAIRIE.fw.bursts = []; fwTick(MAIRIE.fw, 0); }
@@ -1086,7 +1175,7 @@ export async function createVille(api) {
       scene.remove(d.lvG); d.lvG = buildLevel(lv, h, o && o[1] !== null && o[1] !== undefined ? HCOL[o[1]] : null); scene.add(d.lvG); });
     for (const [k, e, n] of STANDS) { const d = DYN.stand[k], o = VS.stands && VS.stands[k]; const key = o ? o.o + o.lvl : 'free'; if (d.key === key) continue; d.key = key; d.crowd.visible = !!o;
       if (o) d.pl.userData.draw([`${e} ${n}`, `chez ${o.o} · niv. ${o.lvl}`], 'rgba(255,248,230,.95)', '#3a2a1a'); else d.pl.userData.draw([`${e} ${n}`, 'À VENDRE · 3000 🪙'], 'rgba(229,57,69,.95)', '#ffffff'); }
-    projSolids = []; for (const P of VS.proj || []) { DYN.proj[P.k].visible = P.done; const sg = DYN.projSign[P.k]; sg.g.visible = !P.done; const key = P.got + '/' + P.goal; if (sg.key !== key) { sg.key = key; sg.pl.userData.draw(['🚧 Projet de la ville', `${P.e} ${P.n}`, `${P.got} / ${P.goal} 🪙 · dons à la mairie`], 'rgba(255,216,74,.96)', '#1b1b2e'); }
+    projSolids = []; for (const P of VS.proj || []) { DYN.proj[P.k].visible = P.done; const sg = DYN.projSign[P.k]; sg.g.visible = false; /* les projets se construisent avec les niveaux de ville : plus de panneau de chantier */ const key = P.got + '/' + P.goal; if (sg.key !== key) { sg.key = key; sg.pl.userData.draw(['🚧 Projet de la ville', `${P.e} ${P.n}`, `${P.got} / ${P.goal} 🪙 · dons à la mairie`], 'rgba(255,216,74,.96)', '#1b1b2e'); }
       const so = DYN.proj[P.k].userData.solid; if (P.done && so) { const [x, z] = PROJ_AT[P.k]; projSolids.push([x - so[0] / 2, z - so[1] / 2, x + so[0] / 2, z + so[1] / 2]); } }
     const MS = []; if (VS.mairie) { for (const k of ['paillote', 'transats', 'jetski', 'scene']) { MAIRIE[k].visible = VS.mairie.beach.includes(k); if (MAIRIE[k].visible && MSOL[k]) for (const [x, z, w, d] of MSOL[k]) MS.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]); }
       for (const k of ['palmiers', 'fleurs', 'lampes', 'guirlandes']) MAIRIE[k].visible = VS.mairie.decor.includes(k); if (MAIRIE.palmiers.visible) for (const xx of [-5.8, 5.8]) for (const zz of [-60, -20, 20, 60]) MS.push([xx - .5, zz - .5, xx + .5, zz + .5]); }
@@ -1205,7 +1294,8 @@ export async function createVille(api) {
     if (k === 'car' || VSPEC[k].r > 1) { const c = carMesh(col || '#3b7bff'); return c; }
     return g; }
   let ride = null; // { k, mesh, v, h }
-  function rideKinds() { if (!VS) return []; const l = VS.me.veh.slice(); if (VS.me.hasCar) l.push('car'); return l; }
+  function rideKinds() { if (!VS) return []; const l = VS.me.veh.slice(); if (VS.me.hasCar) l.push('car'); const U = (VS.city && VS.city.unlock.veh) || {}; return l.filter(k => (U[k] || 1) <= CL); }
+  const lotLv = h => h.beach ? 7 : h.prem ? 5 : 3;
   function toggleRide() { if (swimming && !ride) return toast('🏊 Sors de l\'eau pour monter sur un véhicule'); if (ride) { lastSend = 0; lastSent = null; scene.remove(ride.mesh); const off = VSPEC[ride.k].r > 1 ? 1.8 : .8; me.x += Math.cos(ride.h) * off; me.z -= Math.sin(ride.h) * off; if (!free(me.x, me.z)) { me.x -= Math.cos(ride.h) * 1.6; me.z += Math.sin(ride.h) * 1.6; } ride = null; me.g.visible = true; resetPose(); return; }
     const L = rideKinds(); if (!L.length) return showDlg({ who: '🛵 Pas de véhicule', text: 'Choisis ton véhicule à la concession **Auto Caraïbes** (au nord, à côté du garage) : trottinette, scooter, moto, citadine, SUV, pick-up, van, sportive… Ta voiture du garage Discolife marche aussi.' });
     if (L.length === 1) return mount(L[0]); showDlg({ who: '🛵 Quel véhicule ?', text: 'Choisis ta monture :', opts: L.slice(0, 9).map(k => `${VSPEC[k].e} ${VSPEC[k].n}`), cb: i => mount(L[i]) }); }
@@ -1263,7 +1353,7 @@ export async function createVille(api) {
     if (inside) { if (x - rad < inside.ax - inside.W / 2 + .1 || x + rad > inside.ax + inside.W / 2 - .1 || z - rad < inside.az - inside.D / 2 + .1 || z + rad > inside.az + inside.D / 2 + .3) return false; for (const c of INT.coll) if (x + rad > c[0] && x - rad < c[2] && z + rad > c[1] && z - rad < c[3]) return false; return true; }
     const onPier = x > 99 && x < 124.5 && Math.abs(z + 20) < 2.4, land = onLand(x, z);
     if (!land && !onPier && !onPrivPier(x, z)) { if (ride || x < -300 || x > 160 || z > 160 || z < -245) return false; }
-    for (const c of COLL) if (x + rad > c[0] && x - rad < c[2] && z + rad > c[1] && z - rad < c[3]) return false; return true;
+    for (const c of COLL) if (x + rad > c[0] && x - rad < c[2] && z + rad > c[1] && z - rad < c[3] && lvOk(c.lv, CL)) return false; return true;
   }
   // ================================================================ interactions (touche E)
   function nearest() {
@@ -1272,18 +1362,18 @@ export async function createVille(api) {
     list.push({ x: SPOTS.mairie[0], z: SPOTS.mairie[1], r: 3.5, label: J === 'maire' ? 'Mairie : service du maire / métiers' : 'Tableau des métiers', act: () => openBoard() });
     if (J && J !== 'casseur' && J !== 'maire') { const s = SPOTS[JOBSPOT[J]]; list.push({ x: s[0], z: s[1], r: 3.5, label: `Commencer ton service (${JOBN[J].toLowerCase()})`, act: () => work() }); }
     if (!J) list.push({ x: ANNONCES[0], z: ANNONCES[1], r: 3.2, label: 'Petit boulot (petites annonces)', act: () => work() });
-    if (J === 'casseur') for (const [k, h] of Object.entries(HEIST)) list.push({ x: h[0], z: h[1], r: 3, label: `Braquer ${h[2]} 🦹`, act: () => work() });
-    if (ride && (!RACE || (RACE.st === 'lobby' && !raceMine()))) list.push({ x: CX - 12, z: CZ - 142, r: 12, label: RACE ? '🏁 Rejoindre la course (3 tours)' : '🏁 Lancer une course (3 tours, 30 s pour s\'inscrire)', act: () => api.send({ t: 'mg', g: 'ville', a: 'race' }) });
+    if (J === 'casseur') for (const [k, h] of Object.entries(HEIST)) list.push({ x: h[0], z: h[1], r: 3, lv: k === 'banque' ? 5 : 2, label: `Braquer ${h[2]} 🦹`, act: () => work() });
+    if (ride && (!RACE || (RACE.st === 'lobby' && !raceMine()))) list.push({ x: CX - 12, z: CZ - 142, r: 12, lv: 8, label: RACE ? '🏁 Rejoindre la course (3 tours)' : '🏁 Lancer une course (3 tours, 30 s pour s\'inscrire)', act: () => api.send({ t: 'mg', g: 'ville', a: 'race' }) });
     if (mission) list.push({ x: mission.x, z: mission.z, r: 3.5, label: 'Livrer le colis 📦', act: () => api.send({ t: 'mg', g: 'ville', a: 'deliver' }) });
     for (const n of NPCS) list.push({ x: n.x, z: n.z, r: 2.6, label: `Parler à ${n.name}`, act: () => talk(n) });
     SHELLS.forEach(([x, z], i) => { if (!((shellHide[i] || 0) > Date.now())) list.push({ x, z, r: 2.2, label: '🐚 Ramasser un coquillage', act: () => api.send({ t: 'mg', g: 'ville', a: 'shell', i }) }); });
-    list.push({ x: SHOPS.mode[0], z: SHOPS.mode[1], r: 3.5, label: 'Boutique Mode Caraïbes 👕', act: () => openPanel('mode') });
-    list.push({ x: SHOPS.agence[0], z: SHOPS.agence[1], r: 3.5, label: 'Agence immobilière 🏠', act: () => openPanel('agence') });
-    list.push({ x: 31.5, z: -56.5, r: 3, label: 'Concession Auto Caraïbes : choisir un véhicule 🚗', act: () => openPanel('veh') });
-    if (VS && VS.me.fuel < 100) list.push({ x: SHOPS.station[0], z: SHOPS.station[1], r: 5, label: `Faire le plein (${Math.ceil((100 - VS.me.fuel) * .2)} 🪙) ⛽`, act: () => api.send({ t: 'mg', g: 'ville', a: 'refuel' }) });
-    if (VS) for (const [k, e, n, x, z] of STANDS) { const o = VS.stands[k]; list.push({ x, z, r: 2.6, label: !o ? `${e} Acheter le stand « ${n} » (3000 🪙)` : o.mine ? `${e} Ma caisse : ${o.bank} 🪙` : `${e} Acheter à manger chez ${o.o} (10 🪙)`, act: () => standDlg(k) }); }
-    if (VS) HOUSES.forEach((h, i) => { const o = VS.houses[i]; list.push({ x: h.x, z: h.z, r: 2.4, label: !o ? `🟫 Terrain à vendre (${housePrice(h)} 🪙)` : VS.me.house === i ? '🏗️ Chez toi : construire / agrandir' : `🏠 Chez ${o[0]}`, act: () => houseDlg(i) }); });
-    let best = null, bd = 1e9; for (const it of list) { const d = Math.hypot(it.x - me.x, it.z - me.z); if (d < it.r && d < bd) { bd = d; best = it; } } return best;
+    list.push({ x: SHOPS.mode[0], z: SHOPS.mode[1], r: 3.5, lv: 2, label: 'Boutique Mode Caraïbes 👕', act: () => openPanel('mode') });
+    list.push({ x: SHOPS.agence[0], z: SHOPS.agence[1], r: 3.5, lv: 3, label: 'Agence immobilière 🏠', act: () => openPanel('agence') });
+    list.push({ x: 31.5, z: -56.5, r: 3, lv: 4, label: 'Concession Auto Caraïbes : choisir un véhicule 🚗', act: () => openPanel('veh') });
+    if (VS && VS.me.fuel < 100) list.push({ x: SHOPS.station[0], z: SHOPS.station[1], r: 5, lv: 4, label: `Faire le plein (${Math.ceil((100 - VS.me.fuel) * .2)} 🪙) ⛽`, act: () => api.send({ t: 'mg', g: 'ville', a: 'refuel' }) });
+    if (VS) for (const [k, e, n, x, z] of STANDS) { const o = VS.stands[k]; list.push({ x, z, r: 2.6, lv: 2, label: !o ? `${e} Acheter le stand « ${n} » (3000 🪙)` : o.mine ? `${e} Ma caisse : ${o.bank} 🪙` : `${e} Acheter à manger chez ${o.o} (10 🪙)`, act: () => standDlg(k) }); }
+    if (VS) HOUSES.forEach((h, i) => { const o = VS.houses[i]; list.push({ x: h.x, z: h.z, r: 2.4, lv: o ? 0 : lotLv(h), label: !o ? `🟫 Terrain à vendre (${housePrice(h)} 🪙)` : VS.me.house === i ? '🏗️ Chez toi : construire / agrandir' : `🏠 Chez ${o[0]}`, act: () => houseDlg(i) }); });
+    let best = null, bd = 1e9; for (const it of list) { if (it.lv && CL < it.lv) continue; const d = Math.hypot(it.x - me.x, it.z - me.z); if (d < it.r && d < bd) { bd = d; best = it; } } return best;
   }
   function standDlg(k) { const [, e, n] = STANDS.find(q => q[0] === k), o = VS.stands[k], go = op => api.send({ t: 'mg', g: 'ville', a: 'stand', k, op });
     if (!o) return showDlg({ who: `${e} ${n}`, text: `Ce stand est à vendre : **${VS.prices.stand} 🪙**.\nQuand tu es en ville, il rapporte tout seul (4 🪙/min au niveau 1, jusqu'à 200 🪙 par jour), et les autres joueurs peuvent y acheter à manger : leurs pièces vont dans ta caisse. Un stand par personne.`, opts: ['Acheter le stand', 'Non merci'], cb: i => { if (i === 0) go('buy'); } });
@@ -1332,13 +1422,19 @@ export async function createVille(api) {
           <h4 style="margin:10px 0 4px">⚖️ Budget de la ville</h4><div class="vm">Impôt chantier : une part des salaires va au projet de la ville en cours (il se construit plus vite). Salaires en plus : coûte de l'influence, dure 24 h.</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">Impôt : ${[0, 5, 10].map(t => `<button class="vb ${Mr.tax === t ? 'pri' : ''}" data-tax="${t}">${t} %</button>`).join('')}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">Salaires : ${[0, 5, 10].map(t => `<button class="vb ${Mr.sal === t ? 'pri' : ''}" data-sal="${t}">+${t} %${D.sal[t] ? ` (${D.sal[t]} ⭐)` : ''}</button>`).join('')}${rk < 1 ? ' <span class="vm">🔒 ' + D.ranks[1][1] + '</span>' : ''}</div>
+          ${D.themes ? `<h4 style="margin:10px 0 4px">🎨 Thème de la ville (24 h, payé en influence)</h4><div class="vjbs">${D.themes.map(([k, e, n, c, r]) => row('theme', k, e, n, c, r, !!(Mr.theme && Mr.theme.k === k))).join('')}</div>` : ''}
           <h4 style="margin:10px 0 4px">🌺 Décors de la ville</h4><div class="vjbs">${D.decor.map(([k, e, n, c, r]) => row('decor', k, e, n, c, r, Mr.decor.includes(k))).join('')}</div>` + close;
         b('[data-cat]', d => api.send({ t: 'mg', g: 'ville', a: 'mPower', cat: d.cat, k: d.k }));
         b('[data-tax]', d => api.send({ t: 'mg', g: 'ville', a: 'mPower', cat: 'policy', tax: +d.tax, sal: Mr.sal }));
         b('[data-sal]', d => api.send({ t: 'mg', g: 'ville', a: 'mPower', cat: 'policy', tax: Mr.tax, sal: +d.sal })); } }
-    if (panelKind === 'proj') { el.innerHTML = `<h3>🏛️ Projets de la ville</h3><div class="vm">Tout le monde peut donner. Quand un projet atteint son objectif, il est construit en ville pour toujours et annoncé sur le serveur. Les plus gros donateurs sont affichés.</div>` +
-        VS.proj.map(P => `<div style="margin-top:10px;padding:10px;border-radius:12px;background:#ffffff10"><b>${P.e} ${esc(P.n)}</b> ${P.done ? '· ✅ construit' : ''}<div style="height:8px;background:#ffffff1a;border-radius:6px;margin:6px 0;overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, P.got / P.goal * 100)}%;background:linear-gradient(90deg,#3bd16f,#ffd84a)"></i></div><div class="vm">${P.got} / ${P.goal} 🪙${P.top.length ? ' · ❤️ ' + P.top.map(t => esc(t[0]) + ' (' + t[1] + ')').join(', ') : ''}</div>${P.done ? '' : `<div style="display:flex;gap:6px;margin-top:6px">${[10, 50, 100, 500].map(n => `<button class="vb" data-p="${P.k}" data-n="${n}">🎁 ${n}</button>`).join('')}</div>`}</div>`).join('') + close;
-      b('[data-p]', d => api.send({ t: 'mg', g: 'ville', a: 'donate', k: d.p, n: +d.n })); }
+    if (panelKind === 'proj') { const C = VS.city, L = C.list, cur = L[C.n - 1], nx = L[C.n];
+      el.innerHTML = `<h3>🏗️ La ville grandit</h3>${cityBar(true)}
+        <div class="vm" style="margin-top:8px">Tout le monde fait grandir l'île : <b>1 🪙 donnée = 1 point</b>. Les services, livraisons, tours de circuit, la montée au volcan et les fêtes rapportent aussi des points (jusqu'à ${C.cap} par jour et par joueur : ${C.today}/${C.cap} aujourd'hui). Ce que le maire dépense en influence compte aussi.</div>
+        ${nx ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${[10, 50, 100, 500, 1000].map(n => `<button class="vb pri" data-d="${n}">🎁 ${n} 🪙</button>`).join('')}</div>` : ''}
+        <div class="vm" style="margin-top:8px">${C.top.length ? '❤️ Ceux qui ont le plus aidé : ' + C.top.map(t => esc(t[0]) + ' (' + t[1] + ')').join(', ') : 'Sois le premier à aider la ville !'}${C.mine ? ` · toi : ${C.mine}` : ''}</div>
+        <h4 style="margin:12px 0 4px">Les niveaux</h4>${L.map(([need, e, n, d], i) => `<div style="margin:4px 0;padding:8px 10px;border-radius:10px;background:${i + 1 === C.n ? '#3bd16f22' : '#ffffff0d'};opacity:${i + 1 > C.n + 1 ? .6 : 1}"><b>${i + 1 <= C.n ? '✅' : '🔒'} ${e} Niveau ${i + 1} : ${esc(n)}</b>${i ? ` <span class="vm">(${need} points)</span>` : ''}<div class="vm">${esc(d)}</div></div>`).join('')}
+        <div style="margin-top:12px"><button class="vb" id="vbBack">← Métiers</button> <button class="vb" id="vbClose">Fermer</button></div>`;
+      b('[data-d]', d => api.send({ t: 'mg', g: 'ville', a: 'donate', n: +d.d })); const bk = el.querySelector('#vbBack'); if (bk) bk.onclick = () => openPanel('jobs'); }
     const c = el.querySelector('#vbClose'); if (c) c.onclick = closeBoard; }
   let target = null, confirmSell = false;
   // ---- salle d'exposition : aperçu 3D qui tourne, couleurs, achat
@@ -1386,23 +1482,28 @@ export async function createVille(api) {
     el.querySelector('#vbClose').onclick = () => { lookDraft = null; closeBoard(); makeMe(); }; }
   function previewLook() { const vis = me.g ? me.g.visible : true; makeMe(lookDraft); me.g.visible = vis; }
   function closeBoard() { board = false; $('#vBoard').style.display = 'none'; }
+  const jobLv = k => ((VS && VS.city && VS.city.unlock.job) || {})[k] || 1;
+  const cityName = n => { const L = VS && VS.city && VS.city.list[n - 1]; return L ? `${L[1]} ${L[2]}` : ''; };
+  function cityBar(big) { const C = VS && VS.city; if (!C) return ''; const cur = C.list[C.n - 1], nx = C.list[C.n], pc = nx ? Math.max(0, Math.min(100, (C.pts - cur[0]) / (nx[0] - cur[0]) * 100)) : 100;
+    return `<div style="margin-top:10px;padding:10px;border-radius:12px;background:#ffffff10"><b>${cur[1]} Ville niveau ${C.n} : ${esc(cur[2])}</b><div style="height:${big ? 12 : 8}px;background:#ffffff1a;border-radius:6px;margin:6px 0;overflow:hidden"><i style="display:block;height:100%;width:${pc}%;background:linear-gradient(90deg,#3bd16f,#ffd84a)"></i></div><div class="vm">${nx ? `${C.pts} / ${nx[0]} points → niveau ${C.n + 1} : ${nx[1]} ${esc(nx[2])}${big ? `<br>${esc(nx[3])}` : ''}` : '👑 Niveau maximum !'}</div></div>`; }
   function renderBoard() { const el = $('#vBoard'); if (!VS) { el.innerHTML = '<h3>📋 Tableau des métiers</h3><div class="vm">Chargement…</div>'; return; } if (panelKind === 'look') return renderLook(el); if (panelKind === 'set') return renderSettings(el); if (panelKind !== 'jobs') return renderShop(el);
     const M = VS.me, J = Object.fromEntries(VS.jobs.map(j => [j.k, j])), hon = VS.bonus && J[VS.bonus];
     el.innerHTML = `<h3>📋 Tableau des métiers · Mairie</h3><div class="vm">${M.job ? `Tu es <b>${J[M.job].e} ${esc(J[M.job].n)}</b>.` : 'Tu es sans emploi : choisis un métier (ou fais des petits boulots au panneau du marché).'} Places limitées ; une place se libère après 3 jours sans travailler. ${VS.mairie && VS.mairie.mayor ? `🏛️ Maire : <b>${esc(VS.mairie.mayor)}</b>${VS.mairie.sal ? ` · salaires +${VS.mairie.sal} %` : ''}${VS.mairie.tax ? ` · impôt chantier ${VS.mairie.tax} %` : ''}.` : ''} ${hon ? `⭐ Aujourd'hui, <b>${hon.e} ${esc(hon.n)}</b> est à l'honneur (paie ×1,5).` : ''}</div>
       ${M.job === 'maire' ? `<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="vb pri" id="vbWork">💼 Service du maire</button><button class="vb pri" id="vbMairie">🏛️ Bureau du maire</button>${M.canBonus ? `<select id="vbSel" class="vb">${VS.jobs.filter(j => j.k !== 'maire' && j.k !== 'casseur').map(j => `<option value="${j.k}">${j.e} ${esc(j.n)}</option>`).join('')}</select><button class="vb" id="vbBonus">⭐ Mettre à l'honneur</button>` : ''}</div>` : ''}
-      <div class="vjbs">${VS.jobs.map(j => `<button class="vjb ${M.job === j.k ? 'mine' : ''} ${j.names.length >= j.places && M.job !== j.k ? 'full' : ''} ${VS.bonus === j.k ? 'hon' : ''}" data-j="${j.k}"><div class="e">${j.e}</div><b>${esc(j.n)}</b>${j.names.length}/${j.places} · ${j.pay ? j.pay + ' 🪙' : 'butin ?'}<div class="vm">${esc(j.names.join(', ') || 'libre')}</div><div class="vm">📍 ${j.k === 'casseur' ? 'portes arrière' : esc((SPOTS[JOBSPOT[j.k]] || [0, 0, ''])[2])}</div></button>`).join('')}</div>
-      <div style="display:flex;gap:6px;margin-top:12px">${M.job ? '<button class="vb" id="vbQuit">Démissionner</button>' : ''}<button class="vb pri" id="vbProj">🏛️ Projets de la ville</button><button class="vb" id="vbClose">Fermer</button></div>`;
+      ${cityBar()}<div class="vjbs">${VS.jobs.map(j => { const lk = jobLv(j.k); return lk > CL ? `<button class="vjb full" data-lk="${lk}"><div class="e">🔒</div><b>${esc(j.n)}</b>Niveau ${lk} de la ville<div class="vm">${esc(cityName(lk))}</div></button>` : `<button class="vjb ${M.job === j.k ? 'mine' : ''} ${j.names.length >= j.places && M.job !== j.k ? 'full' : ''} ${VS.bonus === j.k ? 'hon' : ''}" data-j="${j.k}"><div class="e">${j.e}</div><b>${esc(j.n)}</b>${j.names.length}/${j.places} · ${j.pay ? j.pay + ' 🪙' : 'butin ?'}<div class="vm">${esc(j.names.join(', ') || 'libre')}</div><div class="vm">📍 ${j.k === 'casseur' ? 'portes arrière' : esc((SPOTS[JOBSPOT[j.k]] || [0, 0, ''])[2])}</div></button>`; }).join('')}</div>
+      <div style="display:flex;gap:6px;margin-top:12px">${M.job ? '<button class="vb" id="vbQuit">Démissionner</button>' : ''}<button class="vb pri" id="vbProj">🏗️ Faire grandir la ville</button><button class="vb" id="vbClose">Fermer</button></div>`;
     const b = (id, f) => { const e = el.querySelector('#' + id); if (e) e.onclick = f; };
     b('vbClose', closeBoard); b('vbProj', () => openPanel('proj')); b('vbMairie', () => openPanel('maire')); b('vbQuit', () => { api.send({ t: 'mg', g: 'ville', a: 'quit' }); }); b('vbWork', () => { closeBoard(); work(); }); b('vbBonus', () => api.send({ t: 'mg', g: 'ville', a: 'bonus', job: el.querySelector('#vbSel').value }));
+    el.querySelectorAll('[data-lk]').forEach(e => e.onclick = () => toast(`🔒 Ce métier arrive au niveau ${e.dataset.lk} de la ville`));
     el.querySelectorAll('[data-j]').forEach(e => e.onclick = () => { const k = e.dataset.j; if (M.job === k) return; const j = J[k]; if (j.names.length >= j.places) return toast('Plus de place pour ce métier'); api.send({ t: 'mg', g: 'ville', a: 'take', job: k }); toast(`${j.e} Tu deviens ${j.n.toLowerCase()} !`); });
   }
   // carte (image pré-dessinée)
   const OX = 500, OZ = 440, MSZ = 880; // la carte couvre x -500..380 et z -440..440 (l'île longue au milieu)
-  const MAPC = document.createElement('canvas'); MAPC.width = MAPC.height = 1024; { const g = MAPC.getContext('2d'); const s = 1024 / MSZ; g.fillStyle = '#2aa7cc'; g.fillRect(0, 0, 1024, 1024); const poly = (P, c) => { g.fillStyle = c; g.beginPath(); P.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); g.closePath(); g.fill(); };
-    for (const P of Object.values(ISLANDS)) poly(P, '#e9d49b'); for (const P of Object.values(GRASSP)) poly(P, '#86cf7e'); g.lineJoin = 'round'; g.strokeStyle = '#e9edf4'; for (const C of CURVES) { g.lineWidth = C.w * s; g.beginPath(); C.pts.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); if (C.closed) g.closePath(); g.stroke(); } for (const [a, b, c, d] of BRIDGES) { g.fillStyle = '#c9ccd4'; g.fillRect((a + OX) * s, (b + OZ) * s, (c - a) * s, (d - b) * s); }
-    for (const [x, z, w, d, c, round] of MAPR) { g.fillStyle = c; if (round) { g.beginPath(); g.ellipse((x + w / 2 + OX) * s, (z + d / 2 + OZ) * s, w / 2 * s, d / 2 * s, 0, 0, 7); g.fill(); } else g.fillRect((x + OX) * s, (z + OZ) * s, w * s, d * s); }
-    g.strokeStyle = '#4a4e57'; g.lineWidth = CIRC.W * s; g.lineJoin = 'round'; g.beginPath(); CIRC.pts.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); g.closePath(); g.stroke(); }
-  function mapLabels(g, s, o, big) { g.textAlign = 'center'; g.font = `800 ${big ? 12 : 11}px system-ui`; for (const [x, z, t] of LABELS) { const tw = g.measureText(t).width, X = Math.max(tw / 2 + 4, Math.min(g.canvas.width - tw / 2 - 4, (x + OX) * s)), Y = (z + OZ - o) * s; g.fillStyle = 'rgba(15,20,40,.75)'; g.fillRect(X - tw / 2 - 4, Y - 10, tw + 8, 18); g.fillStyle = '#fff'; g.fillText(t, X, Y + 4); } }
+  const MAPC = document.createElement('canvas'); MAPC.width = MAPC.height = 1024; function drawMapC() { const g = MAPC.getContext('2d'); const s = 1024 / MSZ; g.fillStyle = '#2aa7cc'; g.fillRect(0, 0, 1024, 1024); const poly = (P, c) => { g.fillStyle = c; g.beginPath(); P.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); g.closePath(); g.fill(); };
+    for (const P of Object.values(ISLANDS)) poly(P, '#e9d49b'); for (const P of Object.values(GRASSP)) poly(P, '#86cf7e'); g.lineJoin = 'round'; g.strokeStyle = CL >= 2 ? '#e9edf4' : '#d8bf94'; for (const C of CURVES) { g.lineWidth = C.w * s; g.beginPath(); C.pts.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); if (C.closed) g.closePath(); g.stroke(); } for (const [a, b, c, d] of BRIDGES) { g.fillStyle = '#c9ccd4'; g.fillRect((a + OX) * s, (b + OZ) * s, (c - a) * s, (d - b) * s); }
+    for (const R0 of MAPR) { if (!lvOk(R0.lv, CL)) continue; const [x, z, w, d, c, round] = R0; g.fillStyle = c; if (round) { g.beginPath(); g.ellipse((x + w / 2 + OX) * s, (z + d / 2 + OZ) * s, w / 2 * s, d / 2 * s, 0, 0, 7); g.fill(); } else g.fillRect((x + OX) * s, (z + OZ) * s, w * s, d * s); }
+    if (CL >= 8) { g.strokeStyle = '#4a4e57'; g.lineWidth = CIRC.W * s; g.lineJoin = 'round'; g.beginPath(); CIRC.pts.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + OZ) * s) : g.moveTo((x + OX) * s, (z + OZ) * s)); g.closePath(); g.stroke(); } } drawMapC();
+  function mapLabels(g, s, o, big) { g.textAlign = 'center'; g.font = `800 ${big ? 12 : 11}px system-ui`; for (const LB of LABELS) { if (!lvOk(LB.lv, CL)) continue; const [x, z, t] = LB; const tw = g.measureText(t).width, X = Math.max(tw / 2 + 4, Math.min(g.canvas.width - tw / 2 - 4, (x + OX) * s)), Y = (z + OZ - o) * s; g.fillStyle = 'rgba(15,20,40,.75)'; g.fillRect(X - tw / 2 - 4, Y - 10, tw + 8, 18); g.fillStyle = '#fff'; g.fillText(t, X, Y + 4); } }
   function markers() { const l = []; if (me.job && JOBSPOT[me.job]) { const s = SPOTS[JOBSPOT[me.job]]; l.push([s[0], s[1], '#ffd84a', '💼']); } if (me.job === 'casseur') for (const h of Object.values(HEIST)) l.push([h[0], h[1], '#ff3b3b', '🦹']);
     if (!me.job) l.push([ANNONCES[0], ANNONCES[1], '#ffd84a', '📌']); l.push([SPOTS.mairie[0], SPOTS.mairie[1], '#ffffff', '📋']); if (mission) l.push([mission.x, mission.z, '#ffd84a', '📦']); if (alarm) l.push([alarm.x, alarm.z, '#ff3b3b', '🚨']); if (target) l.push([target.x, target.z, '#ffd84a', '🏠']); if (VS && VS.party && VS.party.end > Date.now() && HOUSES[VS.party.i]) l.push([HOUSES[VS.party.i].x, HOUSES[VS.party.i].z, '#ff4fd8', '🎉']); return l; }
   function renderMap() { const el = $('#vMap'); el.innerHTML = `<h3>🗺️ Carte de la ville</h3><canvas width="900" height="310" style="cursor:crosshair"></canvas><div class="vm" style="margin-top:6px">📍 <b>Clique sur la carte pour poser une destination GPS</b> · 💼 ton lieu de travail · 📋 tableau des métiers · 📦 livraison · 🚨 alarme · ⬆️ toi</div><div style="margin-top:8px"><button class="vb" id="vmClose">Fermer</button></div>`;
@@ -1521,7 +1622,7 @@ export async function createVille(api) {
       if (near) { const t = Math.atan2(me.x - n.x, me.z - n.z); n.g.rotation.y = t; } else n.g.rotation.y = q.r + (n.rev ? Math.PI : 0);
       animHuman(n.g, n.sp && !(n.pause > now) && !near ? n.sp : 0, dt); if (!n.key) n.g.children[n.g.children.length - 1].visible = near; }
     // voitures (s'arrêtent devant le joueur)
-    for (const c of CARS) { const q = pathPos(c.route, c.d); const fx = Math.sin(q.r), fz = Math.cos(q.r); const dx = me.x - q.x, dz = me.z - q.z; const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+    for (const c of CARS) { if (!c.g.visible) continue; const q = pathPos(c.route, c.d); const fx = Math.sin(q.r), fz = Math.cos(q.r); const dx = me.x - q.x, dz = me.z - q.z; const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
       let block = ahead > 0 && ahead < 7 && side < 1.8; for (const o of Object.values(others)) { const ox = o.x - q.x, oz = o.z - q.z; const a2 = ox * fx + oz * fz; if (a2 > 0 && a2 < 7 && Math.abs(ox * fz - oz * fx) < 1.8) block = true; }
       for (const c2 of CARS) if (c2 !== c && c2.route === c.route) { const q2 = pathPos(c2.route, c2.d); const ox = q2.x - q.x, oz = q2.z - q.z; const a2 = ox * fx + oz * fz; if (a2 > 0 && a2 < 7 && Math.abs(ox * fz - oz * fx) < 1.5) block = true; }
       c.cur = lerp(c.cur, block ? 0 : c.v, Math.min(1, dt * (block ? 6 : 1.5))); c.d += c.cur * dt; c.g.position.set(q.x, 0, q.z); let dr = q.r - c.g.rotation.y; while (dr > Math.PI) dr -= 2 * Math.PI; while (dr < -Math.PI) dr += 2 * Math.PI; c.g.rotation.y += dr * Math.min(1, dt * 8); }
@@ -1604,6 +1705,7 @@ export async function createVille(api) {
     if (TOUCH) $('#vHbB').style.display = ride && VSPEC[ride.k].r > 1 ? 'block' : 'none';
     const P = api.prof(api.me()) || {}; $('#vCoins').textContent = `🪙 ${P.coins || 0}`;
     const J = me.job; $('#vJob').textContent = J ? `${JOBE[J]} ${JOBN[J]}` : '🧹 Sans emploi';
+    if (VS && VS.city) { const C = VS.city, cur = C.list[C.n - 1], nx = C.list[C.n], t = `${cur[1]} Niv. ${C.n}${nx ? ` · ${Math.floor((C.pts - cur[0]) / (nx[0] - cur[0]) * 100)} %` : ''}`; const el = $('#vCity'); if (el.textContent !== t) { el.textContent = t; el.title = `Ville niveau ${C.n} : ${cur[2]}`; el.onclick = () => openPanel('proj'); } }
     const h = Math.floor(hour), mi = Math.floor((hour - h) * 60); $('#vClockT').textContent = `${day} ${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
     let m = ''; const dist = (x, z) => Math.round(Math.hypot(x - me.x, z - me.z));
     if (heistEnd > Date.now()) m = `🦹 Braquage en cours… reste près de la porte : ${Math.ceil((heistEnd - Date.now()) / 1000)} s`;
@@ -1612,7 +1714,7 @@ export async function createVille(api) {
     else if (VS) { const M = VS.me; if (M.jail) m = `🚔 En cellule encore ${Math.ceil((M.jail - Date.now()) / 60e3)} min`; else if (M.n >= M.max) m = '😴 Journée de travail terminée, profite de la ville !';
       else if (M.next > Date.now()) m = `⏳ Prochain service dans ${Math.ceil((M.next - Date.now()) / 60e3)} min`;
       else if (J === 'casseur') m = '🦹 Va derrière la banque ou l\'épicerie (colonnes rouges)'; else if (J && JOBSPOT[J]) { const s = SPOTS[JOBSPOT[J]]; m = `💼 Service prêt : va à ${s[2]} · ${dist(s[0], s[1])} m`; } else m = '📋 Trouve un métier au tableau de la mairie, ou un petit boulot au marché'; }
-    if (VS && VS.mairie && VS.mairie.ev && VS.mairie.ev.end > Date.now()) { const N = { feu: '🎆 Feu d\'artifice', carnaval: '🎭 Carnaval : salaires +20 %', happy: '💸 Happy hour : salaires ×2', concert: '🎤 Concert sur la plage (+20 🪙)' }; m = `${N[VS.mairie.ev.k] || '🎉'} · encore ${Math.ceil((VS.mairie.ev.end - Date.now()) / 60e3)} min` + (m ? ' · ' + m : ''); }
+    if (VS && VS.mairie && VS.mairie.ev && VS.mairie.ev.end > Date.now()) { const N = { feu: '🎆 Feu d\'artifice partout en ville', carnaval: '🎭 Carnaval : suis le défilé (+10 🪙)', happy: '💸 Happy hour : salaires ×2', concert: '🎤 Concert sur la plage (+20 🪙)' }; m = `${N[VS.mairie.ev.k] || '🎉'} · encore ${Math.ceil((VS.mairie.ev.end - Date.now()) / 60e3)} min` + (m ? ' · ' + m : ''); }
     if (me.x > CX - 80 && me.x < CX + 80 && me.z > CZ - 225 && me.z < CZ - 115 && !inside) { const C = VS && VS.circuit, rec = C && C.top[0]; m = (ride ? (LAP.on ? `🏁 Tour en cours : ${fmtLap(performance.now() - LAP.t0)}` : '🏁 Passe la ligne de départ pour lancer le chrono') : '🏁 Monte sur un véhicule (F) pour faire des tours') + (C && C.me ? ` · ton record ${fmtLap(C.me)}` : '') + (rec ? ` · record du circuit ${fmtLap(rec[1])} (${rec[0]})` : ''); }
     { const rh = raceHud(); if (rh) m = rh; }
     $('#vMis').innerHTML = m ? `<span class="vc">${esc(m)}</span>` : '';
@@ -1626,14 +1728,16 @@ export async function createVille(api) {
   function onMsg(m) {
     if (m.t === 'vall') { for (const [id, x, z, r, j] of m.l) upsertOther(id, x, z, r, 0, j); return; }
     if (m.t === 'vp') { upsertOther(m.id, m.x, m.z, m.r, m.m, m.j, m.v); if (others[m.id]) others[m.id].e = m.e || ''; return; }
-    if (m.t === 'vev') { const E = { feu: '🎆 Feu d\'artifice sur la plage !', carnaval: '🎭 Carnaval en ville : salaires +20 % !', happy: '💸 Happy hour : salaires ×2 !', concert: '🎤 Concert sur la plage : viens, +20 🪙 !' }; toast(E[m.k] || '🎉 Événement en ville !'); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
+    if (m.t === 'vev') { const E = { feu: '🎆 Feu d\'artifice dans toute la ville !', carnaval: '🎭 Carnaval : le défilé fait le tour du centre-ville, rejoins-le ! (salaires +20 %)', happy: '💸 Happy hour : salaires ×2 !', concert: '🎤 Concert sur la plage : viens, +20 🪙 !' }; toast(E[m.k] || '🎉 Événement en ville !'); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
     if (m.t === 'vparty') { toast(`🎉 Fête chez ${m.owner} ! Suis la colonne rose 💃`); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
     if (m.t === 'vtuto') { showDlg({ who: '🎯 Mission réussie !', text: m.text }); setTimeout(() => api.send({ t: 'mg', g: 'ville', a: 'sync' }), 300); return; }
     if (m.t === 'vrace') { raceSet(m.r); return; }
+    if (m.t === 'vlvl') { showDlg({ who: `🏗️ La ville passe au niveau ${m.n} !`, text: `${m.e} **${m.name}**\n${m.text}` }); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
     if (m.t === 'vleave') { dropOther(m.id); return; }
     if (m.t === 'vsay') { say(m.id, m.text); return; }
     if (m.t === 'valarm') { if (m.off) { alarm = null; return; } alarm = { x: m.x, z: m.z, where: m.where, end: m.end }; toast(`🚨 Alarme à ${m.where} ! Fonce attraper le casseur !`); return; }
-    if (m.t === 'ville') { VS = m.s; if ('race' in VS && !RACE !== !VS.race) raceSet(VS.race); fuelLocal = VS.me.fuel; const nj = VS.me.job || null, wk = wearKey(api.me()); if (nj !== me.job || wk !== me.wk) { me.job = nj; me.wk = wk; const vis = me.g ? me.g.visible : true; makeMe(); me.g.visible = vis; } refreshDyn();
+    if (m.t === 'ville') { VS = m.s; if (VS.city) applyCity(VS.city.n); if ('race' in VS && !RACE !== !VS.race) raceSet(VS.race);
+      if (VS.me.refund1 && !me.refundShown) { me.refundShown = true; api.send({ t: 'mg', g: 'ville', a: 'refundSeen' }); setTimeout(() => showDlg({ who: '🛖 Nouveau départ pour la ville', text: `L'île redevient un petit village et va grandir niveau après niveau grâce à tout le monde.\nTout ce que tu avais dépensé en ville (terrain, maison, véhicules, stand, dons) t'a été **remboursé : +${VS.me.refund1} 🪙**.\nVa à la mairie pour voir la ville grandir 🏗️` }), 1500); } fuelLocal = VS.me.fuel; const nj = VS.me.job || null, wk = wearKey(api.me()); if (nj !== me.job || wk !== me.wk) { me.job = nj; me.wk = wk; const vis = me.g ? me.g.visible : true; makeMe(); me.g.visible = vis; } refreshDyn();
       if (!me.spawned && !VS.me.look) setTimeout(() => { if (VS.me.look || board) return; if (dlg) pendingLook = true; else openPanel('look'); }, 1800);
       if (!me.spawned) { me.spawned = true; const hi = VS.me.house; if (hi !== null && hi !== undefined && HOUSES[hi]) { me.x = HOUSES[hi].x; me.z = HOUSES[hi].z + 2; camTarget.set(me.x, 1, me.z); } } if (m.dlg && m.dlg.boost) boostUntil = m.dlg.boost; if (m.dlg && m.dlg.shellT !== undefined) { shellHide[m.dlg.shellT] = Date.now() + 15 * 60e3; placeShells(); }
       if (VS.me.mis !== undefined && !(m.dlg && 'mis' in m.dlg)) mission = VS.me.mis; if (m.dlg) { if ('mis' in m.dlg) mission = m.dlg.mis; if (m.dlg.heist) heistEnd = m.dlg.heist; else if (/Coup réussi|Attrapé|fui/.test(m.dlg.who)) heistEnd = 0; showDlg(m.dlg); }
@@ -1645,6 +1749,6 @@ export async function createVille(api) {
     setTimeout(() => { const l = $('#vLoad'); if (l) l.remove(); }, 300); if (!api.seen()) setTimeout(() => showDlg({ who: '🌴 Bienvenue en ville !', text: `Déplace-toi avec ${TOUCH ? 'le joystick' : '**ZQSD** (ou les flèches), **Maj** pour courir'}. 🛴 **Une trottinette t'est offerte** : appuie sur ${TOUCH ? '🛵' : '**F**'} pour monter dessus. Va au **tableau des métiers** devant la mairie pour choisir un travail, parle aux habitants avec ${TOUCH ? '✋' : '**E**'}, et suis les colonnes jaunes. Les autres joueurs se baladent avec toi !` }), 600); }
   function close() { if (!open) return; open = false; cancelAnimationFrame(raf); removeEventListener('resize', resize); removeEventListener('keydown', kd); removeEventListener('keyup', ku); for (const k in keys) keys[k] = false;
     api.send({ t: 'mg', g: 'ville', a: 'leave' }); for (const id of Object.keys(others)) dropOther(id); if (AUD.ctx) AUD.ctx.suspend(); root.remove(); api.onClose && api.onClose(); }
-  return { open: openV, close, onMsg, isOpen: () => open, _dbg: () => ({ info: () => ({ ...renderer.info.render }), scene, FOAM, sea, CIRC, LAP, showLv: (i, lv) => { const d = DYN.house[i]; scene.remove(d.lvG); d.lvG = buildLevel(lv, HOUSES[i]); scene.add(d.lvG); d.key = 'dbg'; }, me, others, HOUSES, party: () => VS && VS.party, PARTYV: () => PARTY.visible, disco: () => disco.visible, inside: () => inside, mission, alarm, VS, yaw, nearest: nearest() && nearest().label, npcs: NPCS.map(n => [n.n, n.x, n.z]), coll: COLL.length, cars: CARS.length, setPos: (x, z) => { me.x = x; me.z = z; camTarget.set(x, 1, z); }, swim: () => swimming, ride: () => ride && { k: ride.k, v: ride.v, vl: ride.vl, h: ride.h, drift: drifting }, toggleRide, mount, openPanel, VS: () => VS, setHour: h => { hourOverride = h; }, setYaw: y => { yaw = y; }, setD: d => { camD = d; }, setCam: c => { camOverride = c; }, audit: () => { const near = (x, z, m) => { for (const R of ROADNET) for (const [px, pz] of R.pts) if ((px - x) ** 2 + (pz - z) ** 2 < (R.w / 2 + m) ** 2) return true; return false; };
+  return { open: openV, close, onMsg, isOpen: () => open, _dbg: () => ({ lvInfo: () => ({ CL, groups: Object.values(LVG).map(g => [g.userData.lv, g.visible, g.children.length]), meshes: LVM.map(m => [m.userData.lv, m.visible, m.geometry.attributes.position.count]), city: [city.visible, city.geometry.attributes.position.count, city.parent === scene, (() => { city.geometry.computeBoundingBox(); return city.geometry.boundingBox; })(), LVM.map(m => (m.geometry.computeBoundingBox(), m.geometry.boundingBox))] }), info: () => ({ ...renderer.info.render }), scene, FOAM, sea, CIRC, LAP, showLv: (i, lv) => { const d = DYN.house[i]; scene.remove(d.lvG); d.lvG = buildLevel(lv, HOUSES[i]); scene.add(d.lvG); d.key = 'dbg'; }, me, others, HOUSES, party: () => VS && VS.party, PARTYV: () => PARTY.visible, disco: () => disco.visible, inside: () => inside, mission, alarm, VS, yaw, nearest: nearest() && nearest().label, npcs: NPCS.map(n => [n.n, n.x, n.z]), coll: COLL.length, cars: CARS.length, setPos: (x, z) => { me.x = x; me.z = z; camTarget.set(x, 1, z); }, swim: () => swimming, ride: () => ride && { k: ride.k, v: ride.v, vl: ride.vl, h: ride.h, drift: drifting }, toggleRide, mount, openPanel, VS: () => VS, setHour: h => { hourOverride = h; }, setYaw: y => { yaw = y; }, setD: d => { camD = d; }, setCam: c => { camOverride = c; }, audit: () => { const near = (x, z, m) => { for (const R of ROADNET) for (const [px, pz] of R.pts) if ((px - x) ** 2 + (pz - z) ** 2 < (R.w / 2 + m) ** 2) return true; return false; };
       return { trees: TREES.filter(t => near(t[0], t[1], .3)).map(t => [t[0] | 0, t[1] | 0, t[3]]), coll: COLL.filter(c => { const w = c[2] - c[0], d = c[3] - c[1]; if (w > 30 || d > 30) return false; for (let u = 0; u <= 1; u += .25) for (let v = 0; v <= 1; v += .25) if (near(c[0] + w * u, c[1] + d * v, 1.1)) return true; return false; }).map(c => c.map(q => q | 0)), lamps: LAMPS.filter(([x, z]) => near(x, z, -.3)).map(l => [l[0] | 0, l[1] | 0]) }; } }) };
 }
