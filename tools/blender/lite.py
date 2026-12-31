@@ -4,7 +4,7 @@
 import bpy, os, sys
 # Fichiers à « plafond » : un objet sous la limite est gardé tel quel, au-dessus il est décimé juste assez pour y tomber
 # (les petits objets fins — lettres, baleines, parasol roulé — se déchirent avec une décimation de moitié).
-CAP = {'meteo': 580}
+CAP = {'meteo': 580, 'eclairage': 480, 'port_ages': 650, 'fetes': 650}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'models')
 for name in [a for a in sys.argv[1:] if not a.startswith('-')] or ['village', 'port', 'landmarks', 'town', 'modern', 'life']:
     src = os.path.join(OUT, name + '.glb')
