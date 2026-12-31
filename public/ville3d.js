@@ -10,7 +10,7 @@ import { ISLANDS, BRIDGES, onLand, inPoly, LOTS, CURVES, VOLCAN, CIRCUIT_OFF, lo
 // modèles fabriqués avec Blender (tools/blender/build_models.py) ; si l'un manque, le jeu garde ses formes simples
 async function loadModels() { const L = new GLTFLoader(), out = {}; const one = k => new Promise(res => { const t = setTimeout(() => res(null), 8000); L.load(`./models/${k}.glb`, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
   const PCQ = !(('ontouchstart' in window) || navigator.maxTouchPoints > 0); // PC d'abord : modèles détaillés ; téléphones : versions allégées
-  const keys = ['human', 'palm', 'car', 'trees', 'houses', 'village', 'port', 'landmarks', 'town', 'modern', 'life', 'meteo', 'port_ages', 'eclairage', 'fetes', 'civique', 'loisirs'], files = { human: PCQ ? 'human_hd' : 'human', trees: PCQ ? 'trees_hd' : 'trees', ...(PCQ ? {} : { village: 'village_lite', port: 'port_lite', landmarks: 'landmarks_lite', town: 'town_lite', modern: 'modern_lite', life: 'life_lite', meteo: 'meteo_lite', port_ages: 'port_ages_lite', eclairage: 'eclairage_lite', fetes: 'fetes_lite', civique: 'civique_lite', loisirs: 'loisirs_lite' }) }; /* téléphones : modèles allégés (tools/blender/lite.py) */ const res = await Promise.all(keys.map(k => one(files[k] || k).then(g => g || (files[k] ? one(k) : null)))); keys.forEach((k, i) => out[k] = res[i]);
+  const keys = ['human', 'palm', 'car', 'trees', 'houses', 'village', 'port', 'landmarks', 'town', 'modern', 'life', 'meteo', 'port_ages', 'eclairage', 'fetes', 'civique', 'loisirs', 'commerces', 'interieurs'], files ={ human: PCQ ? 'human_hd' : 'human', trees: PCQ ? 'trees_hd' : 'trees', ...(PCQ ? {} : { village: 'village_lite', port: 'port_lite', landmarks: 'landmarks_lite', town: 'town_lite', modern: 'modern_lite', life: 'life_lite', meteo: 'meteo_lite', port_ages: 'port_ages_lite', eclairage: 'eclairage_lite', fetes: 'fetes_lite', civique: 'civique_lite', loisirs: 'loisirs_lite', commerces: 'commerces_lite', interieurs: 'interieurs_lite' }) }; /* téléphones : modèles allégés (tools/blender/lite.py) */ const res = await Promise.all(keys.map(k => one(files[k] || k).then(g => g || (files[k] ? one(k) : null)))); keys.forEach((k, i) => out[k] = res[i]);
   // les véhicules se chargent ensuite en arrière-plan (la ville s'ouvre plus vite, surtout sur téléphone)
   out.vehReady = Promise.all(VKINDS.map(k => one('veh_' + k).then(g => { out['veh_' + k] = g; }))); return out; }
 const VKINDS = ['trott', 'scoot', 'moto', 'citadine', 'berline', 'van', 'suv', 'pickup', 'sportive', 'supercar'];
@@ -172,6 +172,8 @@ export async function createVille(api) {
   const TM = name => !!((MODELS.town && MODELS.town.scene.getObjectByName(name)) || (MODELS.modern && MODELS.modern.scene.getObjectByName(name + '_m'))); /* bâtiments de l'âge colonial modélisés (tools/blender/town.py) */
   const SIGN_COL = { banque: [0, -4.79, 4.15], commissariat: [0, -5.09, 7.1], epicerie: [0, -3.79, 3.8], tikafe: [0, -3.79, 3.55], mode: [0, -3.79, 4.1], agence: [0, -3.79, 2.4], garage: [0, -5.11, 6.7], concession: [0, -4.79, 4.45] };
   const SIGN_MOD = { banque: [0, -5.92, 8.2], commissariat: [0, -7.07, 3.12], hopital: [0, -6.64, 15], epicerie: [0, -3.98, 4.4], tikafe: [0, -3.94, 3.6], mode: [0, -4.44, 6.85], agence: [0, -4.74, 3.72], garage: [-1.92, -5.19, 5.55], concession: [0, -7.02, 5.4] }; /* centre des panneaux des modèles (repère Blender) */
+  const SIGN_OR = { banque: [0, -6.26, 7.42], commissariat: [0, -5.26, 4.35], epicerie: [0, -4.19, 4.3], tikafe: [0, -4.77, 3.95], mode: [0, -4.31, 7.7], agence: [0, -4.24, 3.6], garage: [0, -5.3, 5.25], concession: [0, -5.34, 4.95], hopital: [0, -7.4, 11.4] }; /* âge d'or (tools/blender/commerces.py, *_or) */
+  const CNODE = name => !!(MODELS.commerces && MODELS.commerces.scene.getObjectByName(name)); /* modèles de commerces.glb : cases, âge d'or, habitations coloniales */
   const lvOk = (t, n) => !t || t === 1 || (t >= 10 ? n >= Math.floor(t / 10) && n < t % 10 : t > 0 ? n >= t : n < -t); /* 35 = du niveau 3 au niveau 4 */
   for (const A of [COLL, MAPR, LABELS]) A.push = function (...e) { for (const x of e) if (x && typeof x === 'object') x.lv = LV; return Array.prototype.push.apply(this, e); };
   const _sceneAdd = scene.add; /* pendant la construction du décor, ce qui n'est pas du niveau 1 va dans un groupe par niveau */
@@ -245,9 +247,11 @@ export async function createVille(api) {
     if (o.model) { /* modèles Blender : version coloniale jusqu'au niveau 4, version moderne à partir du niveau 5 (tools/blender/town.py, modern.py) */
       const [file, nm] = o.model, MOD = file === 'town' && !!(MODELS.modern && MODELS.modern.scene.getObjectByName(nm + '_m')), L0 = LV;
       const place = (f, n, sp) => { if (!gModel(f, n, x, z, o.rot || 0, o.tint || {})) return false; solid(x, z, w, d); mapR(x, z, w, d, o.mapCol || '#cfd6e6'); if (o.label) LABELS.push([x, z, o.label]); if (o.sign && sp) sign(o.sign[0], x + sp[0], sp[2], z - sp[1] + .04, 3, .55, 0, o.sign[1], o.sign[2]); return true; };
-      if (MOD && L0 < 5) { if (L0 < 3 && MODELS.village) { LV = L0 * 10 + 3; if (gModel('village', 'case2', x, z, 0)) { solid(x, z, w, d); if (o.label) LABELS.push([x, z, o.label]); if (o.sign) sign(o.sign[0], x, 2.6, z + d / 2 + .9, 2.6, .5, 0, o.sign[1], o.sign[2]); } } /* âge des cases : une case en bois en attendant le bâtiment en dur */
-        LV = Math.max(L0, 3) * 10 + 5; const okC = place(file, nm, SIGN_COL[nm]); LV = 5; place('modern', nm + '_m', SIGN_MOD[nm]); LV = L0; if (okC) return; LV = L0 * 10 + 5; }
-      else if (MOD) { if (place('modern', nm + '_m', SIGN_MOD[nm])) return; } else if (place(file, nm, SIGN_COL[nm])) return; }
+      const modOr = lm => { const OR = file === 'town' && lm < 7 && CNODE(nm + '_or'); LV = OR ? lm * 10 + 7 : lm; const ok = place('modern', nm + '_m', SIGN_MOD[nm]); if (OR) { LV = 7; place('commerces', nm + '_or', SIGN_OR[nm]); } return ok; }; /* version moderne jusqu'au niveau 6, puis âge d'or (commerces.glb) */
+      if (MOD && L0 < 5) { if (L0 < 3 && CNODE(nm + '_cases')) { LV = L0 * 10 + 3; place('commerces', nm + '_cases', { epicerie: [0, -4.75, 2.45] }[nm]); } /* âge des cases : boutique créole en planches (commerces.glb) */
+        else if (L0 < 3 && MODELS.village) { LV = L0 * 10 + 3; if (gModel('village', 'case2', x, z, 0)) { solid(x, z, w, d); if (o.label) LABELS.push([x, z, o.label]); if (o.sign) sign(o.sign[0], x, 2.6, z + d / 2 + .9, 2.6, .5, 0, o.sign[1], o.sign[2]); } } /* âge des cases : une case en bois en attendant le bâtiment en dur */
+        LV = Math.max(L0, 3) * 10 + 5; const okC = place(file, nm, SIGN_COL[nm]); modOr(5); LV = L0; if (okC) return; LV = L0 * 10 + 5; }
+      else if (MOD) { if (modOr(L0)) { LV = L0; return; } LV = L0; } else if (place(file, nm, SIGN_COL[nm])) return; }
     box(x, 0, z, w, h, d, col); solid(x, z, w, d); mapR(x, z, w, d, o.mapCol || '#cfd6e6');
     const fl = o.floors || Math.max(1, Math.round(h / 3.2)), shut = SHUT[Math.abs(Math.round(x * 7 + z * 3)) % SHUT.length];
     box(x, 0, z, w + .12, .55, d + .12, shadeHex(col, .78)); // soubassement
@@ -413,8 +417,10 @@ export async function createVille(api) {
   if (!TM('epicerie')) sign('ÉPICERIE', -66, 4.15, -20.95, 6, .8, 0, '#2f8f73', '#ffffff'); box(-66, 0, -29.05, 1.5, 2.3, .12, '#3a3a3a');
     if (!TM('epicerie')) { for (let i = 0; i < 4; i++) { box(-70 + i * 2.6, 0, -18.6, 1.8, .8, 1, '#a8743f'); ball(-70 + i * 2.6, 1, -18.6, .55, ['#ff9a2e', '#ffd84a', '#7ac943', '#e53945'][i], .55); } solid(-66, -18.6, 10, 1.2); }
   LV = -3; /* ajoupa du Ti Kafé (âge des cases) */
-  if (!gModel('village', 'ajoupa', -53, -25)) { for (const [dx, dz] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) cyl(-53 + dx, 0, -25 + dz, .14, 2.7, '#7a5534', 1); roof4(-53, 2.7, -25, 10.5, 8.5, 2.2, '#c9a35a'); box(-53, 0, -22.4, 7, 1.1, .8, '#8a5a33'); box(-53, 1.1, -22.4, 7.4, .1, 1, '#6b4420'); }
-  cyl(-47.6, 0, -19.4, .06, 2.1, '#6b4a2c', 1); sign('TI KAFÉ', -47.6, 2.25, -19.36, 1.7, .5, 0, '#7a3e12', '#ffe9b0'); solid(-53, -25, 9, 7); /* panneau sur poteau devant l'ajoupa */ LABELS.push([-53, -25, '🍹 Ti Kafé']);
+  if (gModel('commerces', 'kafe_cases', -53, -25)) { sign('TI KAFÉ', -53, 2.5, -25 + 4.3 + .04, 3, .55, 0, '#7a3e12', '#ffe9b0'); solid(-53, -27.2, 8.4, 4); } /* case-buvette (commerces.glb, plus légère que l'ajoupa) : enseigne sur la poutre de l'auvent */
+  else { if (!gModel('village', 'ajoupa', -53, -25)) { for (const [dx, dz] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) cyl(-53 + dx, 0, -25 + dz, .14, 2.7, '#7a5534', 1); roof4(-53, 2.7, -25, 10.5, 8.5, 2.2, '#c9a35a'); box(-53, 0, -22.4, 7, 1.1, .8, '#8a5a33'); box(-53, 1.1, -22.4, 7.4, .1, 1, '#6b4420'); }
+    cyl(-47.6, 0, -19.4, .06, 2.1, '#6b4a2c', 1); sign('TI KAFÉ', -47.6, 2.25, -19.36, 1.7, .5, 0, '#7a3e12', '#ffe9b0'); solid(-53, -25, 9, 7); } /* panneau sur poteau devant l'ajoupa */
+  LABELS.push([-53, -25, '🍹 Ti Kafé']);
   LV = 3; /* Ti Kafé en dur */
   building({ x: -53, z: -25, w: 10, d: 8, h: 4.2, col: '#ffcf8a', floors: 1, model: ['town', 'tikafe'], sign: ['TI KAFÉ', '#7a3e12', '#ffe9b0'], tint: { wall: '#ffcf8a' }, label: '🍹 Ti Kafé', mapCol: '#ffcf8a', win: 'sew', roof: 'gable', roofCol: '#a0522d', rh: 1.8 });
     if (!TM('tikafe')) { sign('TI KAFÉ', -53, 3.6, -20.95, 5, .9, 0, '#7a3e12', '#ffe9b0'); }
@@ -599,10 +605,11 @@ export async function createVille(api) {
     LV = 1;
     { const m = new THREE.Mesh(mergeGeometries(PLATES.map(g => g.index ? g.toNonIndexed() : g)), plateM); m.receiveShadow = true; scene.add(m); }
   }
-  LV = 5; /* lampadaires des routes courbes */
+  LV = 5; /* lampadaires des routes courbes ; aux mêmes points : torches de bambou (1–2) et réverbères en fonte (3–4), avec leurs halos (LAMPS) ; rien avant l'âge d'or sur l'accès au circuit (circuit au niveau 8) */
+  const curvLamp = (C, x, z, r) => { lamp(x, z, r); if (C.name === 'accès circuit') return; LV = 13; torch(x, z, true); LV = 35; oldLamp(x, z); LV = 5; };
   for (const C of CURV) { const P = C.pts, n = P.length;
     let lacc = 0; for (let i = 0; i < (C.closed ? n : n - 1); i++) { const a = P[i], b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); lacc += l; if (lacc < 22) continue; const tx = (b[0] - a[0]) / (l || 1), tz = (b[1] - a[1]) / (l || 1);
-      for (const sd of [1, -1]) { const x = a[0] - tz * sd * (C.w / 2 + .7), z = a[1] + tx * sd * (C.w / 2 + .7); if (!onLand(x, z) || HOUSES.some(h => Math.hypot(h.cx - x, h.cz - z) < 8.6) || nearRoad(x, z, -1.5) || ROADNET.some(R => R.pts.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < (R.w / 2 + .3) ** 2))) continue; lamp(x, z, Math.atan2(sd * tx, sd * tz)); lacc = 0; break; } } }
+      for (const sd of [1, -1]) { const x = a[0] - tz * sd * (C.w / 2 + .7), z = a[1] + tx * sd * (C.w / 2 + .7); if (!onLand(x, z) || HOUSES.some(h => Math.hypot(h.cx - x, h.cz - z) < 8.6) || nearRoad(x, z, -1.5) || ROADNET.some(R => R.pts.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < (R.w / 2 + .3) ** 2))) continue; curvLamp(C, x, z, Math.atan2(sd * tx, sd * tz)); lacc = 0; break; } } }
   LV = 7; /* terrains de plage */
   // sable sous les terrains de plage
   for (const h of HOUSES) if (h.beach) { const t = TEX.sand.clone(); t.repeat.set(1.6, 1.6); const m = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: t })); m.position.set(h.cx, -.002, h.cz); m.rotation.y = h.rot; scene.add(m); }
@@ -754,7 +761,7 @@ export async function createVille(api) {
   LV = 6; for (let i = 0; i < 4; i++) { car(-29 + i * 3.2, 30.5, CAR_PARK[(i + 3) % 8], Math.PI / 2); box(-30.6 + i * 3.2, .17, 30.5, .1, .01, 4.6, '#ffffff'); } LV = 5; /* parking de l'hôpital : avec l'hôpital (niveau 6) */
   for (let i = 0; i < 3; i++) car(6 + i * 3.2, -48.5, CAR_PARK[(i + 5) % 8], Math.PI / 2);
   LV = 35; for (const g of GRID) for (let t = -70; t <= 70; t += 20) { oldLamp(t, g - 5.4); oldLamp(g + 5.4, t); } /* réverbères anciens (âge colonial) */
-  for (const x of [-28.5, -11.5]) if (gModel('eclairage', 'lanterne_double', x, -14.5, 0, {}, .17)) { solid(x, -14.5, .5, .5); litAt(x, -14.5, 'c'); } /* candélabres à 2 lanternes devant le perron de la mairie */
+  for (const [x, z] of [[-28.5, -15.5], [-11.5, -14.5]]) if (gModel('eclairage', 'lanterne_double', x, z, 0, {}, .17)) { solid(x, z, .5, .5); litAt(x, z, 'c'); } /* candélabres à 2 lanternes devant le perron de la mairie (celui de l'ouest reculé d'1 m : socle de la statue du projet en (-28,5 ; -13), emprise 3 × 3) */
   for (const [x, z] of [[-49.5, -21], [-62.5, -21]]) if (gModel('eclairage', 'applique_murale', x, z)) litAt(x, z + 1.2, 'c'); /* lanternes murales : Ti Kafé, épicerie (le commissariat colonial a déjà ses lanternes sous les arcades) */
   LV = 7; for (const [x, z] of [[-24, -12], [-16, -12], [9, -14], [17, -14]]) if (gModel('eclairage', 'projecteur_monument', x, z, Math.PI, {}, .17)) solid(x, z, .6, .6); /* projecteurs de mise en valeur : mairie et banque */
   LV = 5; /* lampadaires modernes */
@@ -1007,9 +1014,10 @@ export async function createVille(api) {
     for (const [cx, cz, w, d, n] of lawns) for (let k = 0; k < n; k++) { const x = cx + (R() - .5) * w, z = cz + (R() - .5) * d; const onRoad = GRID.some(g => Math.abs(x - g) < 6.6 && Math.abs(z) < 86) || GRID.some(g => Math.abs(z - g) < 6.6 && Math.abs(x) < 86);
       if (w > 100 ? onRoad : false) continue; if (!free(x, z, .3)) continue; if (Math.abs(x - 60) < 13.6 && Math.abs(z - 20) < 13.8) continue; /* pas de touffes sur le stade (terrain à tous les âges) */ if (Math.abs(x) > 92 || Math.abs(z) > 92) continue; if (w < 100 && (BLOCKTYPE[`${Math.round((cx + 60) / 40)},${Math.round((cz + 60) / 40)}`] === 'pave')) continue; spots.push([x, z]); }
     const im = new THREE.InstancedMesh(blade, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), spots.length); GRASS.push(im); const col = new THREE.Color();
-    spots.forEach(([x, z], i) => { const sc = .8 + R() * .7; _q.setFromEuler(_e.set(0, R() * 6.28, 0)); _m.compose(new THREE.Vector3(x, groundY(x, z) + .16 * (groundY(x, z) > 0 ? 1 : 0), z), _q, new THREE.Vector3(sc, sc, sc)); im.setMatrixAt(i, _m);
+    const inFont = (x, z) => Math.abs(x - 20) < 4.2 && Math.abs(z - 20) < 4.2; /* bassin de la fontaine du parc (6,7 × 6,7) : son emprise (LV 35/57/7) n'est pas active au semis (CL = 1), touffes et fleurs y sont écrasées (échelle 0) sans changer le tirage aléatoire */
+    spots.forEach(([x, z], i) => { const sc = (.8 + R() * .7) * (inFont(x, z) ? 0 : 1); _q.setFromEuler(_e.set(0, R() * 6.28, 0)); _m.compose(new THREE.Vector3(x, groundY(x, z) + .16 * (groundY(x, z) > 0 ? 1 : 0), z), _q, new THREE.Vector3(sc, sc, sc)); im.setMatrixAt(i, _m);
       col.set(['#5aa84b', '#6dbd55', '#86cf66', '#4c9a42', '#9ad97a'][i % 5]); im.setColorAt(i, col); }); im.receiveShadow = true; scene.add(im);
-    const fl = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.09, 0), new THREE.MeshLambertMaterial(), 420); GRASS.push(fl); for (let i = 0; i < 420; i++) { const [x, z] = spots[Math.floor(R() * spots.length)] || [0, 0]; _m.makeTranslation(x + .1, groundY(x, z) + .5, z); fl.setMatrixAt(i, _m); col.set(['#ff5c8a', '#ffd84a', '#ffffff', '#c06bff', '#ff8a3d'][i % 5]); fl.setColorAt(i, col); } scene.add(fl); }
+    const fl = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.09, 0), new THREE.MeshLambertMaterial(), 420); GRASS.push(fl); for (let i = 0; i < 420; i++) { const [x, z] = spots[Math.floor(R() * spots.length)] || [0, 0]; _m.makeTranslation(x + .1, groundY(x, z) + .5, z); if (inFont(x, z)) _m.makeScale(0, 0, 0); fl.setMatrixAt(i, _m); col.set(['#ff5c8a', '#ffd84a', '#ffffff', '#c06bff', '#ff8a3d'][i % 5]); fl.setColorAt(i, col); } scene.add(fl); }
   // ================================================================ personnages (low-poly)
   const GEO = { leg: new THREE.BoxGeometry(.26, .8, .28).translate(0, -.4, 0), arm: new THREE.BoxGeometry(.2, .72, .22).translate(0, -.36, 0), torso: new THREE.BoxGeometry(.62, .78, .36), head: new THREE.BoxGeometry(.46, .5, .44),
     hair: new THREE.BoxGeometry(.5, .16, .48), cap: new THREE.CylinderGeometry(.3, .3, .16, 10), visor: new THREE.BoxGeometry(.32, .05, .22), eye: new THREE.BoxGeometry(.07, .07, .02) };
@@ -1180,11 +1188,12 @@ export async function createVille(api) {
     else if (lv === 5) { box(0, 0, -1.6, 9.4, .4, 7.6, WOOD); box(0, .4, -.6, 8.6, 5.8, 5.4, W); box(0, 3.3, -3.6, 8.6, .15, 1.6, '#ffffff'); rail(8.6, 1.6, 3.45, 0); roof4(0, 6.2, -.6, 9.6, 6.4, 2, '#e26d5a');
       for (const dx of [-3, 0, 3]) { win(dx, 1.5, 2.13, 1.1, 1.1); glowBox(dx, 3.8, -3.33, 1.2, 1.6, .06, '#9ccbe8'); glowBox(dx, 1.2, -3.33, 1.3, 1.6, .06, '#9ccbe8'); box(dx - .75, 1.4, 2.14, .3, 1.2, .05, TEAL); box(dx + .75, 1.4, 2.14, .3, 1.2, .05, TEAL); } box(1.6, .4, 2.13, 1.1, 2.3, .06, DARK); }
     if (lv >= 6) { const big = lv >= 8, vw = big ? 11 : 9, vz = lv === 6 ? -1.6 : -.6, vd = lv === 6 ? 6.6 : 5.6;
-      const MODB = hm(lv === 6 ? 'villa6' : lv === 7 ? 'villa7' : 'villa8', 0, vz + .4, Math.PI); /* baie vitrée et terrasse côté mer */
+      const HCB = CL < 5 && CNODE('habitation_col_' + Math.min(lv, 8)) ? 'habitation_col_' + Math.min(lv, 8) : ''; /* avant l'âge moderne : habitation coloniale (commerces.glb), galerie et bassin côté mer */
+      const MODB = HCB ? gModel('commerces', HCB, 0, vz + .4, Math.PI, { wall: W, roof: '#3fb6c9', shut: TEAL, conc: W === P.wc ? null : W }, .16) : hm(lv === 6 ? 'villa6' : lv === 7 ? 'villa7' : 'villa8', 0, vz + .4, Math.PI); /* baie vitrée et terrasse côté mer */
       if (!MODB) { box(0, 0, -1.8, vw + .6, .35, 9.5, WOOD); box(0, .35, vz, vw, 3.3, vd, '#f7f5f0'); box(0, 3.65, vz, vw + .8, .25, vd + .8, '#e6e2d8'); for (let q = -vw / 2; q <= vw / 2; q += .9) box(q, 3.9, vz - vd / 2 - .6, .12, .12, 1.4, WOOD);
       glowBox(0, .6, vz - vd / 2 - .03, vw * .8, 2.6, .06, '#9ccbe8'); box(vw * .3, .35, vz + vd / 2 + .03, 1.2, 2.3, .06, '#3a3a3a'); win(-vw * .25, 1.5, vz + vd / 2 + .04, 2, 1.2);
       if (big) { box(-1, 3.9, vz - .3, vw * .6, 2.8, vd * .75, W === P.wc ? '#ffffff' : W); box(-1, 6.7, vz - .3, vw * .6 + .8, .25, vd * .75 + .8, '#e6e2d8'); glowBox(-1, 4.2, vz - .3 - vd * .375 - .03, vw * .5, 2, .06, '#9ccbe8'); } }
-      if (lv >= 7) { pool(big ? -1 : 0, -4.6, big ? 8 : 5.5, 2.6); for (const dx of [3.6, 4.8]) lounger(dx, -4.6); }
+      if (HCB) { /* habitation coloniale : bassin et galerie intégrés, pas de piscine ni de transats */ } else if (lv >= 7) { pool(big ? -1 : 0, -4.6, big ? 8 : 5.5, 2.6); for (const dx of [3.6, 4.8]) lounger(dx, -4.6); }
       else { for (const dx of [-2, 2]) lounger(dx, -5.2); }
       // 🅿️ parking des invités : 2 places en long devant la villa (côté route)
       box(0, 0, 4.65, 11.8, .05, 2.9, '#8f8a80'); for (const dx of [-5.85, 0, 5.85]) box(dx, .051, 4.65, .1, .01, 2.6, '#ffffff'); box(0, .051, 3.3, 11.6, .01, .08, '#ffffff');
@@ -1230,11 +1239,12 @@ export async function createVille(api) {
     else if (lv === 5) { box(x, .16, z - 1.4, 9, 6.2, 8, W); box(x, 3.2, z - 1.4, 9.3, .2, 8.3, '#ffffff'); roof4(x, 6.36, z - 1.4, 10, 9, 2.2, RF); box(x, 3.3, z + 3.2, 6, .15, 1.6, '#ffffff'); for (let q = -2.8; q <= 2.8; q += .4) box(x + q, 3.45, z + 3.95, .05, .8, .05, '#ffffff');
       for (const dx of [-3, 0, 3]) { win(x + dx, 1.4, z + 2.62, 1.2, 1.2); win(x + dx, 4.4, z + 2.62, 1.2, 1.2); } door(1.6, 2.62); ptree(x - 5, z + 4, 1); ptree(x + 5, z - 5, .9); lamb(x - 5, x + 5, 6.12, z + 3.12); lamb(x - 3, x + 3, 3.08, z + 4.02); }
     if (lv >= 6) { const vz = lv === 6 ? -2.4 : -3, vw = lv >= 8 ? 11 : 9, vd = 6.4;
-      const MOD = hm(lv === 6 ? 'villa6' : lv === 7 ? 'villa7' : 'villa8', 0, vz);
+      const HC = CL < 5 && CNODE('habitation_col_' + Math.min(lv, 8)) ? 'habitation_col_' + Math.min(lv, 8) : ''; /* avant l'âge moderne : habitation coloniale (commerces.glb), bassin de pierre intégré aux étapes 7 et 8 */
+      const MOD = HC ? gModel('commerces', HC, x, z + vz, 0, { wall: W, roof: RF, shut: SH, conc: W === P.wc ? null : W }, .16) : hm(lv === 6 ? 'villa6' : lv === 7 ? 'villa7' : 'villa8', 0, vz);
       if (!MOD) { box(x, .16, z + vz, vw, 3.4, vd, W === P.wc ? '#f7f5f0' : W); box(x, 3.56, z + vz, vw + .8, .3, vd + .8, '#e6e2d8'); glowBox(x - vw * .15, .4, z + vz + vd / 2 + .03, vw * .5, 2.6, .06, '#9ccbe8'); door(vw * .3, vd / 2 + vz + .03, '#3a3a3a');
       box(x - vw * .15, .16, z + vz + vd / 2 + .7, vw * .6, .2, 1.4, '#c79a6a'); }
       if (lv >= 8 && !MOD) { box(x - 1.5, 3.86, z + vz - .6, vw * .6, 3, vd * .8, W === P.wc ? '#ffffff' : W); box(x - 1.5, 6.86, z + vz - .6, vw * .6 + .8, .3, vd * .8 + .8, '#e6e2d8'); glowBox(x - 1.5, 4.2, z + vz - .6 + vd * .4 + .03, vw * .5, 2.2, .06, '#9ccbe8'); for (let q = -3.6; q <= .6; q += .45) box(x + q, 3.86, z + vz + vd / 2 - .1, .05, .9, .05, '#9aa0aa'); }
-      if (lv >= 7) { pool(x - 3.1, z + 3.7, lv >= 8 ? 5.2 : 4.6, 2.6); for (const dz of [2.3, 3.4]) box(x - 5.7, .16, z + dz + .6, .5, .25, 1, '#ffffff'); } else ptree(x - 5.2, z + 4.6, .8);
+      if (lv >= 7) { if (!HC) pool(x - 3.1, z + 3.7, lv >= 8 ? 5.2 : 4.6, 2.6); if (!HC) for (const dz of [2.3, 3.4]) box(x - 5.7, .16, z + dz + .6, .5, .25, 1, '#ffffff'); } else ptree(x - 5.2, z + 4.6, .8);
       // 🅿️ parking des invités (à partir de la petite villa) : 2 places devant la maison
       box(x + 3.2, .15, z + 3.55, 5.2, .04, 4.6, '#4a4e57'); for (const dx of [.65, 3.2, 5.75]) box(x + dx, .19, z + 3.8, .1, .01, 4, '#ffffff');
       box(x + 5.75, .16, z + 1.5, .1, 2.2, .1, '#3a3f4a'); glowBox(x + 5.75, 2.1, z + 1.5, .08, .6, .6, '#2c6bd9'); glowBox(x + 5.8, 2.1, z + 1.5, .02, .38, .12, '#ffffff'); glowBox(x + 5.8, 2.27, z + 1.62, .02, .12, .3, '#ffffff'); glowBox(x + 5.8, 2.13, z + 1.62, .02, .1, .3, '#ffffff');
@@ -1315,13 +1325,13 @@ export async function createVille(api) {
       for (const zz of [-50, -30, -10, 10, 30, 50]) { mBox(g, 1.2, .35, 3.2, '#a8743f', -5.8, 0, zz); mBox(g, 1.05, .05, 3.05, '#5a3a24', -5.8, .35, zz); for (let i = 0; i < 26; i++) { _m.makeTranslation(-5.8 + (Math.random() - .5) * .9, .5 + Math.random() * .25, zz + (Math.random() - .5) * 2.8); fl.setMatrixAt(n, _m); fl.setColorAt(n++, col.set(FL[(i + zz) % 6 < 0 ? 0 : (i + Math.abs(zz)) % 6])); } }
       g.add(fl); MAIRIE.fleurs = g; }
     // 💡 lampadaires du front de mer
-    { const g = new THREE.Group(); for (let x = -90; x <= 90; x += 15) { if (Math.abs(x - 10) < 4) continue; mCyl(g, .07, 3.6, '#2b2f3a', x, 0, 92); const b = new THREE.Mesh(new THREE.SphereGeometry(.3, 10, 8), glowM('#fff1c2')); b.position.set(x, 3.75, 92); g.add(b); mCyl(g, .35, .12, '#2b2f3a', x, 3.95, 92, .1); } MAIRIE.lampes = g; }
+    { const g = new THREE.Group(); for (let x = -90; x <= 90; x += 15) { if (Math.abs(x - 10) < 4) continue; mCyl(g, .07, 3.6, '#2b2f3a', x, 0, 92); const b = new THREE.Mesh(new THREE.SphereGeometry(.3, 10, 8), glowM('#fff1c2')); b.position.set(x, 3.75, 92); g.add(b); mCyl(g, .35, .12, '#2b2f3a', x, 3.95, 92, .1); } g.userData = { code: [...g.children], age: '', v: {} }; MAIRIE.lampes = g; }
     // 🎏 guirlandes et fanions sur l'avenue
     { const g = new THREE.Group(); const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.18, 0, 0, .18, 0, 0, 0, -.4, 0]), 3)); fg.computeVertexNormals();
       const FC = ['#ff3b5c', '#ffd84a', '#3bd16f', '#4fc3ff', '#ff8a3d', '#c06bff'], fl = new THREE.InstancedMesh(fg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 14 * 12); let n = 0; const col = new THREE.Color();
       for (const zz of [-70, -60, -50, -30, -20, -10, 10, 20, 30, 50, 60, 70]) { const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14, x = -5.8 + 11.6 * t, y = 5.6 - Math.sin(Math.PI * t) * .9; pts.push(new THREE.Vector3(x, y, zz)); if (i < 14) { _m.makeTranslation(x + .41, y - Math.sin(Math.PI * (t + .035)) * .0, zz); fl.setMatrixAt(n, _m); fl.setColorAt(n++, col.set(FC[i % 6])); } }
         g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#555' }))); for (const xx of [-5.8, 5.8]) mCyl(g, .06, 5.7, '#3a3f4a', xx, 0, zz); }
-      g.add(fl); MAIRIE.guirlandes = g; }
+      g.add(fl); g.userData = { code: [...g.children], age: '', v: {} }; MAIRIE.guirlandes = g; }
     for (const g of Object.values(MAIRIE)) { g.visible = false; scene.add(g); }
     // feu d'artifice d'événement (indépendant du projet « feu »)
     { const pts = new THREE.BufferGeometry(), N = 1000; pts.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3).fill(-99), 3)); pts.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
@@ -1391,6 +1401,19 @@ export async function createVille(api) {
     if (P.visible && U.age !== a) { U.age = a; if (U.m) P.remove(U.m); U.m = a === 'moderne' ? null : fModel('paillote_' + (a === 'colonial' ? 'col' : a), Math.PI, 'loisirs'); if (U.m) { U.m.position.set(-2, 0, 96); P.add(U.m); } U.code.forEach(c => c.visible = !U.m); }
     if (T.visible && V.age !== a) { V.age = a; if (!V.wg && a !== 'moderne') { const wg = new THREE.Group(); for (const x of [-47.5, -32.5, 27.5, 42.5, 57.5, 72.5]) for (const dx of [-.9, .9]) { const m = fModel('transat_bois', 0, 'loisirs'); if (!m) break; m.position.set(x + dx, 0, 104.5); wg.add(m); } if (wg.children.length) { V.wg = wg; T.add(wg); } }
       if (V.wg) { V.wg.visible = a !== 'moderne'; V.lg.visible = !V.wg.visible; } } }
+  /* décor de l'avenue et du front de mer du maire selon l'âge (models/eclairage.glb, fetes.glb) : lampadaires (torche de bambou, réverbère en fonte, lampadaire LED, lampadaire doré)
+     et travées de guirlandes (fanions de palmes, madras, ampoules, or) ; un sous-groupe cloné par âge dans le groupe du décor (sa visibilité suit VS.mairie), formes codées en repli ;
+     halos au sol des lampadaires avec le matériau commun des halos (opacité de nuit) ; pas de lampadaire devant l'hôtel des Alizés (âge d'or) ; travées décalées de 3 m là où sont les palmiers */
+  const MDEC = { lampes: { cases: ['torche_bambou', 'eclairage', 'f'], colonial: ['reverbere_fonte', 'eclairage', 'c'], moderne: ['lampadaire_rue', 'eclairage', 'm'], or: ['lampadaire_or', 'eclairage', 'o'] },
+    guirlandes: { cases: ['fanions_palmes', 'fetes'], colonial: ['guirlande_madras', 'fetes'], moderne: ['guirlande_lumineuse', 'fetes'], or: ['guirlande_or', 'eclairage'] } };
+  function mDecorVar(k, a) { const [nm, file, hk] = MDEC[k][a], g = new THREE.Group(), P = [];
+    if (k === 'lampes') { for (let x = -90; x <= 90; x += 15) { if (Math.abs(x - 10) < 4 || (a === 'or' && Math.abs(x + 60) < 9)) continue; P.push([x, 92, -Math.PI / 2]); } }
+    else for (const zz of [-70, -60, -50, -30, -20, -10, 10, 20, 30, 50, 60, 70]) P.push([0, zz + ([20, 60].includes(Math.abs(zz)) ? Math.sign(zz) * 3 : 0), 0]);
+    for (const [x, z, r] of P) { const m = fModel(nm, r, file); if (!m) return null; m.position.set(x, 0, z); g.add(m); }
+    if (hk) { const [s, col] = HALO_K[hk], im = new THREE.InstancedMesh(haloGeo, halos.material, P.length); P.forEach(([x, z, r], i) => { const o = hk === 'm' ? .38 : 0; _m.makeScale(s, 1, s).setPosition(x + o * Math.cos(r), .25, z - o * Math.sin(r)); im.setMatrixAt(i, _m); im.setColorAt(i, _c.set(col)); }); im.frustumCulled = false; g.add(im); }
+    return g; }
+  function mDecorAge() { const a = FAGE(); for (const k of ['lampes', 'guirlandes']) { const G = MAIRIE[k], U = G.userData; if (!G.visible || U.age === a) continue; U.age = a;
+    if (!(a in U.v)) { U.v[a] = mDecorVar(k, a); if (U.v[a]) G.add(U.v[a]); } for (const b in U.v) if (U.v[b]) U.v[b].visible = b === a; U.code.forEach(c => c.visible = !U.v[a]); } }
   const CONF_COL = { carnaval: null, fleurs: ['#ff5c8a', '#ff9ec4', '#ffd84a', '#ffffff'], noel: ['#ffffff', '#ffd84a', '#fff3b0'], nuit: ['#ffe9a8', '#9ccbe8', '#ffb3ff'] };
   function confColor(th) { const cf = MAIRIE.confetti, C = cf.geometry.attributes.color.array, P = CONF_COL[th], c = new THREE.Color(); for (let i = 0; i < C.length; i += 3) { if (P) c.set(P[(i / 3) % P.length]); else c.setHSL(Math.random(), 1, .6); C[i] = c.r; C[i + 1] = c.g; C[i + 2] = c.b; } cf.geometry.attributes.color.needsUpdate = true; cf.userData.th = th; }
   function themeTick() { const th = VS && VS.mairie && VS.mairie.theme && VS.mairie.theme.end > Date.now() ? VS.mairie.theme.k : ''; const BM = th ? buntModel(FAGE()) : null; for (const k in BUNTM) if (BUNTM[k]) BUNTM[k].visible = !!(BUNTM[k] === BM && !inside);
@@ -1431,8 +1454,8 @@ export async function createVille(api) {
       if (o) d.pl.userData.draw([`${e} ${n}`, `chez ${o.o} · niv. ${o.lvl}`], 'rgba(255,248,230,.95)', '#3a2a1a'); else d.pl.userData.draw([`${e} ${n}`, 'À VENDRE · 3000 🪙'], 'rgba(229,57,69,.95)', '#ffffff'); }
     projSolids = []; for (const P of VS.proj || []) { DYN.proj[P.k].visible = P.done; const sg = DYN.projSign[P.k]; sg.g.visible = false; /* les projets se construisent avec les niveaux de ville : plus de panneau de chantier */ const key = P.got + '/' + P.goal; if (sg.key !== key) { sg.key = key; sg.pl.userData.draw(['🚧 Projet de la ville', `${P.e} ${P.n}`, `${P.got} / ${P.goal} 🪙 · dons à la mairie`], 'rgba(255,216,74,.96)', '#1b1b2e'); }
       const so = DYN.proj[P.k].userData.solid; if (P.done && so) { const [x, z] = PROJ_AT[P.k]; projSolids.push([x - so[0] / 2, z - so[1] / 2, x + so[0] / 2, z + so[1] / 2]); } }
-    const MS = []; if (VS.mairie) { for (const k of ['paillote', 'transats', 'jetski', 'scene']) { MAIRIE[k].visible = VS.mairie.beach.includes(k); if (MAIRIE[k].visible && MSOL[k]) for (const [x, z, w, d] of MSOL[k]) MS.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]); }
-      for (const k of ['palmiers', 'fleurs', 'lampes', 'guirlandes']) MAIRIE[k].visible = VS.mairie.decor.includes(k); if (MAIRIE.palmiers.visible) for (const xx of [-5.8, 5.8]) for (const zz of [-60, -20, 20, 60]) MS.push([xx - .5, zz - .5, xx + .5, zz + .5]); beachAge(); }
+    const MS = []; if (VS.mairie) { for (const k of ['paillote', 'transats', 'jetski', 'scene']) { MAIRIE[k].visible = VS.mairie.beach.includes(k) && (k !== 'jetski' || CL >= 5); /* jet-skis : âge moderne (MAYOR_LV) */ if (MAIRIE[k].visible && MSOL[k]) for (const [x, z, w, d] of MSOL[k]) MS.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]); }
+      for (const k of ['palmiers', 'fleurs', 'lampes', 'guirlandes']) MAIRIE[k].visible = VS.mairie.decor.includes(k); if (MAIRIE.palmiers.visible) for (const xx of [-5.8, 5.8]) for (const zz of [-60, -20, 20, 60]) MS.push([xx - .5, zz - .5, xx + .5, zz + .5]); beachAge(); mDecorAge(); }
     { const C = VS.circuit, key = C ? JSON.stringify(C.top) : ''; if (key !== cboardKey) { cboardKey = key; CBOARD.userData.draw(['🏁 RECORDS DU CIRCUIT', ...((C && C.top.length) ? C.top.slice(0, 5).map((r, q) => `${q + 1}. ${r[0]} · ${fmtLap(r[1])} ${(VSPEC[r[2]] || {}).e || ''}`) : ['Aucun tour pour l\'instant', 'Sois le premier !'])], 'rgba(27,27,46,.95)', '#ffffff'); } }
     COLL.length = COLL0; COLL.push(...projSolids, ...hs, ...MS); }
   // ================================================================ intérieur des maisons (une pièce qui grandit avec le niveau)
@@ -1444,18 +1467,34 @@ export async function createVille(api) {
   function buildInterior(i, lv, owner) { intFree(); const ax = 400 + i * 35, az = 420; const [W, D] = interiorSize(lv); const g = new THREE.Group(); g.position.set(ax, 0, az); INT.coll = [];
     const B = (w, h, d, c, x, y, z, ry = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y + h / 2, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
     const solidI = (x, z, w, d) => INT.coll.push([ax + x - w / 2, az + z - d / 2, ax + x + w / 2, az + z + d / 2]);
+    /* 🪑 meubles de models/interieurs.glb (tools/blender/interieurs.py) selon l'âge de la ville ; clones fModel = géométries du GLB partagées → keep (intFree ne les libère pas) ; null si le modèle manque → meubles codés */
+    const AGE = FAGE(), IM = (n, x, z, ry = 0, y = 0) => { const m = n && fModel(n, ry, 'interieurs'); if (!m) return null; m.position.set(x, y, z); m.userData.keep = true; g.add(m); return m; };
     const luxe = lv >= 6, floorC = luxe ? '#e8e2d4' : lv >= 3 ? '#b07a46' : '#c9b8a0', wallC = luxe ? '#f7f5f0' : lv >= 3 ? '#fff3d6' : '#dfe6ee';
     { const gr = new THREE.Mesh(new THREE.PlaneGeometry(W + 30, D + 30).rotateX(-Math.PI / 2), INTM.grass); gr.position.y = -.12; gr.receiveShadow = true; g.add(gr); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.28, r2 = Math.max(W, D) / 2 + 3 + (k % 3); const t = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2, 1), mat(k % 2 ? '#3f9e45' : '#4fb04f')); t.position.set(Math.cos(a) * r2, 1, Math.sin(a) * r2); g.add(t); } }
     B(W, .1, D, floorC, 0, -.1, 0); for (let q = -W / 2 + .5; q < W / 2; q += 1) if (!luxe) B(.02, .005, D, shadeHex(floorC, .85), q, 0, 0);
     B(W, 3, .2, wallC, 0, 0, -D / 2); B(.2, 3, D, wallC, -W / 2, 0, 0); B(.2, 3, D, wallC, W / 2, 0, 0); B(W, .15, .25, '#ffffff', 0, 0, -D / 2 + .15);
     const wn = new THREE.Mesh(new THREE.PlaneGeometry(luxe ? W * .7 : 2, 1.5), luxe ? INTM.winL : INTM.win); wn.position.set(0, 1.7, -D / 2 + .11); g.add(wn);
     B(W * .4, .02, D * .35, ['#c0392b', '#2f7d8c', '#e2a32b'][i % 3], 0, 0, 0);
-    B(2, .5, 2.6, '#7a4a1c', -W / 2 + 1.3, 0, -D / 2 + 1.6); B(1.9, .25, 2.4, '#ffffff', -W / 2 + 1.3, .5, -D / 2 + 1.6); B(1.9, .26, .9, '#3b7bff', -W / 2 + 1.3, .5, -D / 2 + 2.3); B(.7, .15, .4, '#f4f4f4', -W / 2 + 1.3, .75, -D / 2 + .7); solidI(-W / 2 + 1.3, -D / 2 + 1.6, 2.1, 2.7);
-    if (lv >= 3) { B(2.6, .45, .9, '#5b4a9e', W / 2 - 2, 0, -D / 2 + 1); B(2.6, .7, .25, '#5b4a9e', W / 2 - 2, .45, -D / 2 + .6); solidI(W / 2 - 2, -D / 2 + 1, 2.7, 1.1); const tv = B(1.8, 1, .08, '#111', W / 2 - 2, 1.2, D / 2 - .1); tv.material = INTM.tv; B(2, .5, .4, '#2b2b2b', W / 2 - 2, 0, D / 2 - .3); solidI(W / 2 - 2, D / 2 - .3, 2, .6); }
-    { const tz = lv <= 2 ? -.3 : D * .2, tx = lv <= 2 ? .8 : 0; B(1.2, .75, .8, '#a8743f', tx, 0, tz); solidI(tx, tz, 1.3, .9); for (const dx of [-.8, .8]) B(.4, .45, .4, '#7a4a1c', tx + dx, 0, tz); }
-    if (lv >= 4) { B(3, .9, .6, '#f4f1ea', -W / 2 + 1.8, 0, D / 2 - .4); B(3, .05, .65, '#3a3a3a', -W / 2 + 1.8, .9, D / 2 - .4); B(.8, 1.8, .7, '#dfe6f2', -W / 2 + .55, 0, D / 2 - 1.5); solidI(-W / 2 + 1.8, D / 2 - .5, 3.1, .8); solidI(-W / 2 + .55, D / 2 - 1.5, .9, .8); }
+    if (!IM({ cases: 'lit_natte', colonial: 'lit_colonial', moderne: 'lit_moderne', or: 'lit_or' }[AGE], -W / 2 + 1.3, -D / 2 + 1.6)) { B(2, .5, 2.6, '#7a4a1c', -W / 2 + 1.3, 0, -D / 2 + 1.6); B(1.9, .25, 2.4, '#ffffff', -W / 2 + 1.3, .5, -D / 2 + 1.6); B(1.9, .26, .9, '#3b7bff', -W / 2 + 1.3, .5, -D / 2 + 2.3); B(.7, .15, .4, '#f4f4f4', -W / 2 + 1.3, .75, -D / 2 + .7); } solidI(-W / 2 + 1.3, -D / 2 + 1.6, 2.1, 2.7);
+    if (lv >= 3) { if (!IM({ cases: 'hamac_int', colonial: 'berceuse', moderne: 'canape', or: 'canape_or' }[AGE], W / 2 - 2, -D / 2 + 1)) { B(2.6, .45, .9, '#5b4a9e', W / 2 - 2, 0, -D / 2 + 1); B(2.6, .7, .25, '#5b4a9e', W / 2 - 2, .45, -D / 2 + .6); } solidI(W / 2 - 2, -D / 2 + 1, 2.7, 1.1);
+      /* télé contre le mur de la porte : modèles tournés de π pour regarder la pièce */
+      if (!IM({ cases: 'coffre_bois', colonial: 'phonographe', moderne: 'tele', or: 'ecran_geant' }[AGE], W / 2 - 2, D / 2 - .3, Math.PI)) { const tv = B(1.8, 1, .08, '#111', W / 2 - 2, 1.2, D / 2 - .1); tv.material = INTM.tv; B(2, .5, .4, '#2b2b2b', W / 2 - 2, 0, D / 2 - .3); } solidI(W / 2 - 2, D / 2 - .3, AGE === 'or' ? 2.7 : 2, .6); }
+    { const tz = lv <= 2 ? -.3 : D * .2, tx = lv <= 2 ? .8 : 0;
+      if (IM({ cases: 'table_basse_cases', colonial: 'table_acajou', moderne: 'table_moderne', or: 'table_or' }[AGE], tx, tz)) {
+        /* colonial : 2 chaises paillées face à la table ; lampe posée sur le plateau (table basse 0,42, acajou 0,76) */
+        if (AGE === 'colonial') { for (const dx of [-.8, .8]) IM('chaise_paillee', tx + dx, tz, dx < 0 ? Math.PI / 2 : -Math.PI / 2); IM('lampe_petrole', tx - .4, tz + .15, 0, .76); }
+        if (AGE === 'cases') IM('lampe_huile', tx + .38, tz + .1, 0, .42);
+      } else { B(1.2, .75, .8, '#a8743f', tx, 0, tz); for (const dx of [-.8, .8]) B(.4, .45, .4, '#7a4a1c', tx + dx, 0, tz); }
+      solidI(tx, tz, 1.3, .9); }
+    /* lampadaire dans le coin libre près de la porte (moderne), lustre au centre sous le plafond (or) : décor, la lumière reste intLamp */
+    if (AGE === 'moderne' && IM('lampe_design', W / 2 - .45, D / 2 - .5)) solidI(W / 2 - .45, D / 2 - .5, .6, .6);
+    if (AGE === 'or') IM('lustre_or', 0, 0);
+    if (lv >= 4) { if (IM({ cases: 'canari', colonial: 'armoire_creole', moderne: 'cuisine_moderne', or: 'cuisine_moderne' }[AGE], -W / 2 + 1.8, D / 2 - .4, Math.PI)) solidI(-W / 2 + 1.8, D / 2 - .45, AGE === 'cases' ? 1.2 : AGE === 'colonial' ? 1.6 : 3.1, .8);
+      else { B(3, .9, .6, '#f4f1ea', -W / 2 + 1.8, 0, D / 2 - .4); B(3, .05, .65, '#3a3a3a', -W / 2 + 1.8, .9, D / 2 - .4); B(.8, 1.8, .7, '#dfe6f2', -W / 2 + .55, 0, D / 2 - 1.5); solidI(-W / 2 + 1.8, D / 2 - .5, 3.1, .8); solidI(-W / 2 + .55, D / 2 - 1.5, .9, .8); } }
     for (const [px, pz] of [[W / 2 - .5, -D / 2 + .5], [-W / 2 + .5, D / 2 - .5 - (lv >= 4 ? 2.4 : 0)]]) { B(.4, .4, .4, '#c77a4a', px, 0, pz); const pl = new THREE.Mesh(new THREE.IcosahedronGeometry(.45, 1), mat('#3f9e45')); pl.position.set(px, .85, pz); g.add(pl); }
-    if (luxe) { B(1.6, 1, .7, '#111111', W / 2 - 1.2, 0, 0); solidI(W / 2 - 1.2, 0, 1.7, .8); const aq = B(2.2, 1, .5, '#36c6ff', -W / 2 + .4, .6, 0, Math.PI / 2); aq.material = INTM.aq; solidI(-W / 2 + .4, 0, .6, 2.3);
+    if (luxe) { /* meuble noir des villas : coffre (cases), armoire créole (colonial), codé (moderne), piano demi-queue (or) ; pas d'aquarium avant l'âge moderne */
+      if (IM({ cases: 'coffre_bois', colonial: 'armoire_creole', or: 'piano' }[AGE], W / 2 - 1.2, 0)) solidI(W / 2 - 1.2, 0, AGE === 'or' ? 1.45 : 1.7, AGE === 'or' ? 2.38 : .8); else { B(1.6, 1, .7, '#111111', W / 2 - 1.2, 0, 0); solidI(W / 2 - 1.2, 0, 1.7, .8); }
+      if (AGE === 'moderne' || AGE === 'or') { const aq = B(2.2, 1, .5, '#36c6ff', -W / 2 + .4, .6, 0, Math.PI / 2); aq.material = INTM.aq; solidI(-W / 2 + .4, 0, .6, 2.3); }
       if (lv >= 9) { const st = human({ skin: '#ffcf3a', shirt: '#ffcf3a', pants: '#ffcf3a', hair: '#ffcf3a' }); st.position.set(W / 2 - 1, .3, -D / 2 + 1); st.scale.setScalar(.8); st.userData.keep = true; g.add(st); B(.8, .3, .8, '#e8e2d4', W / 2 - 1, 0, -D / 2 + 1); solidI(W / 2 - 1, -D / 2 + 1, .9, .9); } }
     intLamp.position.set(ax, 2.6, az); intLamp.distance = W * 1.6; intLamp.intensity = 1.2;
     B(1.4, 2.4, .1, '#6b3e23', 0, 0, D / 2 + .05); const sg = INTM.sg || (INTM.sg = textPlane(2.6, .6)); sg.userData.keep = true; sg.position.set(0, 2.75, -D / 2 + .12); sg.userData.draw([`🏠 Chez ${owner}`], 'rgba(255,255,255,.9)', '#3a2a1a'); g.add(sg);
@@ -1471,9 +1510,11 @@ export async function createVille(api) {
   const disco = new THREE.Mesh(new THREE.IcosahedronGeometry(.4, 1), new THREE.MeshStandardMaterial({ color: '#dfe6f2', metalness: .6, roughness: .2, flatShading: true, emissive: '#8a8fa8' })); scene.add(disco); disco.visible = false;
   const dlights = [new THREE.PointLight('#ff3bd6', 0, 14), new THREE.PointLight('#3bd8ff', 0, 14)]; dlights.forEach(l => scene.add(l));
   const GUESTC = { key: '', g: null };
-  function guestCars(P, on) { const h = on && HOUSES[P.i], o = on && VS.houses && VS.houses[P.i], lv = o ? o[2] || 0 : 0, key = on && h && lv >= 6 ? P.i + ':' + P.end : '';
+  function guestCars(P, on) { const h = on && HOUSES[P.i], o = on && VS.houses && VS.houses[P.i], lv = o ? o[2] || 0 : 0, key = on && h && lv >= 6 && CL >= 4 ? P.i + ':' + P.end + ':' + CL : '';
     if (GUESTC.key === key) return; GUESTC.key = key; if (GUESTC.g) { scene.remove(GUESTC.g); GUESTC.g = null; } if (!key) return;
-    const g = new THREE.Group(); [['berline', '#3b7bff', .65 + 1.27], ['suv', '#ffffff', 3.2 + 1.27]].forEach(([k, c, dx], q) => { if (lv === 9 && q === 0 && !isBH(h)) return; const m = glbVeh(k, c) || carMesh(c); const t = h.rot ?? (h.beach ? Math.PI / 2 : 0); if (isBH(h)) { const [wx, wz] = rotP(h, q ? 2.93 : -2.93, 4.65); m.position.set(wx, .05, wz); m.rotation.y = t - Math.PI / 2; } else { const [wx, wz] = rotP(h, dx, 3.6); m.position.set(wx, .16, wz); m.rotation.y = t; } g.add(m); }); scene.add(g); GUESTC.g = g; }
+    /* voitures des invités : aucune avant le niveau 4 (premières voitures), puis seulement des modèles débloqués au niveau courant (vehAt), le plus récent en second */
+    const VA = vehAt(CL, ['citadine', 'berline', 'van', 'suv', 'pickup', 'sportive']); if (!VA.length) return; const k1 = VA.includes('berline') ? 'berline' : VA[0], k2 = VA[VA.length - 1] === k1 ? VA[0] : VA[VA.length - 1];
+    const g = new THREE.Group(); [[k1, '#3b7bff', .65 + 1.27], [k2, '#ffffff', 3.2 + 1.27]].forEach(([k, c, dx], q) => { if (lv === 9 && q === 0 && !isBH(h)) return; const m = glbVeh(k, c) || carMesh(c); const t = h.rot ?? (h.beach ? Math.PI / 2 : 0); if (isBH(h)) { const [wx, wz] = rotP(h, q ? 2.93 : -2.93, 4.65); m.position.set(wx, .05, wz); m.rotation.y = t - Math.PI / 2; } else { const [wx, wz] = rotP(h, dx, 3.6); m.position.set(wx, .16, wz); m.rotation.y = t; } g.add(m); }); scene.add(g); GUESTC.g = g; }
   /* devant la maison pendant la fête : tambour ka + buffet (cases), buffet (colonial), sono + buffet (moderne, or) */
   const PPROPS = { key: '', g: null };
   function partyProps(P, on) { const h = on && HOUSES[P.i], o = on && VS.houses && VS.houses[P.i], lv = o ? o[2] || 0 : 0, a = FAGE(), key = on && h ? P.i + ':' + a + ':' + lv : '';
