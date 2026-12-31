@@ -2,13 +2,14 @@
 // avec un écran « maintenance » pour tous), puis on publie les nouveautés avec on: false et une nouvelle version v :
 // à la reconnexion, chaque joueur voit la liste des nouveautés une fois.
 export const MAINT = {
-  on: false,
+  on: true,
   msg: '🔧 Discolife est en maintenance : la ville se met à jour. Reviens dans quelques minutes, il y a des nouveautés !',
-  v: 'envies-1',
+  v: 'fil-1',
   news: [
-    '🎯 Nouveau : les Envies du jour ! Chaque jour, 3 petites envies t\'attendent en ville (parler à Mamie Colette, ramasser des coquillages, monter à la Soufrière…) : +15 🪙 chacune, et un bonus quand tu fais les 3.',
-    '⭐ Choisis ton aspiration : Bâtisseur, Pilote, Pêcheur légendaire, Notable, Cœur de l\'île ou Filou. 4 paliers à atteindre, avec un badge à chaque palier.',
-    '🔄 Une envie ne te plaît pas ? Tu peux en changer une par jour.',
-    '🗺️ Les envies liées à un lieu sont marquées en vert sur la carte.',
+    '📣 Nouveau : le fil de l\'île ! Toutes les nouvelles de la ville s\'y affichent, et tu peux réagir (❤️ 😂 🔥 👏) et publier 3 fois par jour. Il évolue avec l\'âge de la ville : crieur du marché, puis Gazette de l\'île, puis fil sur téléphone.',
+    '⭐ Chaque réaction reçue sur tes posts te donne de la notoriété (visible dans /profil).',
+    '🛖 La ville prend vie : étals de marché qui changent avec les âges, bancs, crieur, gazette puis borne, tables de dominos, hamacs, barbecues sur la plage et un ponton de pêche.',
+    '📱 Sur téléphone, le haut de l\'écran ne se chevauche plus.',
+    '🔧 Petites corrections : les envies impossibles ne sont plus proposées, les touches 5 et 6 marchent pour choisir l\'aspiration, et un petit lag en voiture ne fait plus perdre ton tour de circuit.',
   ],
 };
