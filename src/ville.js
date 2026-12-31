@@ -141,15 +141,15 @@ const STAND_PRICE = 3000, STAND_UP = [0, 1500, 2500], STAND_RATE = [0, 4, 6, 8],
 // 🏛️ Pouvoirs du maire : l'influence se gagne en jouant (services de maire, présence en ville) et se perd si le maire ne joue plus.
 // Plus le maire a gagné d'influence pendant son mandat, plus son rang est haut et plus ses pouvoirs sont grands.
 export const M_RANKS = [[0, '🪑 Maire débutant'], [100, '🎖️ Maire apprécié'], [250, '👑 Maire légendaire']];
-export const M_BEACH = [['paillote', '🍹', 'Paillote-bar sur le sable', 40, 0], ['transats', '⛱️', 'Transats et parasols en plus', 60, 0], ['jetski', '🛶', 'Jet-skis et bouées', 100, 1], ['scene', '🎤', 'Scène de concert sur la plage', 150, 2]]; // [clé, emoji, nom, coût, rang min]
-export const M_EVENTS = [['feu', '🎆', 'Feu d\'artifice', 30, 0, 5], ['carnaval', '🎭', 'Carnaval : salaires +20 %', 60, 1, 15], ['happy', '💸', 'Happy hour : salaires ×2', 90, 1, 15], ['concert', '🎤', 'Concert sur la plage (+20 🪙 par spectateur)', 70, 2, 15]]; // [.., coût, rang, durée min]
+export const M_BEACH = [['paillote', '🍹', 'Paillote-bar sur le sable', 40, 0], ['transats', '⛱️', 'Transats et parasols en plus', 60, 0], ['jetski', '🛶', 'Jet-skis et bouées', 100, 1], ['scene', '🎤', 'Scène de concert (montée là où le maire lance le concert)', 150, 2]]; // [clé, emoji, nom, coût, rang min]
+export const M_EVENTS = [['feu', '🎆', 'Feu d\'artifice', 30, 0, 5], ['carnaval', '🎭', 'Carnaval : salaires +20 %', 60, 1, 15], ['happy', '💸', 'Happy hour : salaires ×2', 90, 1, 15], ['concert', '🎤', 'Concert du maire (+20 🪙 par spectateur)', 70, 2, 15]]; // [.., coût, rang, durée min]
 const MAYOR_LV = { jetski: 5, scene: 3, lampes: 3 }; // équipements du maire cohérents avec les âges (jet-skis à l'âge moderne, scène et lampadaires à l'âge colonial)
 export const M_DECOR = [['palmiers', '🌴', 'Palmiers sur la grande avenue', 40, 0], ['fleurs', '🌺', 'Massifs fleuris dans les rues', 40, 0], ['lampes', '💡', 'Lampadaires sur le front de mer', 50, 1], ['guirlandes', '🎏', 'Guirlandes et fanions sur l\'avenue', 80, 2]];
 // 🎨 thèmes de ville lancés par le maire (24 h, payés en influence ⭐, jamais avec ses pièces) : [clé, emoji, nom, coût, rang]
 export const M_THEMES = [['carnaval', '🎭', 'Carnaval : fanions de toutes les couleurs', 30, 0], ['fleurs', '🌺', 'Fête des fleurs : guirlandes roses et jaunes', 30, 0], ['nuit', '✨', 'Nuit des lumières : guirlandes lumineuses', 40, 1], ['noel', '🎄', 'Noël créole : rouge, vert et or', 40, 1]];
 // 🎭 défilé du carnaval : il fait le tour du centre-ville (même calcul côté client), départ au lancement de l'événement
 // 🎤 le concert du maire change de lieu à chaque fois (la scène est montée sur place) ; [x, z, nom, niveau mini]
-export const CONCERT_SPOTS = [[-74, 103, 'sur la plage', 1], [-20, -12, 'sur la place de la mairie', 1], [60, -12, 'au port', 2], [-190, 30, 'au quartier des Flamboyants', 3], [20, 20, 'au parc', 3]];
+export const CONCERT_SPOTS = [[-74, 103, 'sur la plage', 1], [10, 105, 'sur la grande plage', 1], [-160, -21, 'au quartier des Flamboyants', 1], [-130, 35, 'à l\'entrée des Flamboyants', 2], [-120, 98, 'sur la plage du Lagon', 3]]; // lieux vérifiés : dégagés, hors des routes
 // 🎉 événements surprises éparpillés sur l'île : [clé, emoji, nom, lieux [x, z, où], niveau mini] ; on y va pour +15 🪙 et +5 points pour la ville
 export const SPONT = [['tortues', '🐢', 'Ponte des tortues', [[-80, 101, 'plage'], [30, 103, 'plage'], [-430, 96, 'plage des Raisins-Clairs']], 1],
   ['poissons', '🐟', 'Banc de poissons', [[118, -20, 'ponton des pêcheurs'], [96, -2, 'quai']], 1], ['gwoka', '🥁', 'Soirée gwoka', [[-60, -10, 'marché'], [-20, -10, 'place de la mairie']], 1],
@@ -260,11 +260,11 @@ export function installVille(House) {
         components: [{ type: 1, components: [{ type: 2, style: 1, label: 'Ouvrir Discolife', emoji: { name: '🏠' }, custom_id: 'launch:annonce' }, { type: 2, style: 5, label: 'Version navigateur', url: base }] }] });
       if (!r) { X.annVille1 = 0; this.save(); console.log('annonce ville : échec'); } },
     // 🎉 événements surprises éparpillés sur l'île (un à la fois, 8 min, toutes les 10 à 20 min quand il y a du monde en ville)
-    vSpont(a, p, x, z, now) { const v = this.V(); let S = v.spont;
+    vSpont(a, p, x, z, now, prev) { const v = this.V(); let S = v.spont;
       if (S && S.end < now) { v.spont = S = null; v.spontNext = now + (10 + rnd(11)) * 60e3; this.vBcastTown({ t: 'vspont', s: null }); }
       if (!S && now > (v.spontNext || 0)) { const L = SPONT.filter(e => e[4] <= this.cityLv() && e[0] !== v.spontLast); const e = L[rnd(L.length)]; if (!e) return; const w = e[3][rnd(e[3].length)];
         v.spont = S = { k: e[0], e: e[1], n: e[2], x: w[0], z: w[1], w: w[2], end: now + 8 * 60e3, seen: [] }; v.spontLast = e[0]; this.villeNews(`${e[1]} ${e[2]} (${w[2]}) : venez vite !`); this.vBcastTown({ t: 'vspont', s: this.spontView() }); this.save(); }
-      if (S && !S.seen.includes(a.id) && Math.hypot(x - S.x, z - S.z) < 10 && S.seen.length < 40) { S.seen.push(a.id); p.coins += 15; this.cityAdd(p, 5); this.pushProf(p); this.toast(a.id, `${S.e} ${S.n} : tu es venu ! +15 🪙 · +5 points pour la ville`); this.save(); } },
+      if (S && !S.seen.includes(a.id) && Math.hypot(x - S.x, z - S.z) < 10 && S.seen.length < 40 && prev && Math.hypot(x - prev.x, z - prev.z) < 60) { /* pas de récompense après un « saut » de position */ S.seen.push(a.id); p.coins += 15; this.cityAdd(p, 5); this.pushProf(p); this.toast(a.id, `${S.e} ${S.n} : tu es venu ! +15 🪙 · +5 points pour la ville`); this.save(); } },
     spontView() { const S = this.world.ville.spont; return S && S.end > Date.now() ? { k: S.k, e: S.e, n: S.n, x: S.x, z: S.z, w: S.w, end: S.end } : null; },
     // 🏗️ niveaux de ville
     city() { const v = this.world.ville; return v.city = v.city || { n: 1, pts: 0, top: {} }; },
@@ -377,7 +377,7 @@ export function installVille(House) {
       const mairie = { beach: MM.beach, decor: MM.decor, tax: MM.tax, sal: MM.sal, ev: MM.ev ? { k: MM.ev.k, end: MM.ev.end, at: MM.ev.at || null } : null, theme: MM.theme && MM.theme.end > now ? MM.theme : null, boost: MM.boost > now ? MM.boost : 0, mayor: MM.mayor && this.profiles[MM.mayor] ? this.profiles[MM.mayor].name : null, rank: this.mRank(MM),
         ...(isMayor ? { inf: MM.inf, earned: MM.earned, cd: MM.evCd, policyT: MM.policyT || 0, decT: MM.decT || 0, primeT: MM.primeT || 0, boostCd: MM.boostCd || 0, defs: { lv: MAYOR_LV, ranks: M_RANKS, beach: M_BEACH, events: M_EVENTS, decor: M_DECOR, sal: M_SAL_COST, themes: M_THEMES } } : {}) };
       const circuit = { top: ((v.circuit || {}).top || []).map(r => [r[0], r[1], r[2]]), me: s.lapBest || 0 };
-      return { spont: this.spontView(), city: this.cityView(p), race: this.vRaceView(), circuit, mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: this.cityLv() < 3 ? HLEVELS.map((L, q) => q === 1 ? [L[0], '🛖', 'Case en paille', L[3]] : q === 2 ? [L[0], '🏡', 'Case en bois', L[3]] : L) : HLEVELS, /* noms selon l'âge */ hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)) },
+      return { spont: this.spontView(), city: this.cityView(p), race: this.vRaceView(), circuit, mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: this.cityLv() < 3 ? HLEVELS.map((L, q) => q === 1 ? [L[0], '🛖', 'Case en paille', L[3]] : q === 2 ? [L[0], '🏡', 'Case en bois', L[3]] : L) : this.cityLv() < 5 ? HLEVELS.map((L, q) => ({ 6: [L[0], '🏛️', 'Maison de maître', L[3]], 7: [L[0], '🏛️', 'Maison de maître avec bassin', L[3]], 8: [L[0], '🏰', 'Habitation créole', L[3]], 9: [L[0], '👑', 'Grande habitation', L[3]] })[q] || L) : HLEVELS, /* noms selon l'âge (cases, colonial, moderne) */ hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)) },
         me: { refund1: s.refund1 || 0, refundTxt: s.refundTxt || '', tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car && this.vVip(p), vip: this.vVip(p), garageCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
     },
     villeBcast() { for (const ws of this.sockets()) { const id = this.att(ws).id; if (id && this.profiles[id]) this.send(ws, { t: 'ville', s: this.villeView(this.profiles[id]) }); } },
@@ -400,7 +400,7 @@ export function installVille(House) {
       const x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z) || ((x < -500 || x > 375 || z > 150 || z < -150) && !(x > 380 && x < 1300 && z > 380 && z < 460))) return;
       const r = +m.r || 0, mv = [0, 1, 2, 3, 4].includes(m.m) ? m.m : 0, vk = ((m.v === 'car' ? !!p.car && this.vVip(p) : (this.vilP(p).veh || []).includes(m.v)) && (UNLOCK.veh[m.v] || 1) <= this.cityLv()) ? m.v : '', enter = !prev || now - prev.t > 12000;
       const em = ['wave', 'dance', 'sit', 'clap', 'cheer'].includes(m.e) ? m.e : ''; P[a.id] = { x, z, r, m: mv, v: vk, e: em, t: now };
-      this.vLap(a, p, x, z, vk, now); this.vRacePos(a, x, z, vk, now); this.vRaceTick(now); this.vSpont(a, p, x, z, now); this.vClimb(a, p, x, z, now);
+      this.vLap(a, p, x, z, vk, now); this.vRacePos(a, x, z, vk, now); this.vRaceTick(now); this.vSpont(a, p, x, z, now, prev); this.vClimb(a, p, x, z, now);
       { const V0 = this.V(); if (V0.jobs[a.id] && V0.jobs[a.id].k === 'maire') { const M = this.mairie(), d = parisDay(); if (M.pres.day !== d) M.pres = { day: d, n: 0, t: now }; if (now - M.pres.t > 5 * 60e3 && M.pres.n < 24) { M.pres.t = now; M.pres.n++; this.mGain(1); } } }
       { const M = this.mairie(); if (M.ev && M.ev.end > now && (M.ev.k === 'carnaval' || M.ev.k === 'feu') && !M.ev.seen.includes(a.id) && M.ev.seen.length < 60) { // 🎉 participer à la fête fait grandir la ville
           const ok = M.ev.k === 'feu' ? onLand(x, z) : (() => { const [hx, hz] = paradeAt(now - (M.ev.end - 15 * 60e3)); return Math.hypot(x - hx, z - hz) < 25; })();
@@ -462,7 +462,7 @@ export function installVille(House) {
       if (m.a === 'devinf' && this.env.DEV) { this.mGain(300); this.save(); return this.villeTo(ws, p); } // test local uniquement
       if (m.a === 'devpts' && this.env.DEV) { const C = this.city(); C.pts = +m.n || 0; delete C.lvT; this.save(); return; } // test local uniquement
       if (m.a === 'devlvl' && this.env.DEV) { const C = this.city(); C.n = Math.max(1, Math.min(8, +m.n || 1)); C.pts = CITY[C.n - 1][0]; delete C.lvT; this.save(); this.villeBcast(); return; } // test local uniquement
-      if (m.a === 'devev' && this.env.DEV) { const M = this.mairie(); M.ev = { k: String(m.k), end: Date.now() + 15 * 60e3, seen: [] }; this.vBcastTown({ t: 'vev', k: M.ev.k, end: M.ev.end }); this.villeBcast(); return; } // test local uniquement
+      if (m.a === 'devev' && this.env.DEV) { const M = this.mairie(); M.ev = { k: String(m.k), end: Date.now() + 15 * 60e3, seen: [] }; if (M.ev.k === 'concert') M.ev.at = CONCERT_SPOTS[+m.i || 0]; this.vBcastTown({ t: 'vev', k: M.ev.k, end: M.ev.end, at: M.ev.at || null }); this.villeBcast(); return; } // test local uniquement
       if (m.a === 'devcomp' && this.env.DEV) { delete this.world.ville.city.comp1; this.V(); this.villeBcast(); return; } // test local uniquement
       if (m.a === 'devreset' && this.env.DEV) { delete this.world.ville.city; this.V(); this.villeBcast(); return; } // test local uniquement
       if (m.a === 'devcoins' && this.env.DEV) { p.coins += 100000; this.pushProf(p); return this.villeTo(ws, p); } // test local uniquement
