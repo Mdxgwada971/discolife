@@ -375,14 +375,14 @@ export function installLive(House) {
     async liveOnReaction(d) {
       if (d.guild_id !== this.env.GUILD_ID || !d.emoji) return; const e = d.emoji.name; if (!['😂', '🤣', '⭐', '💀', '🔥', '😭'].includes(e)) return;
       const L = this.L(); if (L.starred.includes(d.message_id)) return; const S = this.srv(), c = S.ch[d.channel_id]; if (!c || !c.pub) return;
-      const k = this._rx || (this._rx = {}); const s = k[d.message_id] = k[d.message_id] || new Set(); s.add(d.user_id); const need = Object.keys(S.mem).length < 10 ? 2 : 3; if (s.size < need) return;
+      const k = this._rx || (this._rx = {}); const s = k[d.message_id] = k[d.message_id] || new Set(); if (d.message_author_id && d.user_id === d.message_author_id) return; s.add(d.user_id); /* la réaction de l'auteur ne compte pas */ const need = Object.keys(S.mem).length < 10 ? 2 : 3; if (s.size < need) return;
       L.starred.push(d.message_id); if (L.starred.length > 300) L.starred.shift(); delete k[d.message_id];
       const m = await this.discord('GET', `/channels/${d.channel_id}/messages/${d.message_id}`); if (!m || m.author.bot) return;
       const star = await this.chanId(/starboard/i, 0); if (!star) return; await this.react(d.channel_id, d.message_id, '⭐');
       const img = (m.attachments || []).find(a => /^image\//.test(a.content_type || ''));
       await this.discord('POST', `/channels/${star}/messages`, { embeds: [{ color: 0xffd84a, author: { name: m.author.global_name || m.author.username, icon_url: m.author.avatar ? `https://cdn.discordapp.com/avatars/${m.author.id}/${m.author.avatar}.png?size=64` : undefined },
         description: (m.content || '').slice(0, 1500) + `\n\n[➜ Voir le message](https://discord.com/channels/${this.env.GUILD_ID}/${d.channel_id}/${d.message_id})`, image: img ? { url: img.url } : undefined, footer: { text: `⭐ dans #${c.name} · ${e}` } }] });
-      const p = this.profiles[m.author.id]; if (p) { p.coins += 20; this.pushProf(p); }
+      const p = this.profiles[m.author.id]; if (p && !(this._rxAuth && this._rxAuth[d.message_id])) { const dS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()); if (p.starDay !== dS) { p.starDay = dS; p.starN = 0; } if (p.starN < 3) { p.starN++; p.coins += 20; this.pushProf(p); } } // 3 messages récompensés par jour
     },
     addGameTime(game, uid, sec) {
       if (!game || sec <= 0 || sec > 7200) return; const L = this.L(); const G = L.games = L.games || {}; const g = G[game] = G[game] || { sec: 0, p: {} }; g.sec += sec; g.p[uid] = (g.p[uid] || 0) + sec;

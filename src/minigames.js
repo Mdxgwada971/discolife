@@ -121,7 +121,7 @@ export function installMinigames(House) {
     melodieReveal(s) { s.st = 'reveal'; s.t = Date.now() + 5000; this.mgB('melodie'); setTimeout(() => this.melodieNext(s.id), 5000); },
     melodieEnd(s) {
       s.st = 'end'; const best = Object.entries(s.sc).sort((a, b) => b[1] - a[1]);
-      if (best.length && best[0][1] > 0) { const w = this.profiles[best[0][0]]; if (w) { const k = this.mgPay(w, 30, 'melodie'); this.log('info', w.name, `gagne 🎵 Devine la mélodie ! +${k} 🪙`, 'arcade'); this.announce(`🎵 **${w.name}** gagne « Devine la mélodie » dans Discolife !`); } }
+      if (best.length && best[0][1] > 0) { const w = this.profiles[best[0][0]]; if (w) { const k = this.mgPay(w, 30, 'melodie'); this.log('info', w.name, `gagne 🎵 Devine la mélodie ! +${k} 🪙`, 'arcade'); if (best.length >= 2) this.announce(`🎵 **${w.name}** gagne « Devine la mélodie » dans Discolife !`); } }
       for (const [id, sc] of best.slice(1)) if (sc > 0) { const q = this.profiles[id]; if (q) this.mgPay(q, 8, 'melodie'); }
       this.mgB('melodie');
     },
@@ -179,6 +179,7 @@ export function installMinigames(House) {
     },
     raceSettle(r) {
       const win = r.order[0]; if (!r.bets || r.settled) return; r.settled = true;
+      if (Object.keys(r.players || {}).length < 2) { for (const [uid, b] of Object.entries(r.bets)) { const q = this.profiles[uid]; if (q) { q.coins += b.n; this.pushProf(q); this.toUser(uid, { t: 'toast', text: `🎟️ Course sans adversaire : ton pari de ${b.n} 🪙 est remboursé` }); } } return; } // pas de pari gagnant sur une course en solo
       for (const [uid, b] of Object.entries(r.bets)) { const q = this.profiles[uid]; if (!q) continue; if (b.on === win) { q.coins += b.n * 2; this.toUser(uid, { t: 'toast', text: `🎉 Pari gagné ! +${b.n * 2} 🪙` }); } else this.toUser(uid, { t: 'toast', text: '😬 Pari perdu…' }); this.pushProf(q); }
     },
 
@@ -314,16 +315,7 @@ export function installMinigames(House) {
     },
 
     // ================================================================ 🏙️ ville commune
-    city() { const w = this.world; w.city = w.city || { lvl: 0, pts: 0, top: {} }; return w.city; },
-    cityAdd(n, quiet, by) {
-      const c = this.city(); c.pts += n; if (by) c.top[by.id] = (c.top[by.id] || 0) + n; let up = false;
-      while (c.lvl < CITY.length && c.pts >= cityNeed(c.lvl + 1)) { c.pts -= cityNeed(c.lvl + 1); c.lvl++; up = true; }
-      if (up) { const b = CITY[c.lvl - 1]; this.log('info', 'La ville', `construit ${b[0]} ${b[1]} ! (niveau ${c.lvl})`);
-        this.announce(`🏙️ La ville de La Maison grandit : **${b[0]} ${b[1]}** construit (niveau ${c.lvl}) ! Tout le monde connecté reçoit 20 🪙.`);
-        for (const ws of this.sockets()) { const a = this.att(ws); const q = a && this.profiles[a.id]; if (q && !q._cityPaid) { q._cityPaid = true; q.coins += 20; this.pushProf(q); } }
-        for (const q of Object.values(this.profiles)) delete q._cityPaid; }
-      this.save(); if (!quiet || up || !this._cityT || Date.now() - this._cityT > 10e3) { this._cityT = Date.now(); this.mgB('city'); }
-    },
+    // (anciennes city()/cityAdd() de « la ville de La Maison » supprimées : la 🌴 Ville est dans src/ville.js)
 
     // ================================================================ 🌟 jeu du soir (annonce à 20 h)
     async eveningPost() {

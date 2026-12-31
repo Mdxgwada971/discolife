@@ -135,7 +135,7 @@ export default {
     }
     if (p === '/api/bugs') { // tickets du salon 🐛 + erreurs JS des joueurs (lecture pour la maintenance)
       const stub = env.HOUSE.get(env.HOUSE.idFromName('la-maison'));
-      return new Response(await (await stub.fetch('https://do/bugs')).text(), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+      try { return new Response(await (await stub.fetch('https://do/bugs')).text(), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }); } catch (e) { return new Response(JSON.stringify({ error: String(e && e.message || e) }), { headers: { 'content-type': 'application/json' } }); }
     }
     if (p === '/api/ville') { // niveau de la ville et bilan du nouveau départ (chiffres seulement, aucun nom) : vérification par la maintenance
       const stub = env.HOUSE.get(env.HOUSE.idFromName('la-maison'));

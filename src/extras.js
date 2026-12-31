@@ -182,7 +182,7 @@ export function installExtras(House) {
     },
 
     // annonce pour tout le monde (@everyone) avec la vidéo, une seule fois
-    async announceUpdate() { // annonce générale de la mise à jour de novembre (une seule fois)
+    async announceUpdate() { return; // ancienne annonce de novembre (Grand Prix d'alors) : désactivée, elle ne doit plus jamais repartir
       const X = this.X(); if (X.majNov17b === 1) return; const ch = await this.chanId(/annonce/i, 0) || this.env.ANNOUNCE_CHANNEL_ID; if (!ch) return; X.majNov17b = 1; this.save();
       const base = 'https://discolife.warren-molongo.workers.dev';
       const r = await this.discord('POST', `/channels/${ch}/messages`, {

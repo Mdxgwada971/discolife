@@ -121,7 +121,7 @@ export const HLEVELS_B = ['Terrain de sable', 'Cabane de plage', 'Bungalow en bo
 export const BEACH_MULT = 1.3;
 export const housePrice = i => lotPrice(HOUSES[i]);
 let CITYLV = () => 1; // niveau de la ville, branché au démarrage (noms des maisons selon l'âge)
-const levelOf = (i, lv) => { let L = HLEVELS[lv]; if (!L) return null; if (CITYLV() < 3 && (lv === 1 || lv === 2)) L = lv === 1 ? [L[0], '🛖', 'Case en paille', L[3]] : [L[0], '🏡', 'Case en bois', L[3]]; if (!HOUSES[i] || !HOUSES[i].beach) return L; return [L[0], L[1], HLEVELS_B[lv], Math.round(L[3] * BEACH_MULT / 50) * 50]; };
+const levelOf = (i, lv) => { let L = HLEVELS[lv]; if (!L) return null; const CLv = CITYLV(); if (CLv < 3 && (lv === 1 || lv === 2)) L = lv === 1 ? [L[0], '🛖', 'Case en paille', L[3]] : [L[0], '🏡', 'Case en bois', L[3]]; else if (CLv >= 3 && CLv < 5 && lv >= 6) L = [L[0], ...({ 6: ['🏛️', 'Maison de maître'], 7: ['🏛️', 'Maison de maître avec bassin'], 8: ['🏰', 'Habitation créole'], 9: ['👑', 'Grande habitation'] })[lv], L[3]]; if (!HOUSES[i] || !HOUSES[i].beach) return L; return [L[0], L[1], HLEVELS_B[lv], Math.round(L[3] * BEACH_MULT / 50) * 50]; };
 
 // ------------------------------------------------------------------ 5 façons de dépenser ses pièces en ville
 // 1) 👕 boutique Mode Caraïbes : [nom, valeur, prix]
@@ -149,7 +149,7 @@ export const M_DECOR = [['palmiers', '🌴', 'Palmiers sur la grande avenue', 40
 export const M_THEMES = [['carnaval', '🎭', 'Carnaval : fanions de toutes les couleurs', 30, 0], ['fleurs', '🌺', 'Fête des fleurs : guirlandes roses et jaunes', 30, 0], ['nuit', '✨', 'Nuit des lumières : guirlandes lumineuses', 40, 1], ['noel', '🎄', 'Noël créole : rouge, vert et or', 40, 1]];
 // 🎭 défilé du carnaval : il fait le tour du centre-ville (même calcul côté client), départ au lancement de l'événement
 // 🎤 le concert du maire change de lieu à chaque fois (la scène est montée sur place) ; [x, z, nom, niveau mini]
-export const CONCERT_SPOTS = [[-74, 103, 'sur la plage', 1], [10, 105, 'sur la grande plage', 1], [-160, -21, 'au quartier des Flamboyants', 1], [-130, 35, 'à l\'entrée des Flamboyants', 2], [-120, 98, 'sur la plage du Lagon', 3]]; // lieux vérifiés : dégagés, hors des routes
+export const CONCERT_SPOTS = [[-74, 103, 'sur la plage', 1], [18, 105, 'sur la grande plage', 1], [-160, -21, 'au quartier des Flamboyants', 1], [-130, 35, 'à l\'entrée des Flamboyants', 2], [-120, 98, 'sur la plage du Lagon', 3]]; // lieux vérifiés : dégagés, hors des routes
 // 🎉 événements surprises éparpillés sur l'île : [clé, emoji, nom, lieux [x, z, où], niveau mini] ; on y va pour +15 🪙 et +5 points pour la ville
 export const SPONT = [['tortues', '🐢', 'Ponte des tortues', [[-80, 101, 'plage'], [30, 103, 'plage'], [-430, 96, 'plage des Raisins-Clairs']], 1],
   ['poissons', '🐟', 'Banc de poissons', [[118, -20, 'ponton des pêcheurs'], [96, -2, 'quai']], 1], ['gwoka', '🥁', 'Soirée gwoka', [[-60, -10, 'marché'], [-20, -10, 'place de la mairie']], 1],
@@ -219,7 +219,7 @@ export function installVille(House) {
 
   Object.assign(House.prototype, {
     V() {
-      const v = this.world.ville = this.world.ville || { jobs: {}, bonus: null, duty: {}, news: [] };
+      const v = this.world.ville = this.world.ville || { jobs: {}, bonus: null, duty: {}, news: [] }; CITYLV = () => (this.world.ville.city || { n: 1 }).n; // noms des maisons selon l'âge, dès le démarrage
       if (!v.city) this.cityReset1(v);
       if (!v.city.comp1) this.cityComp1(v);
       const now = Date.now(); let changed = false;
@@ -377,7 +377,7 @@ export function installVille(House) {
       const mairie = { beach: MM.beach, decor: MM.decor, tax: MM.tax, sal: MM.sal, ev: MM.ev ? { k: MM.ev.k, end: MM.ev.end, at: MM.ev.at || null } : null, theme: MM.theme && MM.theme.end > now ? MM.theme : null, boost: MM.boost > now ? MM.boost : 0, mayor: MM.mayor && this.profiles[MM.mayor] ? this.profiles[MM.mayor].name : null, rank: this.mRank(MM),
         ...(isMayor ? { inf: MM.inf, earned: MM.earned, cd: MM.evCd, policyT: MM.policyT || 0, decT: MM.decT || 0, primeT: MM.primeT || 0, boostCd: MM.boostCd || 0, defs: { lv: MAYOR_LV, ranks: M_RANKS, beach: M_BEACH, events: M_EVENTS, decor: M_DECOR, sal: M_SAL_COST, themes: M_THEMES } } : {}) };
       const circuit = { top: ((v.circuit || {}).top || []).map(r => [r[0], r[1], r[2]]), me: s.lapBest || 0 };
-      return { spont: this.spontView(), city: this.cityView(p), race: this.vRaceView(), circuit, mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: this.cityLv() < 3 ? HLEVELS.map((L, q) => q === 1 ? [L[0], '🛖', 'Case en paille', L[3]] : q === 2 ? [L[0], '🏡', 'Case en bois', L[3]] : L) : this.cityLv() < 5 ? HLEVELS.map((L, q) => ({ 6: [L[0], '🏛️', 'Maison de maître', L[3]], 7: [L[0], '🏛️', 'Maison de maître avec bassin', L[3]], 8: [L[0], '🏰', 'Habitation créole', L[3]], 9: [L[0], '👑', 'Grande habitation', L[3]] })[q] || L) : HLEVELS, /* noms selon l'âge (cases, colonial, moderne) */ hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)) },
+      return { spont: this.spontView(), city: this.cityView(p), race: this.vRaceView(), circuit, mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: (this.cityLv(), HLEVELS.map((L, q) => { const N = levelOf(-1, q); return N ? [L[0], N[1], N[2], L[3]] : L; })), /* noms selon l'âge, mêmes que les messages du serveur */ hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)) },
         me: { refund1: s.refund1 || 0, refundTxt: s.refundTxt || '', tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car && this.vVip(p), vip: this.vVip(p), garageCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
     },
     villeBcast() { for (const ws of this.sockets()) { const id = this.att(ws).id; if (id && this.profiles[id]) this.send(ws, { t: 'ville', s: this.villeView(this.profiles[id]) }); } },

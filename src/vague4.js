@@ -35,6 +35,7 @@ export function installVague4(House) {
     fishCast(p) {
       const now = Date.now(); p.fish = p.fish || { col: {}, n: 0, t: 0 }; const F = p.fish;
       if (now - F.t < CD) { const m = Math.ceil((CD - (now - F.t)) / 60e3); return card(0x3fb6c9, [txt(`🎣 Ta ligne sèche encore… Relance dans **${m} min**.`), txt(`-# ${Object.keys(F.col).length}/${FISH.length} espèces dans ton aquarium · /aquarium`)]); }
+      { const dF = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()); if (F.day !== dF) { F.day = dF; F.dn = 0; } if (F.dn >= 15) return card(0x3fb6c9, [txt('🎣 Tu as déjà lancé ta ligne 15 fois aujourd\'hui : les poissons se reposent ! Reviens demain.'), txt(`-# ${Object.keys(F.col).length}/${FISH.length} espèces dans ton aquarium · /aquarium`)]); F.dn++; } /* 15 lancers par jour */
       F.t = now; F.n++; const f = pick(Math.min(1, Object.keys(F.col).length / 20)); this.questProg && this.questProg(p.id, 'peche').catch(() => {});
       if (!f) { const j = JUNK[Math.floor(Math.random() * JUNK.length)]; let bonus = '';
         if (j[0] === '🍾') { const c = 20 + Math.floor(Math.random() * 60); p.coins += c; bonus = `\nDedans, un petit mot : « bonne pêche ! » et **${c} 🪙**.`; }

@@ -51,14 +51,14 @@ export function installVague2(House) {
     async challengeCheck(uid, game, ms) {
       const D = this.world.defis || {}; for (const d of Object.values(D)) {
         if (d.done || d.game !== game || d.by === uid || Date.now() > d.end || !(ms < d.ms)) continue;
-        d.done = true; d.winner = uid; const w = this.liveProfile(uid); w.coins += d.stake * 2; this.addXP(w, 50); this.pushProf(w); this.save();
-        await this.discord('POST', `/channels/${d.ch}/messages`, { content: `🏆 **${w.name}** bat le défi de **${d.name}** avec ${game === 'clic' ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`} et gagne **${d.stake * 2} 🪙** !`, allowed_mentions: { parse: [] } });
+        d.done = true; d.winner = uid; const w = this.liveProfile(uid); w.coins += d.stake; /* le gagnant remporte la mise du créateur (plus de pièces créées) */ this.addXP(w, 50); this.pushProf(w); this.save();
+        await this.discord('POST', `/channels/${d.ch}/messages`, { content: `🏆 **${w.name}** bat le défi de **${d.name}** avec ${game === 'clic' ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`} et gagne **${d.stake} 🪙** !`, allowed_mentions: { parse: [] } });
       }
     },
     async challengeTick() {
       const D = this.world.defis || {}; for (const d of Object.values(D)) {
         if (d.done) { if (Date.now() - d.end > 3 * 864e5) delete D[d.id]; continue; } if (Date.now() < d.end) continue;
-        d.done = true; const p = this.liveProfile(d.by); const g = d.stake + Math.floor(d.stake / 2); p.coins += g; this.pushProf(p); this.save();
+        d.done = true; const p = this.liveProfile(d.by); const g = d.stake; /* personne n'a gagné : mise rendue */ p.coins += g; this.pushProf(p); this.save();
         await this.discord('POST', `/channels/${d.ch}/messages`, { content: `😈 Personne n'a battu le défi de **${d.name}** ! Il récupère **${g} 🪙**.`, allowed_mentions: { parse: [] } });
       }
     },
