@@ -2,7 +2,7 @@
 // avec un écran « maintenance » pour tous), puis on publie les nouveautés avec on: false et une nouvelle version v :
 // à la reconnexion, chaque joueur voit la liste des nouveautés une fois.
 export const MAINT = {
-  on: true,
+  on: false,
   msg: '🔧 Discolife est en maintenance : la ville se met à jour. Reviens dans quelques minutes, il y a des nouveautés !',
   v: 'ages-2',
   news: [
