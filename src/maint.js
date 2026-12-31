@@ -4,11 +4,11 @@
 export const MAINT = {
   on: false,
   msg: '🔧 Discolife est en maintenance : la ville se met à jour. Reviens dans quelques minutes, il y a des nouveautés !',
-  v: 'ville-moderne-1',
+  v: 'ville-evenements-1',
   news: [
-    '🏙️ L\'âge moderne a son propre look : à partir du niveau 5, la mairie, la banque, le commissariat, l\'hôpital, les boutiques et le garage deviennent des bâtiments modernes (vitres, panneaux solaires…).',
-    '🏨 À l\'âge d\'or (niveau 7), l\'hôtel des Alizés s\'élève sur la plage.',
-    '🛖 Au village, les premières maisons sont des cases en paille et en bois (plus de mobil-homes).',
-    '⚖️ Économie plus juste : les dons comptent 1 point par 🪙 jusqu\'à 1000 🪙 par jour (puis 1 pour 4, 3000 🪙 max) et la ville gagne au plus un niveau toutes les 20 h. Courses, fêtes et concerts : fin des abus avec les doubles comptes.',
+    '🎉 Événements surprises un peu partout sur l\'île (ponte des tortues, banc de poissons, soirée gwoka, marché aux fruits, contes créoles…) : vas-y vite pour +15 🪙 !',
+    '🗺️ Tous les événements sont notés sur la carte et la mini-carte, avec une colonne de lumière sur place (orange : événement du maire, verte : surprise).',
+    '🎤 Le concert du maire change de lieu à chaque fois : plage, place de la mairie, port, Flamboyants, parc…',
+    '🏪 Au village, l\'épicerie est d\'abord une case en bois. Les limites de construction des maisons sont expliquées partout.',
   ],
 };
