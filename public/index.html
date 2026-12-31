@@ -1237,7 +1237,7 @@ let AMB={t:-99};
 function ambState(t){if(t-AMB.t<20&&AMB.d)return AMB;const d=parisNow(),h=d.getHours()+d.getMinutes()/60,mo=d.getMonth(),day=d.getDate();
   let night=0;if(h>=21.5||h<5.5)night=.34;else if(h>=19.5)night=(h-19.5)/2*.34;else if(h<7.5)night=(7.5-h)/2*.34;
   const key=d.toISOString().slice(0,10)+':'+Math.floor(d.getHours()/3);let hs=0;for(const c of key)hs=(hs*33+c.charCodeAt(0))>>>0;
-  const wet=hs%10<2,cold=mo===11||mo<=1;AMB={t,d,h,night,dusk:h>=18.5&&h<21,rain:wet&&!cold,snow:(wet&&cold)||(mo===11&&day>=20),xmas:mo===11,hallo:mo===9&&day>=18,hearts:mo===1&&day>=10&&day<=14};return AMB}
+  const wet=hs%10<2,cold=mo===11||mo<=1;AMB={t,d,h,night,dusk:h>=18.5&&h<21,rain:wet&&!cold,snow:(wet&&cold)||(mo===11&&day>=20),xmas:mo===11||(mo===0&&day<=6),hallo:mo===9&&day>=18,hearts:mo===1&&day>=10&&day<=14};return AMB}
 const FLAKES=Array.from({length:70},(_,i)=>({x:Math.random()*1000,y:Math.random()*1000,s:.5+Math.random(),o:Math.random()*6}));
 function drawAmbience(V,t){const A=ambState(t);if(V==='afk')return;
   if(A.xmas){const N_=9;for(const side of [0,1]){const pts=[];for(let i=0;i<=40;i++){const u=i/40*N_,sag=Math.sin(i/40*Math.PI*6)*.18;pts.push(side?[u,.05,4.05-Math.abs(sag)]:[.05,u,4.05-Math.abs(sag)])}line(pts,'#1f5b2a',3);

@@ -18,8 +18,8 @@ export function installNoel3(House) {
         sep(), txt(`${mine ? `Toi : **${mine.hit}** touchés · ${mine.taken || 0} reçus\n` : ''}-# Une boule toutes les 2 min (30 par jour) · ${PTS_COINS} 🪙 par touche · le **6 janvier à 20 h**, le podium gagne **${PRIZES.join(' / ')} 🪙**`)]);
     },
     async snowThrow(me, target, chId) {
+      if (!target) return this.snowBoardCard(me); /* le podium reste visible même après la saison */
       if (!xmasSeason()) return 'La neige a fondu ☀️ Rendez-vous en décembre pour la prochaine bataille !';
-      if (!target) return this.snowBoardCard(me);
       if (this.SNOW().done) return '☃️ La bataille de cette année est terminée ! Regarde le podium avec `/boule-de-neige`.';
       if (target === 'bot') return '🤖 Le bot a un bouclier anti-neige. Vise un humain !';
       if (target.id === me.id) return '🤨 Tu ne peux pas te lancer une boule de neige à toi-même.';

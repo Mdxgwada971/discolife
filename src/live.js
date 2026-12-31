@@ -149,6 +149,8 @@ export function installLive(House) {
       for (let i = 0; i < L.sched.quiz.length; i++) if (mins >= L.sched.quiz[i] && !done['q' + i] && this.gwAlive() && !(L.qs && L.qs.on)) { done['q' + i] = 1; await this.postQuiz(); }
       for (let i = 0; i < L.sched.drop.length; i++) if (mins >= L.sched.drop[i] && !done['d' + i]) { done['d' + i] = 1; await this.postDrop(); }
       if (L.quiz && !L.quiz.done && !L.quiz.special && now > L.quiz.until) { L.quiz.done = true; await this.discord('POST', `/channels/${L.quiz.ch}/messages`, { content: `⌛ Personne n'a trouvé ! La réponse était **${L.quiz.show}**.` }); }
+      /* quiz spécial / méga quiz resté bloqué (minuteries perdues après un redémarrage) : on le clôt */
+      if (L.qs && L.qs.on && now - (L.qs.id || 0) > (L.qs.n || 5) * 135e3 + 60e3) { if (L.quiz) L.quiz.done = true; try { await this.qsEnd(); } catch (e) { console.log('qsEnd', e); } }
       // salons stats (Discord limite les renommages : au plus toutes les 6 min)
       if (L.stat && (!L.statT || now - L.statT > 6 * 60e3)) { L.statT = now; await this.updateStats(); }
       // bannière dynamique (toutes les heures)
@@ -271,11 +273,11 @@ export function installLive(House) {
       for (const id of X.quizMasters || []) await this.discord('PUT', `/guilds/${g}/members/${id}/roles/${r.id}`);
       for (const id of X.mjRemoved || []) await this.discord('DELETE', `/guilds/${g}/members/${id}/roles/${r.id}`); X.mjRemoved = []; this.save();
     },
-    async quizSpecialStart(byName, theme, mega, lvl) { lvl = [1, 2, 3].includes(+lvl) ? +lvl : 0; this.played(mega ? 'mega' : 'quizs');
+    async quizSpecialStart(byName, theme, mega, lvl, prize) { lvl = [1, 2, 3].includes(+lvl) ? +lvl : 0; this.played(mega ? 'mega' : 'quizs');
       const L = this.L(); if (L.qs && L.qs.on) return '⏳ Un quiz (spécial ou méga) est déjà en cours.';
       const X = this.X(); const ch = theme === 'ose' ? X.oseCh : (await this.chanId(/mini-jeux/i, 0) || await this.chanId(/g[ée]n[ée]ral/i, 0)); if (!ch) return theme === 'ose' ? '❌ Salon 🔞 introuvable.' : '❌ Salon #mini-jeux introuvable.';
       const th = (theme && (theme === 'mix' || BRAIN.includes(theme) || this.quizBank(theme) !== ALL_QUIZ)) ? theme : (mega ? 'easy' : '2026');
-      L.qs = { on: true, id: Date.now(), n: mega ? 10 : 5, i: 0, sc: {}, ch, theme: th, lvl, prize: mega ? [150, 90, 50] : [100, 60, 30], mega: !!mega }; if (L.quiz) L.quiz.done = true; this.save();
+      L.qs = { on: true, id: Date.now(), n: mega ? 10 : 5, i: 0, sc: {}, ch, theme: th, lvl, prize: Array.isArray(prize) && prize.length === 3 ? prize : (mega ? [150, 90, 50] : [100, 60, 30]), mega: !!mega }; if (L.quiz) L.quiz.done = true; this.save();
       await this.discord('POST', `/channels/${ch}/messages`, { content: '@here', allowed_mentions: { parse: ['everyone'] }, embeds: [{ color: 0xff4fa8, title: mega ? '🧠 MÉGA QUIZ · 10 questions !' : '🎯 QUIZ SPÉCIAL · 5 questions !',
         description: `Lancé par **${byName}** 🎉 · thème : **${this.quizLabel(L.qs.theme)}**${lvl ? ` · niveau ${LVL[lvl]}` : ''}\n\n• ${L.qs.n} questions d'affilée, **2 minutes max** chacune (on passe à la suivante dès que quelqu'un trouve)\n• Le premier qui répond juste ici marque **3 points** (moins s'il prend un indice, **+1** si la question est 🔴 difficile)\n${BRAIN.includes(th) || th === 'ose' ? '' : `• 🧠 Une **pause cerveau** (logique, énigme, calcul…) se glisse dans le quiz !\n`}• Le bot dit si tu chauffes 🔥 ou refroidis 🥶\n\n🏆 Podium : **${L.qs.prize[0]} 🪙 · ${L.qs.prize[1]} 🪙 · ${L.qs.prize[2]} 🪙** sur Discolife\n\n**Première question dans 10 secondes…**`,
         image: { url: `https://discolife.warren-molongo.workers.dev/gifs/${th === 'noel' ? 'noel' : th === 'ose' ? 'soiree' : 'annonce'}.gif` } }] });
@@ -353,10 +355,10 @@ export function installLive(House) {
         L.quiz.fails = (L.quiz.fails || 0) + 1; if (L.quiz.fails % 3 === 0 && (L.quiz.hints || 0) < 3) await this.offerHint('quiz', d.channel_id);
       }
       // mot mystère
-      const w = L.word; if (w && !w.found && w.d === dayKey() && new RegExp(`(^|[^a-z])${w.w}([^a-z]|$)`).test(norm(text).replace(/'/g, ' '))) {
-        w.found = uid; const p = this.liveProfile(uid); p.coins += 50; this.pushProf(p); await this.react(d.channel_id, d.id, '🔍');
+      const w = L.word; if (w && !w.found && w.d === dayKey() && norm(text) === w.w) { /* le message doit être exactement le mot (comme /mot) */
+        w.found = uid; const p = this.liveProfile(uid); const gain = Math.max(20, 50 - 10 * (w.hints || 0)); p.coins += gain; this.pushProf(p); await this.react(d.channel_id, d.id, '🔍');
         this.played('mot');
-        await this.discord('POST', `/channels/${d.channel_id}/messages`, { content: `🔍 <@${uid}> a trouvé le **mot mystère** du jour : « **${w.w}** » ! **+50 🪙**`, allowed_mentions: { users: [uid] } });
+        await this.discord('POST', `/channels/${d.channel_id}/messages`, { content: `🔍 <@${uid}> a trouvé le **mot mystère** du jour : « **${w.w}** » ! **+${gain} 🪙**`, allowed_mentions: { users: [uid] } });
         this.log('info', p.name, `trouve le mot mystère « ${w.w} » 🔍`);
       }
       // réponse à la question du jour (dans le fil)

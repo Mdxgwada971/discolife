@@ -13,11 +13,13 @@ export function installVague1(House) {
   Object.assign(House.prototype, {
     // ---------------------------------------------------------------- récompense du jour
     async dailyClaim(p) {
-      const today = parisDay(); if (p.daily && p.daily.last === today) {
-        return card(0x5865f2, [txt(`## ⏳ Déjà récupéré aujourd'hui`), txt(`Reviens demain pour le jour **${(p.daily.n % 7) + 1}/7** de ta série 🔥 (série actuelle : **${p.daily.n} j**)`)]);
+      /* série /daily dans son propre champ p.dcl (p.daily sert aux défis du jour) ; reprise de l'ancienne série si elle existe */
+      if (!p.dcl && p.daily && p.daily.last) p.dcl = { last: p.daily.last, n: p.daily.n || 1, best: p.daily.best || p.daily.n || 1 };
+      const today = parisDay(), D = p.dcl; if (D && D.last === today) {
+        return card(0x5865f2, [txt(`## ⏳ Déjà récupéré aujourd'hui`), txt(`Reviens demain pour le jour **${(D.n % 7) + 1}/7** de ta série 🔥 (série actuelle : **${D.n} j**)`)]);
       }
-      const keep = p.daily && p.daily.last === dayBefore(today); const n = keep ? p.daily.n + 1 : 1; const lost = p.daily && !keep && p.daily.n > 1 ? p.daily.n : 0;
-      const step = (n - 1) % 7, gain = DAILY[step]; p.daily = { last: today, n, best: Math.max(n, (p.daily && p.daily.best) || 0) }; try { this.onboardStep(p.id, 'daily'); } catch (e) {} p.coins += gain; this.addXP(p, 15 + step * 5); this.pushProf(p); this.played('daily');
+      const keep = D && D.last === dayBefore(today); const n = keep ? D.n + 1 : 1; const lost = D && !keep && D.n > 1 ? D.n : 0;
+      const step = (n - 1) % 7, gain = DAILY[step]; p.dcl = { last: today, n, best: Math.max(n, (D && D.best) || 0) }; try { this.onboardStep(p.id, 'daily'); } catch (e) {} p.coins += gain; this.addXP(p, 15 + step * 5); this.pushProf(p); this.played('daily');
       const bar = DAILY.map((g, i) => i < step ? '🟩' : i === step ? '🎁' : '⬜').join('');
       return card(step === 6 ? 0xffd84a : 0x3bd16f, [txt(`## ${step === 6 ? '🎉 Jour 7 : GROS COFFRE !' : '🎁 Récompense du jour'}`), txt(`**${p.name}** gagne **+${gain} 🪙**\n${bar}\nSérie : **${n} jour${n > 1 ? 's' : ''}** 🔥${lost ? `\n-# Ta série de ${lost} jours s'est arrêtée… elle repart !` : ''}`), sep(), txt(`-# Demain : **+${DAILY[(step + 1) % 7]} 🪙** · rate un jour et la série repart à zéro`)], { allowed_mentions: { parse: [] } });
     },

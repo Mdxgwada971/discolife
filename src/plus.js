@@ -85,7 +85,7 @@ export function installPlus(House) {
         const coins = Math.max(0, Math.min(5000, opt(d, 'pieces') || 0)), lot = String(opt(d, 'lot') || '').slice(0, 120), mins = Math.max(2, Math.min(10080, opt(d, 'duree') || 60)), n = Math.max(1, Math.min(5, opt(d, 'gagnants') || 1));
         if (!coins && !lot) return reply('🎁 Indique un lot (texte) ou des pièces.');
         const id = String(Date.now()), end = Date.now() + mins * 60e3; const G = this.world.gw = this.world.gw || {};
-        G[id] = { id, ch: chId, coins, lot, end, n, users: [], by: me.name }; this.save();
+        G[id] = { id, ch: chId, coins, lot, end, n, users: [], by: me.name, byId: me.id }; this.save();
         const m = await this.discord('POST', `/channels/${chId}/messages`, this.gwCard(G[id])); if (m) { G[id].msg = m.id; this.save(); }
         return reply(`🎉 Giveaway lancé ! Fin <t:${Math.floor(end / 1000)}:R>.`);
       }
@@ -125,6 +125,7 @@ export function installPlus(House) {
     async plusButton(k, to, me, follow) {
       if (k !== 'gw') return false; const gw = (this.world.gw || {})[to];
       if (!gw || gw.done || Date.now() > gw.end) { await follow({ content: '⌛ Ce giveaway est terminé.', flags: 64 }); return true; }
+      if (gw.byId === me.id) { await follow({ content: '🚫 Tu ne peux pas participer à ton propre giveaway.', flags: 64 }); return true; }
       const i = gw.users.indexOf(me.id); if (i >= 0) gw.users.splice(i, 1); else gw.users.push(me.id); this.save();
       await follow({ content: i >= 0 ? '↩️ Tu ne participes plus.' : '🎉 Participation enregistrée, bonne chance !', flags: 64 });
       if (gw.msg && !this.limited('gw', gw.id, 3000)) await this.discord('PATCH', `/channels/${gw.ch}/messages/${gw.msg}`, this.gwCard(gw));
@@ -146,7 +147,7 @@ export function installPlus(House) {
     async noelTick() {
       const p = parisParts(); if (p.m !== 12 || p.d > 24 || p.h < 20 || p.h > 22) return; const X = this.X(), key = `${p.y}-${p.d}`; if (X.noelDay === key) return;
       const L = this.L(); if (L.qs && L.qs.on) return; X.noelDay = key; this.save();
-      await this.quizSpecialStart(`🎅 le Père Noël (jour ${p.d}/24)`, 'noel', false); if (L.qs && L.qs.theme === 'noel') { L.qs.prize = [150, 90, 50]; this.save(); }
+      await this.quizSpecialStart(`🎅 le Père Noël (jour ${p.d}/24)`, 'noel', false, 0, [150, 90, 50]);
     },
 
     // ---------------------------------------------------------------- méga quiz automatique du mercredi 21 h
@@ -248,16 +249,17 @@ export function installPlus(House) {
     profileCard(t, T, roleOf) {
       const tm = t.team && T[t.team]; const accent = tm ? parseInt(tm.col.slice(1), 16) : 0xff4fa8;
       const av = t.avatar ? `https://cdn.discordapp.com/avatars/${t.id}/${t.avatar}.png?size=256` : 'https://cdn.discordapp.com/embed/avatars/0.png';
-      const xpIn = (t.xp || 0) % 100, bar = '▰'.repeat(Math.round(xpIn / 10)) + '▱'.repeat(10 - Math.round(xpIn / 10));
+      const xpF = Math.max(0, Math.min(10, Math.round(10 * (t.xp || 0) / (100 * (t.lvl || 1))))), bar = '▰'.repeat(xpF) + '▱'.repeat(10 - xpF);
       const v = t.vocSec || 0, nextChest = this.vocChest(Math.floor(v / 7200) + 1), mins = Math.ceil((7200 - v % 7200) / 60);
+      const vocFull = t.vocDay === new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()) && (t.vocN || 0) >= 4;
       const pet = t.pet ? `${t.pet.sh ? '✨ ' : ''}${t.pet.name || 'compagnon'}` : 'aucun';
       return card(accent, [
         sec([`# ${T[t.id] ? '⭐ ' : ''}${t.name}${t.sBadge ? ' ' + t.sBadge : ''}`, `${t.sTitle != null && SHOP_TITLES[t.sTitle] ? `📜 *« ${SHOP_TITLES[t.sTitle]} »*\n` : ''}**Niveau ${t.lvl}** · ${roleOf(t.lvl)}\n${bar}`, tm ? `🛡️ Équipe **${tm.name}**` : '🛡️ Pas d\'équipe'], av), sep(),
         txt(`🪙 **${t.coins}** pièces · 🔥 série **${t.streak || 0} j** · 🏅 **${(t.badges || []).length}** badges`),
-        txt(`🎙️ Vocal : **${Math.floor(v / 3600)} h ${Math.floor(v % 3600 / 60)} min** · 🎁 prochain coffre **${nextChest} 🪙** dans **${mins} min**`),
+        txt(`🎙️ Vocal : **${Math.floor(v / 3600)} h ${Math.floor(v % 3600 / 60)} min** · ${vocFull ? '🎁 limite de 4 coffres atteinte, reprise demain' : `🎁 prochain coffre **${nextChest} 🪙** dans **${mins} min**`}`),
         txt(`🏁 Courses **${t.stats.races || 0}** · ⚔️ Duels **${t.stats.duels || 0}** · 🐾 ${pet}${t.valo && t.valo.rank ? ` · 🎯 ${t.valo.rank}` : ''}`),
         ...(t.lims && t.lims.length ? [txt(`💎 Collection : ${t.lims.map(l => `${l.e} ${l.n}${l.no ? ` n°${l.no}` : ''}`).join(' · ')}`)] : []),
-        ...(t.daily ? [txt(`🎁 Série du jour : **${t.daily.n} j** (record ${t.daily.best || t.daily.n} j)`)] : []), sep(),
+        ...(t.dcl ? [txt(`🎁 Série du jour : **${t.dcl.n} j** (record ${t.dcl.best || t.dcl.n} j)`)] : []), sep(),
         txt('-# Discolife · La Maison'),
       ]);
     },

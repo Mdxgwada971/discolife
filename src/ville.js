@@ -225,7 +225,7 @@ export function installVille(House) {
       const now = Date.now(); let changed = false;
       for (const [id, j] of Object.entries(v.jobs)) {
         const gone = !this.profiles[id] || !J[j.k] || now - (j.w || j.t) > IDLE || (j.k === 'maire' && now - j.t > MANDAT);
-        if (gone) { if (j.k === 'maire' && this.profiles[id]) this.villeNews(`🏛️ Fin du mandat de ${this.profiles[id].name} : le fauteuil de maire est libre !`); delete v.jobs[id]; changed = true; }
+        if (gone) { if (j.k === 'maire') v.lastMayor = { id, t: now }; /* l'ancien maire ne reprend pas le fauteuil pendant 24 h */ if (j.k === 'maire' && this.profiles[id]) this.villeNews(`🏛️ Fin du mandat de ${this.profiles[id].name} : le fauteuil de maire est libre !`); delete v.jobs[id]; changed = true; }
       }
       for (const [id, u] of Object.entries(v.duty)) if (u < now) { delete v.duty[id]; changed = true; }
       if (changed) this.save();
@@ -348,10 +348,10 @@ export function installVille(House) {
     mRank(M) { let r = 0; M_RANKS.forEach(([n], i) => { if (M.earned >= n) r = i; }); return r; },
     mGain(n) { const M = this.mairie(); M.inf += n; M.earned += n; M.lastPlay = Date.now(); },
     villeEco() { const v = this.V(); return v.eco = v.eco || { houses: {}, stands: {}, proj: {} }; },
-    standTick(id) { // les stands rapportent pendant que leur propriétaire est en ville
-      const E = this.villeEco(), now = Date.now(), day = parisDay();
+    standTick(id, fresh) { // les stands rapportent pendant que leur propriétaire est en ville (fresh : il vient d'arriver, l'absence ne compte pas)
+      const E = this.villeEco(), now = Date.now(), day = parisDay(), here = !fresh && !!this.vIn(id);
       for (const st of Object.values(E.stands)) { if (st.o !== id) continue; if (st.day !== day) { st.day = day; st.today = 0; }
-        const dt = Math.min(5, (now - (st.t || now)) / 60e3); st.t = now; if (dt <= 0) continue;
+        const dt = here ? Math.min(1, (now - (st.t || now)) / 60e3) : 0; st.t = now; if (dt <= 0) continue; /* en ville, le compteur avance toutes les 30 s : 1 min max d'un coup */
         const add = Math.min(STAND_RATE[st.lvl] * dt, STAND_CAP[st.lvl] - st.today); if (add > 0) { st.bank += add; st.today += add; } }
     },
     vTuto(p, key, ws) { const s = this.vilP(p); s.tuto = s.tuto || []; if (s.tutoDone || s.tuto.includes(key)) return; const T = TUTO.find(x => x[0] === key); if (!T) return;
@@ -399,16 +399,24 @@ export function installVille(House) {
       const P = this.vPos(), now = Date.now(), prev = P[a.id]; if (prev && now - prev.t < 90 && !m.f) return;
       const x = +m.x, z = +m.z; if (!isFinite(x) || !isFinite(z) || ((x < -500 || x > 375 || z > 150 || z < -150) && !(x > 380 && x < 1300 && z > 380 && z < 460))) return;
       const r = +m.r || 0, mv = [0, 1, 2, 3, 4].includes(m.m) ? m.m : 0, vk = ((m.v === 'car' ? !!p.car && this.vVip(p) : (this.vilP(p).veh || []).includes(m.v)) && (UNLOCK.veh[m.v] || 1) <= this.cityLv()) ? m.v : '', enter = !prev || now - prev.t > 12000;
-      const em = ['wave', 'dance', 'sit', 'clap', 'cheer'].includes(m.e) ? m.e : ''; P[a.id] = { x, z, r, m: mv, v: vk, e: em, t: now };
-      this.vLap(a, p, x, z, vk, now); this.vRacePos(a, x, z, vk, now); this.vRaceTick(now); this.vSpont(a, p, x, z, now, prev); this.vClimb(a, p, x, z, now);
-      { const V0 = this.V(); if (V0.jobs[a.id] && V0.jobs[a.id].k === 'maire') { const M = this.mairie(), d = parisDay(); if (M.pres.day !== d) M.pres = { day: d, n: 0, t: now }; if (now - M.pres.t > 5 * 60e3 && M.pres.n < 24) { M.pres.t = now; M.pres.n++; this.mGain(1); } } }
-      { const M = this.mairie(); if (M.ev && M.ev.end > now && (M.ev.k === 'carnaval' || M.ev.k === 'feu') && !M.ev.seen.includes(a.id) && M.ev.seen.length < 60) { // 🎉 participer à la fête fait grandir la ville
+      const em = ['wave', 'dance', 'sit', 'clap', 'cheer'].includes(m.e) ? m.e : '';
+      /* 🚫 anti-téléportation : un déplacement plus rapide que 35 m/s (+5 m de marge) n'est pas bloqué (lag possible) mais la position ne compte pas pour les récompenses pendant 10 s,
+         et le tour de circuit / la montée du volcan en cours sont annulés. Téléports légitimes : arrivée en ville et apparition devant sa maison (15 s), entrée/sortie d'une maison (x >= 380), placement sur la grille de départ d'une course. */
+      const e0 = enter ? now : (prev.e0 || now), R0 = this._race;
+      const legit = enter || now - e0 < 15000 || x >= 380 || prev.x >= 380 || (R0 && R0.st === 'count' && R0.ids.includes(a.id));
+      const jump = !legit && Math.hypot(x - prev.x, z - prev.z) > 35 * Math.max(.2, (now - prev.t) / 1000) + 5;
+      const jt = jump ? now : (prev ? prev.jt || 0 : 0), trusted = now - jt > 10000;
+      P[a.id] = { x, z, r, m: mv, v: vk, e: em, t: now, e0, jt };
+      if (jump) { if (this._laps) delete this._laps[a.id]; if (this._vclimb) delete this._vclimb[a.id]; const RP = R0 && R0.st === 'run' && R0.prog && R0.prog[a.id]; if (RP) { RP.cp = 0; RP.t0 = now; } }
+      if (trusted) { this.vLap(a, p, x, z, vk, now); this.vRacePos(a, x, z, vk, now); } this.vRaceTick(now); if (trusted) { this.vSpont(a, p, x, z, now, prev); this.vClimb(a, p, x, z, now); }
+      { const V0 = this.V(); if (V0.jobs[a.id] && V0.jobs[a.id].k === 'maire') { const M = this.mairie(), d = parisDay(); if (M.pres.day !== d) M.pres = { day: d, n: 0, t: now }; if (now - M.pres.t > 5 * 60e3 && M.pres.n < 24) { M.pres.t = now; M.pres.n++; this.mGain(1); this.save(); } } }
+      if (trusted) { const M = this.mairie(); if (M.ev && M.ev.end > now && (M.ev.k === 'carnaval' || M.ev.k === 'feu') && !M.ev.seen.includes(a.id) && M.ev.seen.length < 60) { /* 🎉 participer à la fête fait grandir la ville */
           const ok = M.ev.k === 'feu' ? onLand(x, z) : (() => { const [hx, hz] = paradeAt(now - (M.ev.end - 15 * 60e3)); return Math.hypot(x - hx, z - hz) < 25; })();
-          if (ok) { M.ev.seen.push(a.id); this.cityAdd(p, 10); p.coins += 10; this.pushProf(p); this.toast(a.id, M.ev.k === 'feu' ? '🎆 Tu admires le feu d\'artifice ! +10 🪙 · +10 points pour la ville' : '🎭 Tu danses avec le défilé du carnaval ! +10 🪙 · +10 points pour la ville'); } } }
-      { const M = this.mairie(), at = (M.ev && M.ev.at) || [-74, 103, 'sur la plage']; if (M.ev && M.ev.k === 'concert' && Math.hypot(x - at[0], z - at[1]) < 18 && !M.ev.seen.includes(a.id) && M.ev.seen.length < 40) { M.ev.seen.push(a.id); this.cityAdd(p, 10); p.coins += 20; this.pushProf(p); this.toast(a.id, `🎤 Tu assistes au concert ${at[2]} ! +20 🪙`); if (M.mayor && M.mayor !== a.id) this.mGain(1); } }
+          if (ok) { M.ev.seen.push(a.id); this.cityAdd(p, 10); p.coins += 10; this.pushProf(p); this.save(); this.toast(a.id, M.ev.k === 'feu' ? '🎆 Tu admires le feu d\'artifice ! +10 🪙 · +10 points pour la ville' : '🎭 Tu danses avec le défilé du carnaval ! +10 🪙 · +10 points pour la ville'); } } }
+      if (trusted) { const M = this.mairie(), at = (M.ev && M.ev.at) || [-74, 103, 'sur la plage']; if (M.ev && M.ev.k === 'concert' && Math.hypot(x - at[0], z - at[1]) < 18 && !M.ev.seen.includes(a.id) && M.ev.seen.length < 40) { M.ev.seen.push(a.id); this.cityAdd(p, 10); p.coins += 20; this.pushProf(p); if (M.mayor && M.mayor !== a.id) this.mGain(1); this.save(); this.toast(a.id, `🎤 Tu assistes au concert ${at[2]} ! +20 🪙`); } }
       this.vBcastTown({ t: 'vp', id: a.id, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, r: Math.round(r * 100) / 100, m: mv, v: vk, e: em, j: (this.V().jobs[a.id] || {}).k || '' }, a.id);
       if (enter) { const all = []; for (const [id, q] of Object.entries(P)) if (id !== a.id && now - q.t < 12000) all.push([id, q.x, q.z, q.r, (this.V().jobs[id] || {}).k || '']); this.toUser(a.id, { t: 'vall', l: all }); }
-      this.vHeistCheck(a.id); if (!prev || now - (prev.st || 0) > 30000) { this.standTick(a.id); P[a.id].st = now; } else P[a.id].st = prev.st;
+      this.vHeistCheck(a.id); if (enter || now - (prev.st || 0) > 30000) { this.standTick(a.id, enter); P[a.id].st = now; } else P[a.id].st = prev.st;
     },
     // 🥾 ascension de la Soufrière : +20 🪙 une fois par jour en arrivant au sommet, si on est vraiment monté
     //    (vu au pied du volcan au moins 40 s avant, et pas plus de 30 min) : impossible en se téléportant
@@ -423,12 +431,12 @@ export function installVille(House) {
       const H = this._vheist; if (!H) return; const v = this.V();
       for (const [cid, h] of Object.entries(H)) {
         if (h.done) continue; const cq = this.vIn(cid); if (!cq) continue;
-        for (const id of Object.keys(v.duty)) { if (id === cid) continue; const q = this.vIn(id); if (q && dist(q, cq.x, cq.z) < 5) { this.vHeistEnd(cid, id); break; } }
+        for (const id of Object.keys(v.duty)) { if (id === cid || !this.profiles[id]) continue; const q = this.vIn(id); if (q && Date.now() - (q.jt || 0) > 10000 && dist(q, cq.x, cq.z) < 5) { /* un policier qui vient de se téléporter n'attrape personne */ this.vHeistEnd(cid, id); break; } }
       }
     },
     vHeistStart(ws, p, key) {
       const v = this.V(), s = this.vilP(p), now = Date.now(), hs = HEIST[key];
-      const copsIn = Object.keys(v.duty).filter(id => id !== p.id && this.vIn(id));
+      const copsIn = Object.keys(v.duty).filter(id => id !== p.id && this.profiles[id] && this.vIn(id));
       if (!copsIn.length) return this.villeHeist(ws, p, hs[3]); // pas de policier dans la ville : on joue au hasard (policiers de garde absents)
       s.n++; s.next = now + SHIFT; const mine = v.jobs[p.id]; if (mine) mine.w = now; this.save();
       const H = this._vheist = this._vheist || {}; H[p.id] = { key, t0: now, done: false };
@@ -478,13 +486,15 @@ export function installVille(House) {
           { const lk = UNLOCK.job[k] || 1; if (lk > this.cityLv()) return this.villeTo(ws, p, cityLock(lk, `Le métier ${d.e} ${d.n.toLowerCase()}`)); }
           if (mine && mine.k === k) return this.villeTo(ws, p);
           if (s.jail > now) return this.villeTo(ws, p, { who: '👮 Police', text: 'Tu es en cellule pour l\'instant. Attends ta sortie avant de changer de métier.' });
+          if (k === 'maire' && v.lastMayor && v.lastMayor.id === p.id && now - v.lastMayor.t < 864e5) return this.villeTo(ws, p, { who: '🏛️ Mairie', text: `Ton mandat vient de se terminer : laisse sa chance à quelqu'un d'autre ! Tu pourras te représenter dans ${Math.ceil((864e5 - (now - v.lastMayor.t)) / 3600e3)} h.` });
           const taken = Object.values(v.jobs).filter(j => j.k === k).length; if (taken >= d.places) return this.villeTo(ws, p, { who: '📋 Mairie', text: `Plus de place comme ${d.n} pour l'instant (${d.places}/${d.places}). Une place se libère si quelqu'un démissionne ou ne travaille pas pendant 3 jours.` });
-          v.jobs[p.id] = { k, t: now, w: now }; delete s.sc; this.vTuto(p, 'job');
+          if (mine && mine.k === 'maire') v.lastMayor = { id: p.id, t: now }; /* quitter la mairie pour un autre métier compte comme une fin de mandat */
+          v.jobs[p.id] = { k, t: now, w: now }; delete s.sc; delete s.mis; if (k !== 'policier') delete v.duty[p.id]; this.vTuto(p, 'job');
           this.villeNews(`${d.e} ${p.name} devient ${d.n.toLowerCase()}${k === 'maire' ? ' de la ville (mandat de 3 jours)' : ''} !`);
           this.log('info', p.name, `devient ${d.e} ${d.n} en ville`);
           this.save(); this.villeBcast(); return;
         }
-        case 'quit': { if (!mine) return; const d = J[mine.k]; delete v.jobs[p.id]; delete v.duty[p.id]; delete s.sc; this.villeNews(`${d.e} ${p.name} quitte son poste de ${d.n.toLowerCase()}.`); this.save(); this.villeBcast(); return; }
+        case 'quit': { if (!mine) return; const d = J[mine.k]; if (mine.k === 'maire') v.lastMayor = { id: p.id, t: now }; delete v.jobs[p.id]; delete v.duty[p.id]; delete s.sc; delete s.mis; this.villeNews(`${d.e} ${p.name} quitte son poste de ${d.n.toLowerCase()}.`); this.save(); this.villeBcast(); return; }
         case 'bonus': {
           if (!mine || mine.k !== 'maire') return; const k = String(m.job || ''); if (!J[k] || k === 'maire' || k === 'casseur') return;
           const day = parisDay(); if (v.bonus && v.bonus.day === day) return this.villeTo(ws, p);
@@ -503,15 +513,15 @@ export function installVille(House) {
             this.vTuto(p, 'work'); return this.vHeistStart(ws, p, key);
           }
           if (k !== 'odd' && !this.vNear(a.id, SPOTS[JOBSPOT[k]])) return this.villeTo(ws, p, { who: `${J[k].e} ${J[k].n}`, text: `Ton service se passe à **${this.spotName(JOBSPOT[k])}**. Vas-y (c'est marqué sur ta carte) et appuie sur E devant la porte.` });
+          if (k === 'docker' && s.mis) return this.villeTo(ws, p, { who: '📦 Livraison', text: `Tu as déjà un colis pour le **${s.mis.addr}** : livre-le d'abord (marqueur jaune sur ta carte).`, mis: s.mis }); /* pas de nouvelle adresse gratuite */
           if (k === 'docker') { const Eh = (this.villeEco().houses) || {}, built = HOUSES.filter((x, q) => Eh[q] && ((this.profiles[Eh[q]] || {}).vil || {}).hl >= 1), VIL = [{ x: 121, z: -20, addr: 'ponton des pêcheurs' }, { x: -53, z: -19.5, addr: 'Ti Kafé' }, { x: -20, z: -16.5, addr: 'mairie' }, { x: -66, z: -19.5, addr: 'épicerie' }]; const h = built.length && Math.random() < .7 ? pickA(built) : pickA(VIL); s.mis = { x: h.x, z: h.z, addr: h.addr, t0: now }; this.save(); // livraisons : vraies maisons construites, sinon lieux du village
             return this.villeTo(ws, p, { who: '📦 Livraison', text: `Un colis pour le **${h.addr}** ! Suis le marqueur jaune sur ta carte. Livré en moins de 90 secondes = prime.`, mis: s.mis }); }
-          if (false) { s.sc = { k: 'casseur' }; this.save(); return this.villeTo(ws, p, { who: '🦹 Ton plan', text: `Ce soir, tu tentes un coup ? ${Object.keys(v.duty).length ? `👮 ${Object.keys(v.duty).length} policier(s) de garde en ville…` : 'Aucun policier de garde pour l\'instant.'}`, opts: ['🛒 L\'épicerie (facile, petit butin)', '🏦 La banque (risqué, gros butin)', '🙅 Laisser tomber'] }); }
+          if (s.sc && s.sc.k === k && SC[k][s.sc.i]) { const d0 = J[k], i0 = s.sc.i; return this.villeTo(ws, p, { who: d0 ? `${d0.e} Service de ${d0.n.toLowerCase()}` : '🧹 Petit boulot', text: SC[k][i0][0], opts: SC[k][i0][1] }); } /* même situation tant qu'on n'a pas répondu : pas de relance gratuite */
           const i = rnd(SC[k].length); s.sc = { k, i }; this.save();
           const d = J[k]; return this.villeTo(ws, p, { who: d ? `${d.e} Service de ${d.n.toLowerCase()}` : '🧹 Petit boulot', text: SC[k][i][0], opts: SC[k][i][1] });
         }
         case 'ans': {
-          const sc = s.sc; if (!sc) return this.villeTo(ws, p); const o = +m.o; delete s.sc;
-          if (sc.k === 'casseur') return this.villeHeist(ws, p, o);
+          const sc = s.sc; if (!sc) return this.villeTo(ws, p); const o = +m.o; if (!(o === 0 || o === 1)) return this.villeTo(ws, p); /* réponse invalide : la situation reste en cours (pas de relance gratuite) */ delete s.sc;
           if (now < s.next || s.n >= MAX_DAY) return this.villeTo(ws, p);
           const row = SC[sc.k] && SC[sc.k][sc.i]; if (!row || !(o === 0 || o === 1)) return this.villeTo(ws, p);
           const good = row[2] === -1 ? Math.random() < .5 : row[2] === o;
@@ -551,7 +561,7 @@ export function installVille(House) {
           this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p, { who: '🟫 Terrain acheté !', text: `Le terrain du **${h.addr}** est à toi. Construis-y ton premier logement (${levelOf(i, 1)[2].toLowerCase()} : ${levelOf(i, 1)[3]} 🪙), puis agrandis jusqu'au 👑 domaine de luxe ! Tu réapparais chez toi en entrant en ville.` }); }
         case 'build': { const i = s.house; if (i === undefined || i === null) return; const lv = (s.hl || 0) + 1, L = levelOf(i, lv);
           { const H0 = HOUSES[i], cap = houseCap(H0, this.cityLv()); if (L && lv > cap) { const need = H0.beach ? lv - 2 : H0.prem ? lv - 4 : lv - 5; return this.villeTo(ws, p, cityLock(Math.min(8, need), `${L[1]} ${L[2]} (étape ${lv}) pour ${H0.beach ? 'une maison de plage' : H0.prem ? 'une maison du boulevard du Lagon' : 'une maison de la rue des Flamboyants'}`)); } } if (!L) return this.villeTo(ws, p, { who: '👑 Domaine de luxe', text: 'Tu as déjà le plus beau logement de la ville !' });
-          const h = HOUSES[i]; if (!this.vNear(a.id, [h.x, h.z], 9) && !this.vNear(a.id, SHOPS.agence, 8)) return this.villeTo(ws, p, { who: '🏗️ Construction', text: 'Va devant ton terrain ou à l\'agence immobilière pour lancer les travaux.' });
+          const h = HOUSES[i], agOk = this.cityLv() >= UNLOCK.agence; /* l'agence immobilière n'existe qu'à partir de son niveau */ if (!this.vNear(a.id, [h.x, h.z], 9) && !(agOk && this.vNear(a.id, SHOPS.agence, 8))) return this.villeTo(ws, p, { who: '🏗️ Construction', text: agOk ? 'Va devant ton terrain ou à l\'agence immobilière pour lancer les travaux.' : 'Va devant ton terrain pour lancer les travaux.' });
           if (p.coins < L[3]) return this.villeTo(ws, p, { who: `${L[1]} ${L[2]}`, text: `Les travaux coûtent **${L[3]} 🪙** (tu en as ${p.coins}). Encore quelques services en ville !` });
           p.coins -= L[3]; s.hl = lv; s.spent = (s.spent || 0) + L[3]; this.vTuto(p, 'buy'); this.villeNews(`${L[1]} ${p.name} construit : ${L[2].toLowerCase()} au ${h.addr} !`); if (lv >= 6) this.villeAnnounce(`${L[1]} **${p.name}** vient de construire sa **${L[2].toLowerCase()}** dans la 🌴 Ville !`);
           this.log('info', p.name, `construit ${L[1]} ${L[2]} en ville`); this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p, { who: `${L[1]} Travaux terminés !`, text: `Ta ${L[2].toLowerCase()} est prête !${levelOf(i, lv + 1) ? ` Prochaine étape : ${levelOf(i, lv + 1)[1]} ${levelOf(i, lv + 1)[2]} (${levelOf(i, lv + 1)[3]} 🪙).` : ' C\'est le niveau maximum 👑'}` }); }
@@ -600,18 +610,19 @@ export function installVille(House) {
         // ---------------------------------------------------------------- 🎉 fête chez soi (15 min, annoncée en ville)
         case 'party': { const i = s.house; if (i === undefined || i === null || (s.hl || 0) < 1) return this.villeTo(ws, p, { who: '🎉 Fête', text: 'Il te faut au moins un logement construit pour faire la fête chez toi !' });
           const P0 = v.party; if (P0 && P0.end > now) return this.villeTo(ws, p, { who: '🎉 Fête', text: P0.owner === p.id ? 'Ta fête bat déjà son plein !' : `Il y a déjà une fête chez ${(this.profiles[P0.owner] || {}).name || '?'} : vas-y !` });
+          if (!this.vIn(a.id)) return this.villeTo(ws, p, { who: '🎉 Fête', text: 'Entre dans la ville pour lancer ta fête : il faut être là pour accueillir tes invités !' });
           if (now - (s.partyT || 0) < 3600e3) return this.villeTo(ws, p, { who: '🎉 Fête', text: `Tes voisins se reposent… Prochaine fête possible dans ${Math.ceil((3600e3 - (now - s.partyT)) / 60e3)} min.` });
           s.partyT = now; v.party = { i, owner: p.id, end: now + 15 * 60e3, guests: [] }; const h = HOUSES[i];
-          this.villeNews(`🎉 Fête chez ${p.name} (${h.addr}) ! Venez danser 💃`); this.villeAnnounce(`🎉 **${p.name}** fait la fête chez lui dans la 🌴 Ville (${h.addr}) pendant 15 min ! Venez danser 💃`);
+          this.villeNews(`🎉 Fête chez ${p.name} (${h.addr}) ! Venez danser 💃`); this.villeAnnounce(`🎉 **${p.name}** fait la fête à la maison dans la 🌴 Ville (${h.addr}) pendant 15 min ! Venez danser 💃`);
           this.vBcastTown({ t: 'vparty', i, owner: p.name, end: v.party.end }); this.save(); this.villeBcast();
-          return this.villeTo(ws, p, { who: '🎉 C\'est la fête !', text: 'Lumières et musique allumées ! Tous les joueurs en ville sont prévenus. Chaque invité qui passe te rapporte **+10 🪙** (et lui +15 🪙). Danse avec les touches 1 à 5 !' }); }
+          { const villa = (s.hl || 0) >= 6; return this.villeTo(ws, p, { who: '🎉 C\'est la fête !', text: `Lumières et musique allumées ! Tous les joueurs en ville sont prévenus. Chaque invité payé te rapporte **+${villa ? 15 : 10} 🪙** (et lui +${villa ? 25 : 15} 🪙)${villa ? ', jusqu\'à 30 invités grâce au parking de ta villa 🅿️' : ', jusqu\'à 20 invités'}. Au plus **100 🪙** pour toi par fête, et chaque invité n'est payé que pour 4 fêtes par jour. Danse avec les touches 1 à 5 !` }); } }
         case 'mPower': { // 🏛️ bureau du maire
           if (!mine || mine.k !== 'maire') return this.villeTo(ws, p, { who: '🏛️ Bureau du maire', text: 'Seul le maire peut utiliser le bureau du maire.' });
           const M = this.mairie(), rank = this.mRank(M), k = String(m.k || ''), cat = String(m.cat || '');
           const pay = (cost, minRank) => { if (rank < minRank) { this.villeTo(ws, p, { who: '🏛️ Pas encore', text: `Il faut être **${M_RANKS[minRank][1]}** (${M_RANKS[minRank][0]} ⭐ d'influence gagnée pendant le mandat). Continue à jouer : services de maire, présence en ville…` }); return false; }
             if (M.inf < cost) { this.villeTo(ws, p, { who: '🏛️ Pas assez d\'influence', text: `Il faut **${cost} ⭐** (tu en as ${M.inf}). Fais des services de maire et passe du temps en ville pour en gagner.` }); return false; } M.inf -= cost; this.cityAdd(p, cost * 4, true); return true; }; /* ce que le maire dépense (en influence, jamais ses pièces) fait aussi grandir la ville */
           if ((cat === 'beach' || cat === 'decor') && (MAYOR_LV[k] || 1) > this.cityLv()) { const it = [...M_BEACH, ...M_DECOR].find(x => x[0] === k); return this.villeTo(ws, p, cityLock(MAYOR_LV[k], it ? `${it[1]} ${it[2]}` : 'Cet équipement')); }
-          if (cat === 'beach') { const it = M_BEACH.find(x => x[0] === k); if (!it || M.beach.includes(k)) return this.villeTo(ws, p); const idx = M_BEACH.indexOf(it); if (idx > 0 && !M.beach.includes(M_BEACH[idx - 1][0])) return this.villeTo(ws, p, { who: '🏖️ La plage', text: `Il faut d'abord : ${M_BEACH[idx - 1][1]} ${M_BEACH[idx - 1][2]}.` });
+          if (cat === 'beach') { const it = M_BEACH.find(x => x[0] === k); if (!it || M.beach.includes(k)) return this.villeTo(ws, p); const idx = M_BEACH.indexOf(it), lvC = this.cityLv(), pre = M_BEACH.slice(0, idx).filter(x => (MAYOR_LV[x[0]] || 1) <= lvC && !M.beach.includes(x[0])).pop(); /* prérequis : seulement les équipements déjà débloqués par le niveau de la ville (la scène, niveau 3, n'attend pas les jet-skis, niveau 5) */ if (pre) return this.villeTo(ws, p, { who: '🏖️ La plage', text: `Il faut d'abord : ${pre[1]} ${pre[2]}.` });
             if (!pay(it[3], it[4])) return; M.beach.push(k); this.villeNews(`${it[1]} Le maire ${p.name} équipe la plage : ${it[2].toLowerCase()} !`); this.villeAnnounce(`${it[1]} Le maire **${p.name}** a équipé la plage de la 🌴 Ville : **${it[2].toLowerCase()}** !`); }
           else if (cat === 'decor') { const it = M_DECOR.find(x => x[0] === k); if (!it || M.decor.includes(k)) return this.villeTo(ws, p); if (!pay(it[3], it[4])) return; M.decor.push(k); this.villeNews(`${it[1]} Le maire ${p.name} embellit la ville : ${it[2].toLowerCase()} !`); }
           else if (cat === 'decree') { const text = String(m.text || '').replace(/[\u0000-\u001f]/g, ' ').replace(/[@<>]/g, '').trim().slice(0, 140); if (text.length < 3) return this.villeTo(ws, p, { who: '📢 Annonce', text: 'Écris ton annonce (3 caractères minimum).' });
@@ -645,8 +656,8 @@ export function installVille(House) {
         case 'lap': return; // le chrono est mesuré par le serveur (positions), plus par le client
         case 'partyJoin': { const P0 = v.party; const ow = this.profiles[P0 && P0.owner]; const park = !!P0 && !!ow && !!HOUSES[P0.i] && ((ow.vil || {}).hl || 0) >= 6; // villa avec parking des invités : fête plus grande et mieux payée
           if (!P0 || P0.end < now || P0.owner === p.id || P0.guests.includes(p.id) || P0.guests.length >= (park ? 30 : 20)) return; if (+m.i !== P0.i) return;
-          { const q = this.vIn(a.id), h = HOUSES[P0.i]; if (!q || !(dist(q, h.x, h.z) <= 12 || q.x >= 380)) return; } // il faut venir sur place
-          const sP = this.vilP(p), dP = parisDay(); if (sP.ptyDay !== dP) { sP.ptyDay = dP; sP.ptyN = 0; } const paid = sP.ptyN < 4; P0.paid = P0.paid || 0; const gg = paid ? (park ? 25 : 15) : 0, go = P0.paid < 100 ? Math.min(park ? 15 : 10, 100 - P0.paid) : 0; P0.guests.push(p.id); if (paid) sP.ptyN++; p.coins += gg; this.addXP(p, 3); const o = this.profiles[P0.owner]; if (o) { P0.paid += go; o.coins += go; this.pushProf(o); this.toast(P0.owner, `🎉 ${p.name} arrive à ta fête !${go ? ` +${go} 🪙` : ''}`); } // fêtes : 4 payées par jour pour un invité, 100 🪙 max pour l'hôte this.pushProf(p); this.save();
+          { const q = this.vIn(a.id), h = HOUSES[P0.i], ix = 400 + P0.i * 35; if (!q || !(dist(q, h.x, h.z) <= 12 || (Math.abs(q.x - ix) < 17 && Math.abs(q.z - 420) < 17))) return; } /* il faut venir sur place : devant la maison, ou dans l'intérieur de CETTE maison (côté client : x = 400 + i*35, z = 420) */
+          const sP = this.vilP(p), dP = parisDay(); if (sP.ptyDay !== dP) { sP.ptyDay = dP; sP.ptyN = 0; } const paid = sP.ptyN < 4; P0.paid = P0.paid || 0; const gg = paid ? (park ? 25 : 15) : 0, go = paid && P0.paid < 100 ? Math.min(park ? 15 : 10, 100 - P0.paid) : 0; /* l'hôte ne touche que si l'invité est payé */ P0.guests.push(p.id); if (paid) sP.ptyN++; p.coins += gg; this.addXP(p, 3); const o = this.profiles[P0.owner]; if (o) { P0.paid += go; o.coins += go; this.pushProf(o); this.toast(P0.owner, `🎉 ${p.name} arrive à ta fête !${go ? ` +${go} 🪙` : ''}`); } /* fêtes : 4 payées par jour pour un invité, 100 🪙 max pour l'hôte */ this.pushProf(p); this.save();
           return this.villeTo(ws, p, { who: '🎉 Bienvenue à la fête !', text: `${gg ? `+${gg} 🪙 pour être venu${park ? ' (villa avec parking des invités 🅿️)' : ''} !` : 'Tu as déjà été payé pour 4 fêtes aujourd\'hui, mais profite !'} Danse avec les touches 1 à 5 💃` }); }
         // ---------------------------------------------------------------- ⛽ essence
         case 'fuel': { const u = +m.u; if (!(u > 0 && u <= 30) || this.limited(a.id, 'fuel', 1500)) return; s.fuel = Math.max(0, (s.fuel ?? 100) - u); return; }
@@ -699,7 +710,7 @@ ${mine ? `${J[mine.k].e} ${J[mine.k].n}` : '🧹 Sans emploi'}${h ? ` · ${HL[1]
       const v = this.V(), s = this.vilP(p), now = Date.now();
       if (o !== 0 && o !== 1) return this.villeTo(ws, p, { who: '🦹 Ton plan', text: 'Tu rentres chez toi. Une autre fois peut-être.' });
       if (now < s.next || s.n >= MAX_DAY) return this.villeTo(ws, p);
-      const bank = o === 1, cops = Object.keys(v.duty).filter(id => id !== p.id);
+      const bank = o === 1, cops = Object.keys(v.duty).filter(id => id !== p.id && this.profiles[id] && this.vIn(id)); /* seuls les policiers de garde présents en ville comptent */
       const chance = Math.max(.1, (bank ? .5 : .75) - .12 * cops.length);
       s.n++; s.next = now + SHIFT; const mine = v.jobs[p.id]; if (mine) mine.w = now;
       const where = bank ? 'la banque' : 'l\'épicerie';

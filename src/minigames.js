@@ -121,8 +121,9 @@ export function installMinigames(House) {
     melodieReveal(s) { s.st = 'reveal'; s.t = Date.now() + 5000; this.mgB('melodie'); setTimeout(() => this.melodieNext(s.id), 5000); },
     melodieEnd(s) {
       s.st = 'end'; const best = Object.entries(s.sc).sort((a, b) => b[1] - a[1]);
-      if (best.length && best[0][1] > 0) { const w = this.profiles[best[0][0]]; if (w) { const k = this.mgPay(w, 30, 'melodie'); this.log('info', w.name, `gagne 🎵 Devine la mélodie ! +${k} 🪙`, 'arcade'); if (best.length >= 2) this.announce(`🎵 **${w.name}** gagne « Devine la mélodie » dans Discolife !`); } }
-      for (const [id, sc] of best.slice(1)) if (sc > 0) { const q = this.profiles[id]; if (q) this.mgPay(q, 8, 'melodie'); }
+      if (best.length < 2) { if (best.length && best[0][1] > 0) { const w = this.profiles[best[0][0]]; if (w) this.log('info', w.name, 'finit 🎵 Devine la mélodie en solo (2 joueurs min pour gagner des pièces)', 'arcade'); } }
+      else if (best[0][1] > 0) { const w = this.profiles[best[0][0]]; if (w) { const k = this.mgPay(w, 30, 'melodie'); this.log('info', w.name, `gagne 🎵 Devine la mélodie ! +${k} 🪙`, 'arcade'); this.announce(`🎵 **${w.name}** gagne « Devine la mélodie » dans Discolife !`); } }
+      if (best.length >= 2) for (const [id, sc] of best.slice(1)) if (sc > 0) { const q = this.profiles[id]; if (q) this.mgPay(q, 8, 'melodie'); }
       this.mgB('melodie');
     },
 
@@ -180,7 +181,7 @@ export function installMinigames(House) {
     raceSettle(r) {
       const win = r.order[0]; if (!r.bets || r.settled) return; r.settled = true;
       if (Object.keys(r.players || {}).length < 2) { for (const [uid, b] of Object.entries(r.bets)) { const q = this.profiles[uid]; if (q) { q.coins += b.n; this.pushProf(q); this.toUser(uid, { t: 'toast', text: `🎟️ Course sans adversaire : ton pari de ${b.n} 🪙 est remboursé` }); } } return; } // pas de pari gagnant sur une course en solo
-      for (const [uid, b] of Object.entries(r.bets)) { const q = this.profiles[uid]; if (!q) continue; if (b.on === win) { q.coins += b.n * 2; this.toUser(uid, { t: 'toast', text: `🎉 Pari gagné ! +${b.n * 2} 🪙` }); } else this.toUser(uid, { t: 'toast', text: '😬 Pari perdu…' }); this.pushProf(q); }
+      for (const [uid, b] of Object.entries(r.bets)) { const q = this.profiles[uid]; if (!q) continue; if (b.on === win) { const capB = this.capped(q, 'bet', 5); /* au-delà de 5 paris gagnés par jour : mise rendue seulement */ q.coins += capB ? b.n : b.n * 2; this.toUser(uid, { t: 'toast', text: capB ? `🎉 Pari gagné ! Limite de 5 paris gagnants par jour atteinte : ta mise de ${b.n} 🪙 est rendue` : `🎉 Pari gagné ! +${b.n * 2} 🪙` }); } else this.toUser(uid, { t: 'toast', text: '😬 Pari perdu…' }); this.pushProf(q); }
     },
 
     // ================================================================ 🎰 casino
@@ -300,8 +301,9 @@ export function installMinigames(House) {
       if (m.a === 'train') { if (Date.now() - (pet.tr || 0) < 30 * 60e3) return this.toast(a.id, `${pet.name} se repose (entraînement toutes les 30 min)`); if (p.coins < 15) return this.toast(a.id, 'Il faut 15 🪙');
         p.coins -= 15; pet.tr = Date.now(); const l0 = petLvl(pet.xp); pet.xp += 30; const l1 = petLvl(pet.xp); this.pushProf(p); this.toUser(a.id, { t: 'mgPet', k: 'train', lvl: l1, xp: pet.xp, up: l1 > l0 });
         if (l1 > l0) this.log('info', p.name, `${PETS_E(pet)} ${pet.name} passe niveau ${l1} !`); return; }
-      if (m.a === 'fight') { this.played('pet', 2); this.questProg(p.id, 'pet').catch(() => {});
+      if (m.a === 'fight') {
         const q = this.profiles[m.to]; if (!q || q.id === p.id || !q.pet) return this.toast(a.id, 'Choisis un adversaire qui a un animal'); if (this.limited(p.id, 'petfight', 90e3)) return this.toast(a.id, 'Ton animal reprend son souffle (1 combat toutes les 90 s)');
+        this.played('pet', 2); this.questProg(p.id, 'pet').catch(() => {}); /* compté seulement pour un vrai combat */
         const mk = (o) => { const b = PET_STATS[o.pet.k] || [34, 7, 4], l = petLvl(o.pet.xp), k = SHINY_BONUS[o.pet.sh || ''] || 1; return { n: o.pet.name, e: PETS_E(o.pet), hp: Math.round((b[0] + l * 6) * k), atk: Math.round((b[1] + l * 2) * k), def: b[2] + l, l }; };
         const A = mk(p), B = mk(q); const log = []; let turn = Math.random() < .5 ? 0 : 1; const F = [A, B];
         for (let i = 0; i < 30 && A.hp > 0 && B.hp > 0; i++) { const x = F[turn], y = F[1 - turn]; const crit = Math.random() < .12, miss = Math.random() < .08;
@@ -321,7 +323,7 @@ export function installMinigames(House) {
     async eveningPost() {
       const e = this.eveningGame(); this.mgB('soir');
       const ch = await this.chanId(/g[ée]n[ée]ral/i, 0); if (!ch) return;
-      await this.discord('POST', `/channels/${ch}/messages`, { embeds: [{ color: 0xff4fa8, title: `🌟 Jeu du soir : ${e[1]}`, description: `Ce soir, **${e[1]}** rapporte **double pièces** dans Discolife !\nRendez-vous dans la pièce **${e[2]}** de la maison 🏠`, footer: { text: 'Un jeu différent chaque jour' } }],
+      await this.discord('POST', `/channels/${ch}/messages`, { embeds: [{ color: 0xff4fa8, title: `🌟 Jeu du soir : ${e[1]}`, description: `Aujourd'hui, **${e[1]}** rapporte **double pièces** dans Discolife !\nRendez-vous dans la pièce **${e[2]}** de la maison 🏠`, footer: { text: 'Un jeu différent chaque jour' } }],
         components: [{ type: 1, components: [{ type: 2, style: 1, label: 'Ouvrir Discolife', emoji: { name: '🏠' }, custom_id: 'launch:soir' }] }] });
     },
   });

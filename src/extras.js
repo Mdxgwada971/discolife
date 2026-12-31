@@ -105,7 +105,11 @@ export function installExtras(House) {
           if (await this.discord('PATCH', `/guilds/${g}/roles`, pos)) X.shopPos = 1; } }
       this.save(); return true;
     },
-    async shopBuy(me, val, follow) {
+    async shopBuy(me, val, follow) { /* verrou anti double-clic : un seul achat à la fois par joueur */
+      if (me._buying && Date.now() - me._buying < 30e3) return follow({ content: '⏳ Achat déjà en cours…', flags: 64 });
+      me._buying = Date.now(); /* horodaté : un verrou resté sauvegardé expire au bout de 30 s */ try { return await this.shopBuyNow(me, val, follow); } finally { delete me._buying; }
+    },
+    async shopBuyNow(me, val, follow) {
       const g = this.env.GUILD_ID, X = this.X(); me.colors = me.colors || []; await this.ensureShopRoles();
       if (val === 'mecene') {
         if (me.mecene) return follow({ content: '💎 Tu es déjà Mécène !', flags: 64 });
@@ -206,7 +210,7 @@ export function installExtras(House) {
       const r = await this.discord('POST', `/channels/${ch}/messages`, {
         content: '@everyone 🏠 **La Maison ouvre ses portes : ramène ta team !**', allowed_mentions: { parse: ['everyone'] },
         embeds: [{ color: 0x4fe3ff, title: 'Comment ça marche ?', image: { url: base + '/gifs/nouveau.gif' }, description: [
-          '🔗 **1. Invite tes potes avec `/inviter`**', 'Tape `/inviter` pour avoir **ton lien perso**. Chaque nouveau qui rejoint avec ce lien te rapporte **+100 🪙** ! ⚠️ Seuls les liens créés avec `/inviter` comptent. Le meilleur recruteur gagne le rôle **🔗 Recruteur** 😎', '',
+          '🔗 **1. Invite tes potes avec `/inviter`**', 'Tape `/inviter` pour avoir **ton lien perso**. Chaque nouveau qui rejoint avec ce lien te rapporte **+200 🪙** s’il est encore actif au bout de 7 jours ! ⚠️ Seuls les liens créés avec `/inviter` comptent. Le meilleur recruteur gagne le rôle **🔗 Recruteur** 😎', '',
           '🤝 **2. Recrute-les dans ton équipe**', 'Un pote qui débarque, c\'est peut-être ton futur coéquipier 👀 Les chefs d\'équipe VIP recrutent avec `/recruter`. Chaque équipe a son propre salon privé.', '',
           '🏆 **3. Montez au sommet**', 'Courses, quiz, coffres vocaux, Loup-garou… Tout ce que vous faites rapporte. Plus votre équipe est grande et active, plus elle grimpe dans `/classement`. Objectif : devenir **l\'équipe n°1 de La Maison** 👑', '',
           '🎮 **Pour commencer**', 'Lance l\'Activité **Discolife** dans un salon vocal, fais `/liste-jeux` pour voir tous les jeux, et reste en vocal pour remplir tes coffres 🎁', '',

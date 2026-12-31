@@ -30,7 +30,7 @@ export function installVague3(House) {
       if (s.races) L.push(`🏎️ **${s.races}** courses${s.raceBest ? ` · record ${fmt('course', s.raceBest)}` : ''}`);
       if (s.clickBest) L.push(`⚡ Meilleur réflexe : **${s.clickBest} ms**`);
       if (s.duels) L.push(`⚔️ **${s.duels}** duels`);
-      if (s.daily) L.push(`📅 **${s.daily}** récompenses du jour récupérées`);
+      if (s.daily) L.push(`📅 **${s.daily}** défis du jour réussis`);
       if (s.songs) L.push(`🎵 **${s.songs}** musiques lancées`);
       if ((p.lims || []).length) L.push(`💎 **${p.lims.length}** objet${p.lims.length > 1 ? 's' : ''} rare${p.lims.length > 1 ? 's' : ''} : ${p.lims.slice(0, 8).map(x => x.e).join(' ')}`);
       L.push(`🪙 **${p.coins || 0}** pièces · ⭐ niveau ${p.lvl || 1}`);

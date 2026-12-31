@@ -135,7 +135,7 @@ export function installDisco2(House) {
       return { d: D.d, n: DEFI_LVLS.length, players: done.length, top, doneIds: done.map(([id]) => id) };
     },
     defiSendQ(p, r) {
-      const qs = defiQuestions(this.DEFI().d), q = qs[r.i]; r.t = Date.now();
+      const qs = defiQuestions(this.DEFI().d), q = qs[r.i]; if (r.qi !== r.i || !r.t) { r.qi = r.i; r.t = Date.now(); } /* le chrono ne repart pas si on redemande la même question */
       this.toUser(p.id, { t: 'defiQ', i: r.i, n: qs.length, q: strip(q[0]), lvl: q[2], dl: r.t + DEFI_TIME, ok: r.ok });
     },
     defiMsg(p, m) {

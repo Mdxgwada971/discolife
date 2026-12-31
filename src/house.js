@@ -656,7 +656,7 @@ export class House extends DurableObject {
       { name: 'alerte-youtube', description: '📺 Activer les alertes de nouvelles vidéos YouTube', default_member_permissions: '8', dm_permission: false, options: [{ type: 3, name: 'chaine', description: 'Lien de la chaîne (youtube.com/@pseudo)', required: true }] },
       { name: 'badge-pseudo', description: '🏅 Garder ou retirer les badges (rang, records) à côté de ton pseudo', dm_permission: false, options: [{ type: 5, name: 'actif', description: 'Activer (oui) ou retirer (non)', required: false }] },
       { name: 'tiktok', description: '🎵 Partager un nouveau TikTok dans le salon vidéos', default_member_permissions: '8', dm_permission: false, options: [{ type: 3, name: 'lien', description: 'Lien du TikTok', required: true }] },
-      { name: 'inviter', description: '🔗 Ton lien d\'invitation perso : +100 pièces par nouveau membre (seuls ces liens comptent)', dm_permission: false },
+      { name: 'inviter', description: '🔗 Ton lien d\'invitation perso : +200 pièces par nouveau membre actif au bout de 7 jours', dm_permission: false },
       { name: 'stats-jeux', description: '📊 Combien de parties par jeu (cette semaine et au total)', default_member_permissions: '8', dm_permission: false },
       { name: 'liste-jeux', description: 'Tous les jeux du serveur et de Discolife, avec leur commande', dm_permission: false },
       { name: 'boutique', description: 'Dépense tes pièces : couleur de pseudo, rôle Mécène…', dm_permission: false },
@@ -1000,10 +1000,10 @@ export class House extends DurableObject {
 
   // ------------------------------------------------------------ duel 1v1 (entre deux vrais joueurs)
   duelChallenge(p, to) {
-    this.questProg(p.id, 'duel').catch(() => {});
     const q = this.profiles[to]; if (!q || to === p.id || !this.online()[to]) return this.toast(p.id, 'Ce joueur n\'est pas en ligne');
     if (Object.values(this.games.duels).some(d => d.state !== 'done' && [d.a, d.b].some(x => x === p.id || x === to))) return this.toast(p.id, 'Un de vous deux est déjà en duel');
     if (this.limited([p.id, to].sort().join(':'), 'duelpair', 120e3)) return this.toast(p.id, 'Laissez passer 2 minutes avant un nouveau duel entre vous');
+    this.questProg(p.id, 'duel').catch(() => {}); /* quête comptée seulement si le défi est valide */
     const gid = 'd' + Date.now().toString(36);
     const d = this.games.duels[gid] = { id: gid, a: p.id, b: to, an: p.name, bn: q.name, hp: { [p.id]: 100, [to]: 100 }, turn: p.id, state: 'pending', at: Date.now(), log: `${p.name} défie ${q.name} !` };
     this.log('fight', p.name, `défie ${q.name} en duel 1v1`, 'arcade');
@@ -1023,9 +1023,9 @@ export class House extends DurableObject {
     else { const x = Math.floor(rnd(15, 26)); d.hp[p.id] = Math.min(100, d.hp[p.id] + x); d.log = `${p.name} se soigne +${x}`; }
     if (d.hp[other] <= 0) {
       d.state = 'done'; d.winner = p.id; d.log += ` — ${p.name} gagne le duel !`;
-      if (!this.capped(p, 'duel', 10)) { p.coins += 30; this.addXP(p, 40); } p.stats.duels++; this.badge(p, 'duel_win'); this.progress(p, 'duel');
+      const kd = this.capped(p, 'duel', 10) ? 0 : 30; if (kd) { p.coins += kd; this.addXP(p, 40); } p.stats.duels++; this.badge(p, 'duel_win'); this.progress(p, 'duel');
       const o = this.profiles[other]; if (o) { this.addXP(o, 10); this.pushProf(o); }
-      this.log('fight', p.name, `gagne le duel contre ${on} · +30 🪙`, 'arcade'); this.announce(`⚔️ **${p.name}** bat **${on}** en duel dans Discolife !`); this.pushProf(p);
+      this.log('fight', p.name, `gagne le duel contre ${on}${kd ? ` · +${kd} 🪙` : ' (plafond de gains du jour atteint)'}`, 'arcade'); this.announce(`⚔️ **${p.name}** bat **${on}** en duel dans Discolife !`); this.pushProf(p);
       this.bcast({ t: 'duel', d }); setTimeout(() => delete this.games.duels[gid], 15000); return;
     }
     d.turn = other; d.at = Date.now(); this.bcast({ t: 'duel', d });
@@ -1034,7 +1034,7 @@ export class House extends DurableObject {
   // ------------------------------------------------------------ course (2 joueurs minimum)
   raceView() { const r = this.games.race; if (!r) return null; return { id: r.id, state: r.state, t: r.t, players: Object.values(r.players).map(x => ({ id: x.id, n: x.n, p: x.p, car: x.car, bonus: x.bonus, ms: x.ms, pb: x.pb})), order: r.order, solo: !!r.solo, bets: Object.values(r.bets || {}).reduce((o, b) => { o[b.on] = (o[b.on] || 0) + b.n; return o; }, {}) }; }
   raceJoin(p) {
-    this.questProg(p.id, 'race').catch(() => {});
+    /* (quête « course » validée à l'arrivée, dans raceEnd) */
     let r = this.games.race;
     if (!r || r.state === 'done') {
       r = this.games.race = { id: Date.now(), state: 'lobby', t: Date.now() + 25000, players: {}, order: [], bets: {} };
@@ -1042,6 +1042,7 @@ export class House extends DurableObject {
       setTimeout(() => this.raceStart(r.id), 25000);
     }
     if (r.state !== 'lobby' || r.players[p.id]) return;
+    if (r.bets && r.bets[p.id]) return this.toast(p.id, 'Tu as parié sur cette course : tu ne peux pas y courir');
     const best = p.car ? p.car.model : (MODELS.filter(k => !CARS[k][1] || p.owned.includes('car_' + k)).sort((a, b) => CARS[b][1] - CARS[a][1])[0] || 'citadine');
     const bonus = carBonus(p, best);
     r.players[p.id] = { id: p.id, n: p.name, p: 0, last: 0, car: MODEL_LABEL[best], bonus: Math.round(bonus * 100) };
@@ -1066,12 +1067,12 @@ export class House extends DurableObject {
       if (r.order.length === 1) { const k = this.capped(p, 'race', 15) ? 0 : 30 * this.mgMult('course'); p.coins += k; p.stats.races++; this.addXP(p, 40); this.badge(p, 'race_win'); this.log('race', p.name, `gagne le Grand Prix ! +${k} 🪙`, 'garage'); this.announce(`🏁 **${p.name}** gagne la course dans Discolife !`); this.pushProf(p); } }
     if (r.order.length >= Math.min(3, Object.keys(r.players).length)) this.raceEnd(r);
   }
-  raceEnd(r, timeout) { if (r.state === 'done') return; r.state = 'done'; clearInterval(r.iv); Object.values(r.players).sort((a, b) => b.p - a.p).forEach(x => { if (!r.order.includes(x.id)) r.order.push(x.id); }); try { this.raceSettle(r); } catch (e) { console.log('bets', e); } this.bcast({ t: 'race', r: this.raceView() }); }
+  raceEnd(r, timeout) { if (r.state === 'done') return; r.state = 'done'; for (const id of r.order || []) this.questProg(id, 'race').catch(() => {}); /* quête validée seulement pour les pilotes arrivés */ clearInterval(r.iv); Object.values(r.players).sort((a, b) => b.p - a.p).forEach(x => { if (!r.order.includes(x.id)) r.order.push(x.id); }); try { this.raceSettle(r); } catch (e) { console.log('bets', e); } this.bcast({ t: 'race', r: this.raceView() }); }
 
   // ------------------------------------------------------------ test de clic (2 joueurs minimum)
   clickView() { const c = this.games.click; if (!c) return null; return { id: c.id, state: c.state, t: c.t, players: Object.values(c.players).map(x => ({ id: x.id, n: x.n, ms: x.ms, early: x.early, pb: x.pb })), solo: !!c.solo, endAt: c.endAt || 0 }; }
   clickJoin(p) {
-    this.questProg(p.id, 'click').catch(() => {});
+    /* (quête « clic » validée en fin de partie, dans clickEnd) */
     let c = this.games.click;
     if (c && c.state === 'done' && Date.now() - (c.endAt || 0) < 3000) return; // tapes en trop juste après la fin : ne relance pas une partie
     if (!c || c.state === 'done') {
@@ -1094,24 +1095,24 @@ export class House extends DurableObject {
   }
   clickHit(p, ms, early) {
     const c = this.games.click; if (!c || !['wait', 'go'].includes(c.state)) return; const x = c.players[p.id]; if (!x || x.ms !== null || x.early) return;
-    if (early || c.state === 'wait') { x.early = true; } else { const srvMs = Date.now() - (c.goAt || Date.now()); x.ms = Math.max(100, Math.min(3000, Math.max(Math.round(+ms || 3000), srvMs - 250))); }
+    if (early || c.state === 'wait') { x.early = true; } else { const srvMs = Date.now() - (c.goAt || Date.now()); x.ms = Math.max(130, Math.min(3000, /* sous 130 ms ce n'est plus un réflexe humain : plancher anti-script */ Math.max(Math.round(+ms || 3000), srvMs - 250))); }
     this.bcast({ t: 'click', c: this.clickView() });
     if (Object.values(c.players).every(y => y.ms !== null || y.early)) this.clickEnd(c);
   }
   clickEnd(c) {
-    if (c.state === 'done') return; c.state = 'done'; c.endAt = Date.now();
+    if (c.state === 'done') return; c.state = 'done'; c.endAt = Date.now(); for (const [id, y] of Object.entries(c.players)) if (y.ms !== null && !y.early) this.questProg(id, 'click').catch(() => {}); /* quête validée en ayant vraiment joué */
     const ranked = Object.values(c.players).filter(x => x.ms !== null).sort((a, b) => a.ms - b.ms);
-    for (const x of Object.values(c.players)) this.progress(this.profiles[x.id], 'click');
+    for (const x of ranked) this.progress(this.profiles[x.id], 'click');
     for (const x of ranked) this.challengeCheck(x.id, 'clic', x.ms).catch(() => {});
     for (const x of ranked) { const q = this.profiles[x.id]; if (q) { const old = q.stats.clickBest; if (!old || x.ms < old) { q.stats.clickBest = x.ms; x.pb = true; this.pushProf(q); } } }
     if (ranked.length && c.solo) { const w = this.profiles[ranked[0].id]; const rec = this.world.records.click; this.addXP(w, 10);
       if (!rec || ranked[0].ms < rec.ms) this.newRecord('click', w, ranked[0].ms, `${ranked[0].ms} ms au test de clic`); else if (ranked[0].pb) this.log('click', w.name, `améliore son record perso au test de clic : ${ranked[0].ms} ms`, 'arcade');
       this.pushProf(w); this.bcast({ t: 'click', c: this.clickView() }); this.mgB('podium'); return; }
     if (ranked.length) {
-      const w = this.profiles[ranked[0].id]; if (!this.capped(w, 'click', 15)) w.coins += 20; this.addXP(w, 30);
+      const w = this.profiles[ranked[0].id]; const kc = this.capped(w, 'click', 15) ? 0 : 20; w.coins += kc; this.addXP(w, 30);
       w.stats.clickBest = Math.min(w.stats.clickBest || 9999, ranked[0].ms); if (ranked[0].ms < 250) this.badge(w, 'click_fast');
       const rec = this.world.records.click; if (!rec || ranked[0].ms < rec.ms) this.newRecord('click', w, ranked[0].ms, `${ranked[0].ms} ms au test de clic`);
-      else this.log('click', w.name, `gagne le test de clic en ${ranked[0].ms} ms · +20 🪙`, 'arcade');
+      else this.log('click', w.name, `gagne le test de clic en ${ranked[0].ms} ms${kc ? ` · +${kc} 🪙` : ' (plafond de gains du jour atteint)'}`, 'arcade');
       this.pushProf(w);
     }
     this.bcast({ t: 'click', c: this.clickView() }); this.mgB('podium');
@@ -1154,7 +1155,7 @@ export class House extends DurableObject {
       L = I.links[uid] = { code: r.code, exp: Date.now() + 604800e3 }; I.codes[r.code] = { uid, uses: r.uses || 0 }; this.save();
     }
     const top = Object.entries(I.count).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n], i) => `${['🥇', '🥈', '🥉'][i]} ${((this.profiles[id] || (this.srv().mem || {})[id] || {}).name) || 'Quelqu\'un'} : ${n}`).join('\n');
-    return `🔗 **Ton lien d'invitation perso** (valable 7 jours) :\nhttps://discord.gg/${L.code}\n\nChaque nouveau membre qui rejoint avec **ce lien** te rapporte **+100 🪙**. ⚠️ Seuls les liens créés avec \`/inviter\` comptent.\nTu as fait venir **${I.count[uid] || 0}** personne(s).${top ? `\n\n**Top recruteurs** (rôle 🔗 Recruteur au n°1) :\n${top}` : ''}`;
+    return `🔗 **Ton lien d'invitation perso** (valable 7 jours) :\nhttps://discord.gg/${L.code}\n\nChaque nouveau membre qui rejoint avec **ce lien** te rapporte **+200 🪙** s'il est encore actif au bout de 7 jours. ⚠️ Seuls les liens créés avec \`/inviter\` comptent.\nTu as fait venir **${I.count[uid] || 0}** personne(s).${top ? `\n\n**Top recruteurs** (rôle 🔗 Recruteur au n°1) :\n${top}` : ''}`;
   }
   async inviteTrack(newId, isBot) {
     const I = this.inv(); if (isBot) return; const g = this.env.GUILD_ID; if (!Object.keys(I.codes).length) { I.seen[newId] = 1; this.save(); return; }
@@ -1162,10 +1163,10 @@ export class House extends DurableObject {
     let who = null; for (const v of list) { const c = I.codes[v.code]; if (!c) continue; if ((v.uses || 0) > c.uses) { if (!who) who = c.uid; c.uses = v.uses || 0; } }
     const fresh = !I.seen[newId]; I.seen[newId] = 1; this.save();
     if (!who || !fresh || who === newId) return;
-    I.count[who] = (I.count[who] || 0) + 1; this.referralNote(who, newId); const p = this.liveProfile(who); p.coins += 100; this.addXP(p, 30); this.pushProf(p); this.played('invite'); this.save();
+    I.count[who] = (I.count[who] || 0) + 1; this.referralNote(who, newId); const p = this.liveProfile(who); this.addXP(p, 30); /* la prime (+200 🪙) est versée quand le filleul est encore actif au bout de 7 jours (vague1.js) : plus de pièces pour de faux comptes */ this.pushProf(p); this.played('invite'); this.save();
     const nm = ((this.srv().mem || {})[newId] || {}).name || 'un nouveau membre';
     const ch = await this.chanId(/mini-jeux/i, 0) || this.gameChannel();
-    if (ch) await this.discord('POST', `/channels/${ch}/messages`, { content: `🔗 **${p.name}** a fait venir **${nm}** dans La Maison : **+100 🪙** ! (${I.count[who]} au total) — Toi aussi : \`/inviter\``, allowed_mentions: { parse: [] } });
+    if (ch) await this.discord('POST', `/channels/${ch}/messages`, { content: `🔗 **${p.name}** a fait venir **${nm}** dans La Maison ! (${I.count[who]} au total · **+200 🪙** si le nouveau est toujours actif dans 7 jours) — Toi aussi : \`/inviter\``, allowed_mentions: { parse: [] } });
     await this.syncInviteRole().catch(() => {});
   }
   async syncInviteRole() {
