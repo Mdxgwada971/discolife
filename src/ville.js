@@ -263,7 +263,7 @@ export function installVille(House) {
     cityAdd(p, n, free) { n = Math.max(0, Math.round(n)); if (!n) return; const C = this.city();
       if (p && !free) { const s = this.vilP(p), d = parisDay(); if (s.cpDay !== d) { s.cpDay = d; s.cpN = 0; } const MB = this.world.ville.mairie; if (MB && MB.boost > Date.now()) n *= 2; /* 🏗️ grand chantier du maire : activités ×2 (dans la limite du jour) */ n = Math.min(n, CITY_DAY_CAP - s.cpN); if (n <= 0) return; s.cpN += n; }
       C.pts += n; if (p) C.top[p.id] = (C.top[p.id] || 0) + n; let up = false;
-      while (C.n < CITY.length && C.pts >= CITY[C.n][0] && !(C.lvT && Date.now() - C.lvT < LEVEL_GAP)) { C.n++; C.lvT = Date.now(); up = true; // au plus un niveau toutes les 20 h : les points en trop sont gardés const L = CITY[C.n - 1];
+      while (C.n < CITY.length && C.pts >= CITY[C.n][0] && !(C.lvT && Date.now() - C.lvT < LEVEL_GAP)) { C.n++; C.lvT = Date.now(); up = true; const L = CITY[C.n - 1]; /* au plus un niveau toutes les 20 h : les points en trop sont gardés */
         this.villeNews(`${L[1]} La ville passe au niveau ${C.n} : ${L[2]} !`);
         const AG = AGES.find(a => a[0] === C.n); this.villeAnnounce(`${AG ? `🎺 **NOUVEL ÂGE : ${AG[1]} ${AG[2]} !** (${AG[3]})\n` : ''}🏗️ **La 🌴 Ville passe au niveau ${C.n} : ${L[1]} ${L[2]} !**\n${L[3]}\nMerci à tous ceux qui ont donné et travaillé pour l'île ! → \`/ville\``);
         if (this.log) this.log('info', 'La ville', `passe au niveau ${C.n} (${L[2]}) 🏗️`); this.vBcastTown({ t: 'vlvl', n: C.n, e: L[1], name: L[2], text: L[3], age: AG ? `${AG[1]} ${AG[2]}` : '' }); const MI = this.world.ville.mairie; if (MI && MI.mayor && this.profiles[MI.mayor]) { MI.inf += 30; MI.earned += 30; this.toast(MI.mayor, `✂️ Inauguration du niveau ${C.n} : +30 ⭐ d'influence pour toi, monsieur ou madame le maire !`); } }
@@ -444,7 +444,8 @@ export function installVille(House) {
       if (m.a === 'pos') { if (!m.f) this.vMark(a); return this.vPosMsg(a, p, m); }
       if (!['sync', 'leave'].includes(m.a)) this.vMark(a);
       if (m.a === 'devinf' && this.env.DEV) { this.mGain(300); this.save(); return this.villeTo(ws, p); } // test local uniquement
-      if (m.a === 'devlvl' && this.env.DEV) { const C = this.city(); C.n = Math.max(1, Math.min(8, +m.n || 1)); C.pts = CITY[C.n - 1][0]; this.save(); this.villeBcast(); return; } // test local uniquement
+      if (m.a === 'devpts' && this.env.DEV) { const C = this.city(); C.pts = +m.n || 0; delete C.lvT; this.save(); return; } // test local uniquement
+      if (m.a === 'devlvl' && this.env.DEV) { const C = this.city(); C.n = Math.max(1, Math.min(8, +m.n || 1)); C.pts = CITY[C.n - 1][0]; delete C.lvT; this.save(); this.villeBcast(); return; } // test local uniquement
       if (m.a === 'devev' && this.env.DEV) { const M = this.mairie(); M.ev = { k: String(m.k), end: Date.now() + 15 * 60e3, seen: [] }; this.vBcastTown({ t: 'vev', k: M.ev.k, end: M.ev.end }); this.villeBcast(); return; } // test local uniquement
       if (m.a === 'devcomp' && this.env.DEV) { delete this.world.ville.city.comp1; this.V(); this.villeBcast(); return; } // test local uniquement
       if (m.a === 'devreset' && this.env.DEV) { delete this.world.ville.city; this.V(); this.villeBcast(); return; } // test local uniquement
