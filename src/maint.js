@@ -2,13 +2,13 @@
 // avec un écran « maintenance » pour tous), puis on publie les nouveautés avec on: false et une nouvelle version v :
 // à la reconnexion, chaque joueur voit la liste des nouveautés une fois.
 export const MAINT = {
-  on: false,
+  on: true,
   msg: '🔧 Discolife est en maintenance : la ville se met à jour. Reviens dans quelques minutes, il y a des nouveautés !',
-  v: 'koudmen-1',
+  v: 'meteo-1',
   news: [
-    '🛠️ Nouveau : le koudmen ! Quand tu construis une étape de ta maison, tu peux appeler les voisins à l\'aide pendant 10 min. Chaque voisin qui donne un coup de main te fait économiser 5 % (jusqu\'à -25 %), et il gagne +15 🪙, des points pour la ville et un bon repas.',
-    '🏗️ Les échafaudages suivent l\'âge de la ville : bambou au village, bois à l\'âge colonial, métal à l\'âge moderne. Le chantier est marqué en jaune sur la carte.',
-    '🔧 Corrections : les cadeaux non ouverts ne peuvent plus être effacés, le duel affiche le vrai gain, la voyante voit quand sa vision est utilisée, et la salle ne peut plus se figer sur une erreur.',
-    '🎆 Bonne année 2027 à toute La Maison !',
+    '🌦️ Nouveau : la météo de l\'île ! Beau temps, averses tropicales, arc-en-ciel, houle ou vent fort : le ciel change toutes les 30 à 60 minutes, pour tout le monde en même temps.',
+    '🎣 Sous la pluie, les pêcheurs gagnent +20 %. Après la pluie, les coquillages rapportent un peu plus. Par vent fort, on se fatigue plus vite dehors.',
+    '👵 Mamie Colette a toujours un mot sur le temps qu\'il fait. L\'icône météo est dans l\'horloge : touche-la pour savoir quand reviendra le beau temps.',
+    '🔧 Corrections : le chantier koudmen et l\'envie « coup de main » sont plus fiables, et la ville se charge mieux au démarrage.',
   ],
 };
