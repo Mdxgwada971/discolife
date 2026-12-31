@@ -137,6 +137,27 @@ export const SHOPS = { mode: [-28, -46.5, '👕 Mode Caraïbes'], agence: [-13, 
 export const STANDS = [['accras', '🥟', 'Stand d\'accras', -68, -7.6], ['canne', '🥤', 'Jus de canne', -61, -7.6], ['bokit', '🥪', 'Bokits', -54, -7.6],
   ['coco', '🍨', 'Glaces coco', -62, 90], ['sorbet', '🍧', 'Sorbets', -42, 90], ['poisson', '🐟', 'Poisson grillé', -22, 90]];
 const STAND_PRICE = 3000, STAND_UP = [0, 1500, 2500], STAND_RATE = [0, 4, 6, 8], STAND_CAP = [0, 200, 300, 400];
+// 🍽️ besoins légers (idée « Sims ») : faim (f), énergie (e), moral (m) de 0 à 100, calculés par le serveur à partir du temps passé en ville (jamais hors ligne, jamais envoyés par le client).
+// Baisse douce : ≈ 1 point par minute (100 → ≈ 40 après 1 h sans rien faire). Rien n'est bloquant : seule la paie (villePay) bouge, de −10 % à +10 %.
+export const ND_LOSS = { f: 1, e: .9, m: .9 }; /* points perdus par minute en ville ; +0,5 d'énergie en courant, −0,3 en véhicule */
+export const ND_MIN = 5, ND_STEP = 5000, EAT_DAY = 8, EAT_CD = 60e3, MEAL_STAND = 10, MEAL_SHARE = .7, MEAL_MKT = 6;
+export const ND_MOOD = [[60, 10, '😄', 'En forme'], [30, 0, '🙂', 'Ça va'], [0, -10, '😩', 'Épuisé']]; /* [humeur mini, % de paie, visage, nom] */
+/* repas aux stands des joueurs : [faim, énergie, moral] rendus (10 🪙, 70 % pour le propriétaire dans son plafond du jour, 30 % retirés du jeu) */
+export const ND_STANDS = { accras: [40, 0, 6], canne: [25, 10, 6], bokit: [45, 0, 5], coco: [25, 0, 12], sorbet: [25, 0, 12], poisson: [45, 0, 6] };
+/* étal du marché (-69, -16), tenu par la ville, à tous les âges : plats antillais selon l'âge (6 🪙 retirés du jeu), rend [30, 0, 4] */
+export const ND_MKT = [-69, -16], ND_MKT_GAIN = [30, 0, 4];
+export const ND_MEALS = { 1: ['🥥 un jus de coco frais et des accras', '🍛 un colombo de poulet', '🥪 un bokit au poulet', '🍌 des bananes plantain et un jus de canne'],
+  3: ['🐟 un blaff de poisson', '🍛 un colombo de cabri', '🥘 un court-bouillon et son riz', '🥤 un jus de goyave et des accras'],
+  5: ['🥪 un bokit poulet-crudités', '🍲 un bol de colombo', '🥤 un smoothie goyave-coco', '🐟 un wrap au thon grillé'] };
+const ndMeal = n => pickA(ND_MEALS[n >= 5 ? 5 : n >= 3 ? 3 : 1]);
+/* endroits où se reposer (émote 🪑 s'asseoir) : mêmes positions que les bancs et hamacs de public/ville3d.js ; [x, z, niveau mini, niveau max exclu, 'banc' | 'hamac'] */
+export const ND_REST = [[-27, -11, 1, 99, 'banc'], [-15, -7.5, 1, 3, 'banc'], [-13, -11, 3, 99, 'banc'], [14, 24, 3, 99, 'banc'], [26, 16, 3, 99, 'banc'], [16, 13.5, 3, 99, 'banc'],
+  [-60, 30, 1, 99, 'hamac'], [21, 11, 1, 3, 'hamac'], [-88, 104, 1, 99, 'hamac'], [86.5, 97, 1, 99, 'hamac']];
+/* remontée par minute [énergie, moral] : hamac, banc, assis ailleurs, chez soi (+0,4 d'énergie par étape de la maison) */
+const ND_UP = { hamac: [6, 1.5], banc: [4, 1], sol: [1.5, 0], home: [3, 1] };
+/* pontons privés des maisons de plage d'étape 9 : même rectangle que PIERS dans public/ville3d.js (local (−1,25 ; −16,8) → (1,25 ; −6), tourné comme la maison) */
+const hRot = (h, lx, lz) => { const t = h.rot ?? (h.beach ? Math.PI / 2 : 0), c = Math.cos(t), sn = Math.sin(t); return [h.cx + lx * c + lz * sn, h.cz - lx * sn + lz * c]; };
+const hRect = (h, x0, z0, x1, z1) => { const P = [hRot(h, x0, z0), hRot(h, x1, z0), hRot(h, x0, z1), hRot(h, x1, z1)]; return [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))]; };
 // 5) 🏛️ projets de la ville, financés par les dons de tous
 // 🏛️ Pouvoirs du maire : l'influence se gagne en jouant (services de maire, présence en ville) et se perd si le maire ne joue plus.
 // Plus le maire a gagné d'influence pendant son mandat, plus son rang est haut et plus ses pouvoirs sont grands.
@@ -227,7 +248,7 @@ export const GOALS = [
   ['feed2', '📣', 'Réagir à 2 posts du fil de l\'île', 1, 2, 'coeur', { ok: (h, p, s, d) => !(s.reactDay === d && s.reactN > FEED_REACT_DAY - 2) && (h.V().feed || []).filter(x => x.by !== p.id && !(x.who || []).includes(p.id)).length >= 4 }],
   ['climb', '🌋', 'Grimper au sommet de la Soufrière', 1, 1, 'coeur', { at: [VOLCAN.x, VOLCAN.z], ok: (h, p, s, d) => s.climbD !== d }],
   ['party', '🎶', 'Faire la fête (chez toi ou chez un voisin)', 1, 1, 'coeur', { ok: (h, p, s) => s.house !== undefined && s.house !== null && (s.hl || 0) >= 1 }],
-  ['eat', '🥟', 'Manger à un stand', 2, 1, 'coeur', { ok: (h, p) => Object.values(h.villeEco().stands).some(x => x.o !== p.id && h.profiles[x.o]) }],
+  ['eat', '🥟', 'Manger un bon plat (stand d\'un voisin ou étal du marché)', 1, 1, 'coeur', { at: [ND_MKT[0], ND_MKT[1]], ok: (h, p, s, d) => s.eatDay !== d || (s.eatN || 0) < EAT_DAY - 1 }],
   ['jorel', '🪙', 'Donner 20 🪙 à Jorel (il s\'en souviendra…)', 1, 1, 'filou', { npc: 'jorel', ok: (h, p) => p.coins >= 40 }],
   ['scout', '👀', 'Repérer la porte arrière de l\'épicerie', 2, 1, 'filou', { at: [HEIST.epicerie[0], HEIST.epicerie[1]] }],
   ['scoutb', '🕶️', 'Repérer la porte arrière de la banque', 5, 1, 'filou', { at: [HEIST.banque[0], HEIST.banque[1]] }],
@@ -323,7 +344,7 @@ export function installVille(House) {
       if (S && S.end < now) { v.spont = S = null; v.spontNext = now + (10 + rnd(11)) * 60e3; this.vBcastTown({ t: 'vspont', s: null }); }
       if (!S && now > (v.spontNext || 0)) { const L = SPONT.filter(e => e[4] <= this.cityLv() && e[0] !== v.spontLast); const e = L[rnd(L.length)]; if (!e) return; const w = e[3][rnd(e[3].length)];
         v.spont = S = { k: e[0], e: e[1], n: e[2], x: w[0], z: w[1], w: w[2], end: now + 8 * 60e3, seen: [] }; v.spontLast = e[0]; this.villeNews(`${e[1]} ${e[2]} (${w[2]}) : venez vite !`); this.vBcastTown({ t: 'vspont', s: this.spontView() }); this.save(); }
-      if (S && !S.seen.includes(a.id) && Math.hypot(x - S.x, z - S.z) < 10 && S.seen.length < 40 && prev && Math.hypot(x - prev.x, z - prev.z) < 60) { /* pas de récompense après un « saut » de position */ S.seen.push(a.id); p.coins += 15; this.cityAdd(p, 5); this.vGoal(p, 'event'); this.pushProf(p); this.toast(a.id, `${S.e} ${S.n} : tu es venu ! +15 🪙 · +5 points pour la ville`); this.save(); } },
+      if (S && !S.seen.includes(a.id) && Math.hypot(x - S.x, z - S.z) < 10 && S.seen.length < 40 && prev && Math.hypot(x - prev.x, z - prev.z) < 60) { /* pas de récompense après un « saut » de position */ S.seen.push(a.id); p.coins += 15; this.cityAdd(p, 5); this.vGoal(p, 'event'); this.vNdAdd(p, 0, 0, 20); this.pushProf(p); this.toast(a.id, `${S.e} ${S.n} : tu es venu ! +15 🪙 · +5 points pour la ville`); this.save(); } },
     spontView() { const S = this.world.ville.spont; return S && S.end > Date.now() ? { k: S.k, e: S.e, n: S.n, x: S.x, z: S.z, w: S.w, end: S.end } : null; },
     // 🏗️ niveaux de ville
     city() { const v = this.world.ville; return v.city = v.city || { n: 1, pts: 0, top: {} }; },
@@ -449,8 +470,47 @@ export function installVille(House) {
         else if (k === 'scout' && near(HEIST.epicerie, 5)) this.vGoal(p, k);
         else if (k === 'scoutb' && near(HEIST.banque, 5)) this.vGoal(p, k);
         else if ((k === 'ride' && vk === 'trott') || (k === 'drive' && vk && vk !== 'trott')) { if (prev.v === vk) add(k, Math.min(Math.hypot(x - prev.x, z - prev.z), 40), 25); }
-        else if (k === 'swim' && !vk && !onLand(x, z) && !onLand(prev.x, prev.z) && !(x > 95 && x < 127 && Math.abs(z + 20) < 5)) add(k, Math.min(3.5, (now - prev.t) / 1000), 1); /* hors du ponton ; 3,5 s max entre deux positions (le client en renvoie une toutes les 3 s à l'arrêt) */
+        else if (k === 'swim' && !vk && !onLand(x, z) && !onLand(prev.x, prev.z) && !(x > 95 && x < 127 && Math.abs(z + 20) < 5) && !this.vOnPier(x, z) && !this.vOnPier(prev.x, prev.z)) add(k, Math.min(3.5, (now - prev.t) / 1000), 1); /* hors du ponton ; 3,5 s max entre deux positions (le client en renvoie une toutes les 3 s à l'arrêt) */
       } },
+    vOnPier(x, z) { /* debout sur le ponton privé d'une maison de plage / du lagon d'étape 9 (pas dans l'eau) */
+      const E = this.villeEco(); for (const [i, id] of Object.entries(E.houses || {})) { const h = HOUSES[i], o = this.profiles[id]; if (!h || !o || !(h.beach || h.lagoon) || ((o.vil || {}).hl || 0) !== 9) continue;
+        const r = hRect(h, -1.25, -16.8, 1.25, -6); if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return true; } return false; },
+    // 🍽️ besoins (faim, énergie, moral) : valeurs et heure du dernier calcul dans p.vil.nd ; tout se calcule ici à partir du temps réel passé en ville
+    vNd(p) { const s = this.vilP(p); return s.nd = s.nd || { f: 100, e: 100, m: 100, t: 0 }; },
+    vMood(p) { const N = this.vNd(p), h = Math.round((N.f + N.e + N.m) / 3), T = ND_MOOD.find(t => h >= t[0]) || ND_MOOD[ND_MOOD.length - 1]; return { h, pct: T[1], e: T[2], n: T[3] }; },
+    vNdView(p) { const N = this.vNd(p), M = this.vMood(p), s = this.vilP(p), d = parisDay(); return { f: Math.round(N.f), e: Math.round(N.e), m: Math.round(N.m), mood: M.h, pct: M.pct, face: M.e, name: M.n, rest: N.r || '', meals: s.eatDay === d ? s.eatN || 0 : 0, max: EAT_DAY }; },
+    vNdAdd(p, f, e, m) { const N = this.vNd(p), c = v => Math.max(ND_MIN, Math.min(100, v)); N.f = c(N.f + f); N.e = c(N.e + e); N.m = c(N.m + m); this.vNdSend(p.id, p, true); },
+    vNdSend(id, p, force) { const T = this._ndT = this._ndT || {}, now = Date.now(), V = this.vNdView(p), key = [V.f, V.e, V.m, V.rest].join('|'), o = T[id];
+      if (!force && o && (o.k === key || now - o.t < 8000)) return; T[id] = { k: key, t: now }; this.toUser(id, { t: 'vnd', nd: V }); },
+    vNeeds(a, p, q) { /* appelé à chaque position reçue : au plus ND_STEP (5 s) comptés par appel ; rien à l'arrivée (l'absence ne compte pas) */
+      const N = this.vNd(p), now = q.now, dt = q.enter || !N.t ? 0 : Math.min(ND_STEP, Math.max(0, now - N.t)) / 60e3; if (q.enter && N.t && now - N.t > 15 * 60e3) N.e = Math.min(100, N.e + (now - N.t) / 3.6e6 * 10); /* hors ligne : on ne perd rien et on récupère un peu d'énergie (+10 par heure d'absence, une nuit ≈ +80) */ N.t = now; if (dt <= 0) return this.vNdSend(a.id, p);
+      const s = this.vilP(p), CL = this.cityLv(), { x, z, prev } = q, hi = s.house, hl = s.hl || 0; let rest = '';
+      if (q.trusted && prev) { /* repos compté seulement pour une position de confiance (pas juste après un saut) et immobile */
+        const inH = (X, Z) => hi !== undefined && hi !== null && hl >= 1 && Math.abs(X - (400 + hi * 35)) < 17 && Math.abs(Z - 420) < 17;
+        if (inH(x, z) && inH(prev.x, prev.z)) rest = 'home';
+        else if (q.em === 'sit' && prev.e === 'sit' && x < 380 && Math.hypot(x - prev.x, z - prev.z) < 1.5) { const R = ND_REST.find(r => CL >= r[2] && CL < r[3] && Math.hypot(x - r[0], z - r[1]) < 3); rest = R ? R[4] : 'sol'; } }
+      let f = -ND_LOSS.f, e = -ND_LOSS.e - (q.mv === 2 ? .5 : q.mv === 3 ? -.3 : 0), m = -ND_LOSS.m;
+      if (rest) { const U = ND_UP[rest]; e = U[0] + (rest === 'home' ? Math.min(9, hl) * .4 : 0); if (U[1]) m = U[1]; }
+      { const P0 = this.V().party; if (P0 && P0.end > now && HOUSES[P0.i]) { const h = HOUSES[P0.i], ix = 400 + P0.i * 35; if (Math.hypot(x - h.x, z - h.z) <= 12 || (Math.abs(x - ix) < 17 && Math.abs(z - 420) < 17)) m = Math.max(m, 3); } } /* une fête en cours remonte le moral */
+      const c = v => Math.max(ND_MIN, Math.min(100, v)); N.f = c(N.f + f * dt); N.e = c(N.e + e * dt); N.m = c(N.m + m * dt); N.r = rest;
+      const S = this._ndSv = this._ndSv || {}; if (now - (S[a.id] || 0) > 60000) { S[a.id] = now; this.save(); } this.vNdSend(a.id, p); },
+    vEat(ws, a, p, k) { /* repas : à un stand d'un autre joueur (10 🪙, 70 % pour sa caisse dans son plafond du jour) ou à l'étal du marché tenu par la ville (6 🪙 retirés du jeu) */
+      const s = this.vilP(p), now = Date.now(), d = parisDay(), CL = this.cityLv(); if (s.eatDay !== d) { s.eatDay = d; s.eatN = 0; }
+      const mkt = k === 'marche', st0 = mkt ? null : STANDS.find(x => x[0] === k); if (!mkt && !st0) return;
+      const E = this.villeEco(), st = st0 && E.stands[k], who = mkt ? (CL >= 5 ? '🍽️ Snack du marché' : '🍽️ Étal du marché') : `${st0[1]} ${st0[2]}`;
+      if (!this.vNear(a.id, mkt ? ND_MKT : [st0[3], st0[4]], 5)) return this.villeTo(ws, p, { who, text: 'Approche-toi pour manger.' });
+      if (!mkt && !st) return this.villeTo(ws, p);
+      if (!mkt && st.o === p.id) return this.villeTo(ws, p, { who, text: 'Tu ne peux pas manger à ton propre stand (tu te paierais toi-même 😉). Va goûter chez les voisins ou à l\'étal du marché !' });
+      if (s.eatN >= EAT_DAY) return this.villeTo(ws, p, { who, text: `Tu as déjà pris ${EAT_DAY} repas aujourd'hui : ton ventre dit stop ! 😄 Un banc, un hamac ou ta maison remontent ton énergie gratuitement.` });
+      const price = mkt ? MEAL_MKT : MEAL_STAND; if (p.coins < price) return this.villeTo(ws, p, { who, text: `Il faut ${price} 🪙.` });
+      if (this.limited(a.id, 'eat', EAT_CD)) return this.villeTo(ws, p, { who, text: 'Tu viens de manger, digère un peu (1 min entre deux repas) 😄' });
+      p.coins -= price; s.eatN++; const G = mkt ? ND_MKT_GAIN : ND_STANDS[k]; this.addXP(p, 2); this.vGoal(p, 'eat'); let txt;
+      if (mkt) txt = `Tu te régales : ${ndMeal(CL)} (−${price} 🪙, payés à la ville).`;
+      else { if (st.day !== d) { st.day = d; st.today = 0; } const sh = Math.max(0, Math.min(Math.round(price * MEAL_SHARE), STAND_CAP[st.lvl] - st.today)); st.bank += sh; st.today += sh;
+        if (sh) this.toast(st.o, `${st0[1]} ${p.name} a mangé à ton stand : +${sh} 🪙 dans la caisse !`);
+        txt = `Tu te régales (−${price} 🪙 : ${sh ? `${sh} pour la caisse de ${(this.profiles[st.o] || {}).name || '?'}` : `la caisse de ${(this.profiles[st.o] || {}).name || '?'} a atteint son plafond du jour`}, le reste pour la ville).`; }
+      txt += `\n🍽️ +${G[0]}${G[1] ? ` · ⚡ +${G[1]}` : ''} · 🎉 +${G[2]} · tu cours plus vite pendant 2 minutes (${s.eatN}/${EAT_DAY} repas aujourd'hui).`;
+      this.vNdAdd(p, G[0], G[1], G[2]); this.pushProf(p); this.save(); return this.villeTo(ws, p, { who: mkt ? who : `${st0[1]} Miam !`, text: txt, boost: now + 120000 }); },
     villeNews(text) { return this.vFeed('news', text); }, /* ancien journal de 6 lignes : alias du fil (aucun appel à changer) */
     vFeed(type, text, o = {}) { const v = this.world.ville, now = Date.now(); text = String(text || ''); v.news = v.news || []; v.news.unshift([now, text]); v.news = v.news.slice(0, 6);
       let e = o.e || '📰', txt = text; if (!o.e) { const mm = /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u.exec(text); if (mm) { e = mm[1]; txt = text.slice(mm[0].length); } }
@@ -481,8 +541,8 @@ export function installVille(House) {
       const mairie = { beach: MM.beach, decor: MM.decor, tax: MM.tax, sal: MM.sal, ev: MM.ev ? { k: MM.ev.k, end: MM.ev.end, at: MM.ev.at || null } : null, theme: MM.theme && MM.theme.end > now ? MM.theme : null, boost: MM.boost > now ? MM.boost : 0, mayor: MM.mayor && this.profiles[MM.mayor] ? this.profiles[MM.mayor].name : null, rank: this.mRank(MM),
         ...(isMayor ? { inf: MM.inf, earned: MM.earned, cd: MM.evCd, policyT: MM.policyT || 0, decT: MM.decT || 0, primeT: MM.primeT || 0, boostCd: MM.boostCd || 0, defs: { lv: MAYOR_LV, ranks: M_RANKS, beach: M_BEACH, events: M_EVENTS, decor: M_DECOR, sal: M_SAL_COST, themes: M_THEMES } } : {}) };
       const circuit = { top: ((v.circuit || {}).top || []).map(r => [r[0], r[1], r[2]]), me: s.lapBest || 0 };
-      return { spont: this.spontView(), city: this.cityView(p), race: this.vRaceView(), circuit, mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), feed: (v.feed || []).slice(0, FEED_VIEW).map(P => this.vFeedView(P, p.id)), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: (this.cityLv(), HLEVELS.map((L, q) => { const N = levelOf(-1, q); return N ? [L[0], N[1], N[2], L[3]] : L; })), /* noms selon l'âge, mêmes que les messages du serveur */ hll: HLEVELS.map((L, q) => [L[0], L[1], HLEVELS_B[q], L[3]]), /* bord du lagon : noms de bord de mer, prix normaux */ hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)) },
-        me: { goals: this.vGoalView(p), feed: this.vFeedMe(p), refund1: s.refund1 || 0, refundTxt: s.refundTxt || '', tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car && this.vVip(p), vip: this.vVip(p), garageCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
+      return { spont: this.spontView(), city: this.cityView(p), race: this.vRaceView(), circuit, mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), feed: (v.feed || []).slice(0, FEED_VIEW).map(P => this.vFeedView(P, p.id)), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: (this.cityLv(), HLEVELS.map((L, q) => { const N = levelOf(-1, q); return N ? [L[0], N[1], N[2], L[3]] : L; })), /* noms selon l'âge, mêmes que les messages du serveur */ hll: HLEVELS.map((L, q) => [L[0], L[1], HLEVELS_B[q], L[3]]), /* bord du lagon : noms de bord de mer, prix normaux */ hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)), nd: { rest: ND_REST, mkt: [ND_MKT[0], ND_MKT[1], MEAL_MKT], stand: MEAL_STAND, mood: ND_MOOD, st: ND_STANDS, mg: ND_MKT_GAIN } },
+        me: { nd: this.vNdView(p), goals: this.vGoalView(p), feed: this.vFeedMe(p), refund1: s.refund1 || 0, refundTxt: s.refundTxt || '', tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car && this.vVip(p), vip: this.vVip(p), garageCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
     },
     vGoalView(p) { const G = this.vGoals(p), A = this.vilP(p).asp, cur = A.k && ASPK[A.k] ? A.k : null;
       return { l: G.l.map(([k, n]) => { const g = GOALK[k] || [k, '❔', k, 1, 1, '', null], o = g[6] || {}; return { k, e: g[1], t: g[2], n: Math.min(n, g[4]), max: g[4], asp: g[5], at: o.at || null, npc: o.npc || null }; }), sw: G.sw, all: G.done,
@@ -492,6 +552,7 @@ export function installVille(House) {
     villePay(p, base) { const v = this.V(), mine = v.jobs[p.id], day = parisDay(); const k = mine ? mine.k : null; const M = this.mairie();
       let g = base * (k && v.bonus && v.bonus.day === day && v.bonus.k === k ? 1.5 : 1) * (1 + (M.sal || 0) / 100);
       if (M.ev && M.ev.k === 'happy') g *= 2; else if (M.ev && M.ev.k === 'carnaval') g *= 1.2;
+      g *= 1 + this.vMood(p).pct / 100; /* 🍽️ humeur (moyenne faim / énergie / moral) : de −10 % à +10 % */
       g = Math.round(g);
       if (M.tax) { const t = Math.round(g * M.tax / 100); g -= t; this.cityAdd(p, t, true); } // l'impôt du maire fait grandir la ville (pris sur les salaires)
       return g; },
@@ -514,13 +575,14 @@ export function installVille(House) {
       const jump = !legit && Math.hypot(x - prev.x, z - prev.z) > 35 * Math.max(1, (now - prev.t) / 1000) + 5;
       const jt = jump ? now : (prev ? prev.jt || 0 : 0), trusted = now - jt > 10000;
       P[a.id] = { x, z, r, m: mv, v: vk, e: em, t: now, e0, jt };
+      this.vNeeds(a, p, { now, x, z, prev, mv, em, trusted, enter });
       if (jump) { if (this._laps) delete this._laps[a.id]; if (this._vclimb) delete this._vclimb[a.id]; const RP = R0 && R0.st === 'run' && R0.prog && R0.prog[a.id]; if (RP) { RP.cp = 0; RP.t0 = now; } }
       if (trusted) { this.vLap(a, p, x, z, vk, now); this.vRacePos(a, x, z, vk, now); } this.vRaceTick(now); if (trusted) { this.vSpont(a, p, x, z, now, prev); this.vClimb(a, p, x, z, now); this.vGoalPos(a, p, x, z, vk, now, prev); }
       { const V0 = this.V(); if (V0.jobs[a.id] && V0.jobs[a.id].k === 'maire') { const M = this.mairie(), d = parisDay(); if (M.pres.day !== d) M.pres = { day: d, n: 0, t: now }; if (now - M.pres.t > 5 * 60e3 && M.pres.n < 24) { M.pres.t = now; M.pres.n++; this.mGain(1); this.save(); } } }
       if (trusted) { const M = this.mairie(); if (M.ev && M.ev.end > now && (M.ev.k === 'carnaval' || M.ev.k === 'feu') && !M.ev.seen.includes(a.id) && M.ev.seen.length < 60) { /* 🎉 participer à la fête fait grandir la ville */
           const ok = M.ev.k === 'feu' ? onLand(x, z) : (() => { const [hx, hz] = paradeAt(now - (M.ev.end - 15 * 60e3)); return Math.hypot(x - hx, z - hz) < 25; })();
-          if (ok) { M.ev.seen.push(a.id); this.cityAdd(p, 10); p.coins += 10; this.vGoal(p, 'event'); this.pushProf(p); this.save(); this.toast(a.id, M.ev.k === 'feu' ? '🎆 Tu admires le feu d\'artifice ! +10 🪙 · +10 points pour la ville' : '🎭 Tu danses avec le défilé du carnaval ! +10 🪙 · +10 points pour la ville'); } } }
-      if (trusted) { const M = this.mairie(), at = (M.ev && M.ev.at) || [-74, 103, 'sur la plage']; if (M.ev && M.ev.k === 'concert' && Math.hypot(x - at[0], z - at[1]) < 18 && !M.ev.seen.includes(a.id) && M.ev.seen.length < 40) { M.ev.seen.push(a.id); this.cityAdd(p, 10); p.coins += 20; this.vGoal(p, 'event'); this.pushProf(p); if (M.mayor && M.mayor !== a.id) this.mGain(1); this.save(); this.toast(a.id, `🎤 Tu assistes au concert ${at[2]} ! +20 🪙`); } }
+          if (ok) { M.ev.seen.push(a.id); this.cityAdd(p, 10); p.coins += 10; this.vGoal(p, 'event'); this.vNdAdd(p, 0, 0, 20); this.pushProf(p); this.save(); this.toast(a.id, M.ev.k === 'feu' ? '🎆 Tu admires le feu d\'artifice ! +10 🪙 · +10 points pour la ville' : '🎭 Tu danses avec le défilé du carnaval ! +10 🪙 · +10 points pour la ville'); } } }
+      if (trusted) { const M = this.mairie(), at = (M.ev && M.ev.at) || [-74, 103, 'sur la plage']; if (M.ev && M.ev.k === 'concert' && Math.hypot(x - at[0], z - at[1]) < 18 && !M.ev.seen.includes(a.id) && M.ev.seen.length < 40) { M.ev.seen.push(a.id); this.cityAdd(p, 10); p.coins += 20; this.vGoal(p, 'event'); this.vNdAdd(p, 0, 0, 20); this.pushProf(p); if (M.mayor && M.mayor !== a.id) this.mGain(1); this.save(); this.toast(a.id, `🎤 Tu assistes au concert ${at[2]} ! +20 🪙`); } }
       this.vBcastTown({ t: 'vp', id: a.id, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, r: Math.round(r * 100) / 100, m: mv, v: vk, e: em, j: (this.V().jobs[a.id] || {}).k || '' }, a.id);
       if (enter) { const all = []; for (const [id, q] of Object.entries(P)) if (id !== a.id && now - q.t < 12000) all.push([id, q.x, q.z, q.r, (this.V().jobs[id] || {}).k || '']); this.toUser(a.id, { t: 'vall', l: all }); }
       this.vHeistCheck(a.id); if (enter || now - (prev.st || 0) > 30000) { this.standTick(a.id, enter); P[a.id].st = now; } else P[a.id].st = prev.st;
@@ -532,7 +594,7 @@ export function installVille(House) {
       if (d > VOLCAN.r * .95 && d < VOLCAN.r * 1.6) { C[a.id] = now; return; }
       if (d > 7 || !C[a.id] || now - C[a.id] < 40e3 || now - C[a.id] > 30 * 60e3) return;
       const s = this.vilP(p), day = parisDay(); if (s.climbD === day) return;
-      s.climbD = day; delete C[a.id]; this.cityAdd(p, 10); p.coins += 20; this.vGoal(p, 'climb'); this.pushProf(p); this.save(); this.toast(a.id, '🥾 Tu es au sommet de la Soufrière ! +20 🪙 (une fois par jour)');
+      s.climbD = day; delete C[a.id]; this.cityAdd(p, 10); p.coins += 20; this.vGoal(p, 'climb'); this.vNdAdd(p, 0, 0, 15); this.pushProf(p); this.save(); this.toast(a.id, '🥾 Tu es au sommet de la Soufrière ! +20 🪙 (une fois par jour)');
     },
     vHeistCheck(moverId) {
       const H = this._vheist; if (!H) return; const v = this.V();
@@ -582,6 +644,7 @@ export function installVille(House) {
       if (m.a === 'devreset' && this.env.DEV) { delete this.world.ville.city; this.V(); this.villeBcast(); return; } // test local uniquement
       if (m.a === 'devgoal' && this.env.DEV) { const G = this.vGoals(p); G.l = String(m.l || '').split(',').filter(k => GOALK[k]).slice(0, 3).map(k => [k, 0]); G.done = 0; G.sw = 0; this.save(); return this.villeTo(ws, p); } // test local uniquement : imposer des envies
       if (m.a === 'devcoins' && this.env.DEV) { p.coins += 100000; this.pushProf(p); return this.villeTo(ws, p); } // test local uniquement
+      if (m.a === 'devnd' && this.env.DEV) { const N = this.vNd(p); for (const k of ['f', 'e', 'm']) if (m[k] !== undefined) N[k] = Math.max(0, Math.min(100, +m[k] || 0)); if (m.min) { N.f -= ND_LOSS.f * m.min; N.e -= ND_LOSS.e * m.min; N.m -= ND_LOSS.m * m.min; for (const k of ['f', 'e', 'm']) N[k] = Math.max(ND_MIN, N[k]); } if (m.cdr && this.rate) delete this.rate[a.id + 'eat']; if (m.next) { this.vilP(p).next = 0; this.vilP(p).n = 0; } if (m.reset) { this.vilP(p).eatN = 0; if (this.rate) delete this.rate[a.id + 'eat']; } this.vNdSend(a.id, p, true); this.save(); return this.villeTo(ws, p); } /* test local uniquement : jauges des besoins (valeurs ou n minutes de baisse) */
       if (m.a === 'devfeed' && this.env.DEV) { for (let i = 0; i < Math.min(40, +m.n || 1); i++) this.vFeed('news', `🧪 Nouvelle de test n° ${i + 1}`); this.save(); return this.villeTo(ws, p); } /* test local uniquement : remplir le fil */
       if (m.a === 'leave') { delete this.vPos()[a.id]; this.vBcastTown({ t: 'vleave', id: a.id }); return; }
       if (m.a === 'say') { const text = String(m.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); if (!text || this.limited(a.id, 'vsay', 1500) || !this.vIn(a.id)) return; this.vBcastTown({ t: 'vsay', id: a.id, text }); return; }
@@ -666,7 +729,7 @@ export function installVille(House) {
           if (P.by === p.id) return this.villeTo(ws, p, { who: FN, text: 'Tu ne peux pas réagir à ton propre post 😉' });
           if (P.who.includes(p.id)) return this.villeTo(ws, p, { who: FN, text: 'Tu as déjà réagi à ce post.' });
           const d = parisDay(); if (s.reactDay !== d) { s.reactDay = d; s.reactN = 0; } if (s.reactN >= FEED_REACT_DAY) return this.villeTo(ws, p, { who: FN, text: `Tu as déjà réagi **${FEED_REACT_DAY} fois** aujourd'hui. Reviens demain !` });
-          s.reactN++; P.r[e] = (P.r[e] || 0) + 1; P.who.push(p.id); const au = P.by && this.profiles[P.by];
+          s.reactN++; P.r[e] = (P.r[e] || 0) + 1; P.who.push(p.id); this.vNdAdd(p, 0, 0, 2); const au = P.by && this.profiles[P.by];
           if (au) { const sa = this.vilP(au); sa.fame = (sa.fame || 0) + 1; this.toast(au.id, `${e} ${p.name} a réagi à ton post : +1 📣 notoriété (${sa.fame})`); }
           for (const w of this.sockets()) if (this.att(w).id && this.att(w).id !== p.id) this.send(w, { t: 'vfr', id: P.id, r: P.r });
           this.vGoal(p, 'feed2'); this.save(); return this.villeTo(ws, p); }
@@ -697,15 +760,14 @@ export function installVille(House) {
         case 'paint': { const c = +m.c; if (s.house === undefined || s.house === null || !(c >= 0 && c < HCOL.length)) return; if (p.coins < 150) return this.villeTo(ws, p, { who: '🎨 Peinture', text: 'Il faut 150 🪙 pour repeindre.' });
           p.coins -= 150; s.hc = c; this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p); }
         // ---------------------------------------------------------------- 🥟 stands
+        case 'eat': return this.vEat(ws, a, p, String(m.k || 'marche'));
         case 'stand': { const st0 = STANDS.find(x => x[0] === m.k); if (!st0) return; const E = this.villeEco(), st = E.stands[m.k];
           if (!this.vNear(a.id, [st0[3], st0[4]], 5)) return this.villeTo(ws, p, { who: `${st0[1]} ${st0[2]}`, text: 'Approche-toi du stand.' });
           if (m.op === 'buy') { if (STANDS.indexOf(st0) >= 3 && this.cityLv() < 4) return this.villeTo(ws, p, cityLock(4, 'Les food trucks de la plage')); if (UNLOCK.stand > this.cityLv()) return this.villeTo(ws, p, cityLock(UNLOCK.stand, 'Les stands')); if (st) return this.villeTo(ws, p); if (Object.values(E.stands).some(x => x.o === p.id)) return this.villeTo(ws, p, { who: `${st0[1]} ${st0[2]}`, text: 'Tu as déjà un stand : un par personne, pour laisser sa chance à tout le monde !' });
             if (p.coins < STAND_PRICE) return this.villeTo(ws, p, { who: `${st0[1]} ${st0[2]}`, text: `Ce stand coûte **${STAND_PRICE} 🪙** (tu en as ${p.coins}).` });
             p.coins -= STAND_PRICE; E.stands[m.k] = { o: p.id, lvl: 1, bank: 0, today: 0, day: parisDay(), t: now }; this.villeNews(`${st0[1]} ${p.name} ouvre son stand « ${st0[2]} » !`); this.log('info', p.name, `ouvre le stand ${st0[1]} ${st0[2]} en ville`);
             this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p, { who: `${st0[1]} Ton stand est ouvert !`, text: `Tant que tu es en ville, les clients achètent : **${STAND_RATE[1]} 🪙 par minute** (jusqu'à ${STAND_CAP[1]} 🪙 par jour). Reviens encaisser la caisse ici avec E.` }); }
-          if (m.op === 'eat') { if (!st || st.o === p.id) return this.villeTo(ws, p); if (this.limited(a.id, 'eat', 60000)) return this.villeTo(ws, p, { who: `${st0[1]} ${st0[2]}`, text: 'Tu viens de manger, digère un peu 😄' });
-            if (p.coins < 10) return this.villeTo(ws, p, { who: `${st0[1]} ${st0[2]}`, text: 'Il faut 10 🪙.' }); p.coins -= 10; st.bank += 10; this.addXP(p, 2); this.vGoal(p, 'eat'); this.pushProf(p); this.save();
-            this.toast(st.o, `${st0[1]} ${p.name} a acheté à ton stand : +10 🪙 dans la caisse !`); return this.villeTo(ws, p, { who: `${st0[1]} Miam !`, text: `Tu te régales (-10 🪙, qui vont dans la caisse du stand). ⚡ Pleine d'énergie : tu cours plus vite pendant 2 minutes !`, boost: now + 120000 }); }
+          if (m.op === 'eat') return this.vEat(ws, a, p, m.k); /* repas : voir vEat (besoins) */
           if (!st || st.o !== p.id) return this.villeTo(ws, p);
           this.standTick(p.id);
           if (m.op === 'collect') { const g = Math.floor(st.bank); st.bank -= g; p.coins += g; if (g > 0) this.vGoal(p, 'collect'); this.pushProf(p); this.save(); return this.villeTo(ws, p, { who: `${st0[1]} Caisse`, text: g ? `Tu encaisses **${g} 🪙** !` : 'La caisse est vide pour l\'instant.' }); }
@@ -875,7 +937,7 @@ ${mine ? `${J[mine.k].e} ${J[mine.k].n}` : '🧹 Sans emploi'}${h ? ` · ${HL[1]
         if (n === 'odette') { s.talkQ = { n, good: rnd(2) }; return this.villeTo(ws, p, { who, text: 'Tu n\'aurais pas vu Ti-Mine, mon chat ? Il a encore disparu…', opts: this.cityLv() >= 3 ? ['Chercher dans le parc', 'Chercher près du port'] : ['Chercher près du marché', 'Chercher près du ponton'] }); }
         return;
       }
-      const q = s.talkQ; delete s.talkQ; s.talk[n] = now; s.talkN = (s.talkN || 0) + 1; o = +o; let text = ''; this.vTuto(p, 'talk'); this.vGoal(p, 'talk3'); if (n !== 'jorel') this.vGoal(p, n);
+      const q = s.talkQ; delete s.talkQ; s.talk[n] = now; s.talkN = (s.talkN || 0) + 1; o = +o; let text = ''; this.vTuto(p, 'talk'); this.vNdAdd(p, 0, 0, 8); /* 🎉 discuter remonte le moral */ this.vGoal(p, 'talk3'); if (n !== 'jorel') this.vGoal(p, n);
       if (n === 'jorel') {
         if (o !== 0) text = '« Pas deux fois, lui. » Jorel hausse les épaules et s\'en va.';
         else if (p.coins < 20) text = 'T\'as même pas 20 🪙 ? Laisse tomber…';
