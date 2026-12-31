@@ -139,7 +139,7 @@ export default {
     }
     if (p === '/api/ville') { // niveau de la ville et bilan du nouveau départ (chiffres seulement, aucun nom) : vérification par la maintenance
       const stub = env.HOUSE.get(env.HOUSE.idFromName('la-maison'));
-      return new Response(await (await stub.fetch('https://do/ville')).text(), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+      try { const r = await stub.fetch('https://do/ville'); return new Response(await r.text(), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }); } catch (e) { return new Response(JSON.stringify({ error: String(e && e.message || e) }), { headers: { 'content-type': 'application/json' } }); }
     }
     if (p === '/api/setup') {
       const stub = env.HOUSE.get(env.HOUSE.idFromName('la-maison'));

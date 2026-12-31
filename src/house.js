@@ -273,7 +273,7 @@ export class House extends DurableObject {
       const ok = await this.shareImage(p, await req.blob(), (qs.get('c') || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 100)); if (ok) this.log('info', p.name, 'partage un moment sur Discord 📸');
       return Response.json({ ok }); }
     if (path === '/bugs') return Response.json(this.bugsView());
-    if (path === '/ville' && this.cityPublic) return Response.json(this.cityPublic());
+    if (path === '/ville') { try { return Response.json(this.cityPublic ? this.cityPublic() : { error: 'cityPublic absent' }); } catch (e) { return Response.json({ error: String(e && e.message || e) }); } }
     if (path === '/gw') { const S = this.srv(); return Response.json({ alive: !!this.gwAlive(), ready: !!S.ready }); }
     const u = JSON.parse(req.headers.get('x-user'));
     const pair = new WebSocketPair();
