@@ -190,8 +190,8 @@ export const ageOf = n => AGES.filter(a => n >= a[0]).pop();
 export const CITY = [[0, '🛖', 'Village', 'Âge des cases : mairie (case commune), ponton des pêcheurs, ajoupa du Ti Kafé, tente médicale, poste de garde, chemins de terre et torches.'],
   [3000, '🏘️', 'Bourg', 'Épicerie, port et entrepôts, stands du marché.'],
   [8000, '🏛️', 'Petite ville', 'ÂGE COLONIAL : mairie en pierre, place pavée, rues pavées et réverbères, commissariat, parc, Mode Caraïbes, agence immobilière, statue dorée. Plus de maisons de plage.'],
-  [16000, '🚗', 'Ville motorisée', 'Premières voitures : garage, station-service, concession (scooter, moto, citadine, berline), food trucks sur la plage. Les voisins s\'installent.'],
-  [28000, '🏦', 'Ville commerçante', 'ÂGE MODERNE : bitume et marquages, lampadaires, panneaux et abribus, conteneurs et grue au port, banque, stade, van, kiosque à musique.'],
+  [16000, '🚗', 'Ville motorisée', 'Premières voitures : garage, station-service à l\'ancienne (pompes à globe), concession (scooter, moto, citadine, berline), étals en bois sur la plage. Les voisins s\'installent.'],
+  [28000, '🏦', 'Ville commerçante', 'ÂGE MODERNE : bitume et marquages, lampadaires, panneaux et abribus, conteneurs et grue au port, banque, stade, van, kiosque à musique, station-service moderne, food trucks, voitures de police, villas des voisins.'],
   [45000, '🏥', 'Ville moderne', 'Hôpital (la tente médicale disparaît), sentier balisé de la Soufrière, SUV et pick-up.'],
   [70000, '🏖️', 'Station balnéaire', 'ÂGE D\'OR : plage aménagée, grande roue, piscine municipale, les 6 maisons de plage.'],
   [100000, '🏁', 'Grande ville', 'Circuit des Alizés et ses courses, sportive et supercar, feu d\'artifice chaque soir.']];

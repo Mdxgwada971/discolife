@@ -10,10 +10,12 @@ import { ISLANDS, BRIDGES, onLand, inPoly, LOTS, CURVES, VOLCAN, CIRCUIT_OFF, lo
 // modèles fabriqués avec Blender (tools/blender/build_models.py) ; si l'un manque, le jeu garde ses formes simples
 async function loadModels() { const L = new GLTFLoader(), out = {}; const one = k => new Promise(res => { const t = setTimeout(() => res(null), 8000); L.load(`./models/${k}.glb`, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
   const PCQ = !(('ontouchstart' in window) || navigator.maxTouchPoints > 0); // PC d'abord : modèles détaillés ; téléphones : versions allégées
-  const keys = ['human', 'palm', 'car', 'trees', 'houses', 'village', 'port', 'landmarks', 'town', 'modern', 'life', 'meteo'], files = { human: PCQ ? 'human_hd' : 'human', trees: PCQ ? 'trees_hd' : 'trees', ...(PCQ ? {} : { village: 'village_lite', port: 'port_lite', landmarks: 'landmarks_lite', town: 'town_lite', modern: 'modern_lite', life: 'life_lite', meteo: 'meteo_lite' }) }; /* téléphones : modèles allégés (tools/blender/lite.py) */ const res = await Promise.all(keys.map(k => one(files[k] || k).then(g => g || (files[k] ? one(k) : null)))); keys.forEach((k, i) => out[k] = res[i]);
+  const keys = ['human', 'palm', 'car', 'trees', 'houses', 'village', 'port', 'landmarks', 'town', 'modern', 'life', 'meteo', 'port_ages', 'eclairage', 'fetes'], files = { human: PCQ ? 'human_hd' : 'human', trees: PCQ ? 'trees_hd' : 'trees', ...(PCQ ? {} : { village: 'village_lite', port: 'port_lite', landmarks: 'landmarks_lite', town: 'town_lite', modern: 'modern_lite', life: 'life_lite', meteo: 'meteo_lite', port_ages: 'port_ages_lite', eclairage: 'eclairage_lite', fetes: 'fetes_lite' }) }; /* téléphones : modèles allégés (tools/blender/lite.py) */ const res = await Promise.all(keys.map(k => one(files[k] || k).then(g => g || (files[k] ? one(k) : null)))); keys.forEach((k, i) => out[k] = res[i]);
   // les véhicules se chargent ensuite en arrière-plan (la ville s'ouvre plus vite, surtout sur téléphone)
   out.vehReady = Promise.all(VKINDS.map(k => one('veh_' + k).then(g => { out['veh_' + k] = g; }))); return out; }
 const VKINDS = ['trott', 'scoot', 'moto', 'citadine', 'berline', 'van', 'suv', 'pickup', 'sportive', 'supercar'];
+const VEH_LV0 = { trott: 1, scoot: 4, moto: 4, citadine: 4, berline: 4, car: 4, van: 5, suv: 6, pickup: 6, sportive: 8, supercar: 8 }; /* copie de UNLOCK.veh (src/ville.js), remplacée par VS.city.unlock.veh dès que le serveur l'envoie */
+let VEH_LV = VEH_LV0; const vehLv = k => VEH_LV[k] || 1; const vehAt = (n, L) => L.filter(k => vehLv(k) <= n); /* voitures du décor et de la circulation : seulement les modèles débloqués au niveau */
 
 const SPOTS = { mairie: [-20, -16.5, '🏛️ Mairie'], commissariat: [28, -18.5, '👮 Commissariat'], hopital: [-20, 23.5, '🏥 Hôpital'], banque: [13, -18.5, '🏦 Banque'],
   epicerie: [-66, -19.5, '🛒 Épicerie'], garage: [13, -57.5, '🔧 Garage'], concession: [28, -57.5, '🚗 Concession'], ponton: [121, -20, '🎣 Ponton'],
@@ -262,8 +264,10 @@ export async function createVille(api) {
     for (let q = -w / 2 + .5; q < w / 2; q += 1) { box(x + q, .35, z + d / 2 + .02, .07, h - .35, .04, '#6b4a2c'); box(x + q, .35, z - d / 2 - .02, .07, h - .35, .04, '#6b4a2c'); }
     gable(x, h, z, w + 1.2, d + 1.2, o.rh || 1.9, '#c9a35a'); box(x, 0, z + d / 2 + .04, 1.1, 2, .08, '#4a3020'); for (const sx of [-1, 1]) box(x + sx * w * .28, 1.2, z + d / 2 + .05, .8, .7, .06, '#3a2a1a');
     solid(x, z, w + .4, d + .4); mapR(x, z, w, d, '#c9a06a'); if (o.label) LABELS.push([x, z, o.label]); }
-  function torch(x, z) { if (gModel('village', 'torche', x, z)) { solid(x, z, .3, .3); return; } cyl(x, 0, z, .07, 1.9, '#5a3a24', 1); box(x, 1.85, z, .3, .12, .3, '#3a2a1a'); glowBox(x, 1.95, z, .2, .38, .2, '#ff9a2e'); solid(x, z, .3, .3); }
-  function oldLamp(x, z) { cyl(x, 0, z, .09, 3.5, '#1f3b2c', 1); box(x, 3.45, z, .56, .12, .56, '#1f3b2c'); glowBox(x, 3.57, z, .4, .45, .4, '#ffcf7a'); roof4(x, 4.02, z, .7, .7, .35, '#1f3b2c'); solid(x, z, .3, .3); }
+  /* 💡 éclairage par âge (tools/blender/eclairage.py) : flammes (1–2), fonte (3–4), LED (5–6), dorures (7–8) ; formes codées en repli si le modèle manque. lit = ajouter un halo au sol (LAMPS) */
+  const EOK = n => !!(MODELS.eclairage && MODELS.eclairage.scene.getObjectByName(n));
+  function torch(x, z, lit) { if (lit) litAt(x, z, 'f'); if (gModel('eclairage', 'torche_bambou', x, z) || gModel('village', 'torche', x, z)) { solid(x, z, .3, .3); return; } cyl(x, 0, z, .07, 1.9, '#5a3a24', 1); box(x, 1.85, z, .3, .12, .3, '#3a2a1a'); glowBox(x, 1.95, z, .2, .38, .2, '#ff9a2e'); solid(x, z, .3, .3); }
+  function oldLamp(x, z) { litAt(x, z, 'c'); if (gModel('eclairage', 'reverbere_fonte', x, z)) { solid(x, z, .3, .3); return; } cyl(x, 0, z, .09, 3.5, '#1f3b2c', 1); box(x, 3.45, z, .56, .12, .56, '#1f3b2c'); glowBox(x, 3.57, z, .4, .45, .4, '#ffcf7a'); roof4(x, 4.02, z, .7, .7, .35, '#1f3b2c'); solid(x, z, .3, .3); }
   function tent(x, z, w, d, label) { if (gModel('village', 'tente', x, z)) { solid(x, z, w * .9, d * .9); mapR(x, z, w, d, '#ffffff'); if (label) LABELS.push([x, z, label]); return; } roof4(x, 0, z, w, d, 3.4, '#f2f2ee'); box(x, 0, z, w * .5, .08, d * .5, '#d9d4c8'); const fz = z + d / 2 + .5;
     cyl(x + w / 2 - .3, 0, fz, .05, 2.7, '#8a8f99', 1); box(x + w / 2 - .3, 1.9, fz, 1, .8, .04, '#ffffff'); box(x + w / 2 - .3, 1.9, fz + .03, .5, .14, .02, '#e53945'); box(x + w / 2 - .3, 1.9, fz + .03, .14, .5, .02, '#e53945');
     box(x - .8, 0, z, .9, .5, 2, '#c7ccd6'); solid(x, z, w * .9, d * .9); mapR(x, z, w, d, '#ffffff'); if (label) LABELS.push([x, z, label]); }
@@ -291,12 +295,16 @@ export async function createVille(api) {
   TREES.push = function (...e) { for (const x of e) if (x && typeof x === 'object' && x.lv === undefined) x.lv = LV; return Array.prototype.push.apply(this, e); }; /* chaque arbre garde le niveau de ville où il apparaît (parc, jardinières…) */
   function tree(x, z, s = 1, kind) { if (RESERVE.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3])) return; const r = R(); TREES.push([x, z, s, kind || (r < .5 ? 'mango' : r < .75 ? 'flamboyant' : 'breadfruit'), R() * 6.28]); solid(x, z, .6, .6); }
   function treeOld(x, z, s = 1) { cyl(x, 0, z, .25 * s, 2.2 * s, '#6b4420'); ball(x, 3 * s, z, 1.6 * s, R() < .5 ? '#3f9e45' : '#4fb04f', .85); ball(x + .7 * s, 2.6 * s, z + .3 * s, 1 * s, '#3a8f40'); }
-  function lamp(x, z) { cyl(x, 0, z, .09, 4.2, '#2b2f3a', 1); box(x, 4.1, z, .9, .12, .2, '#2b2f3a'); glowBox(x + .35, 3.9, z, .4, .2, .3, '#fff1c2'); LAMPS.push([x + .35, z]); solid(x, z, .3, .3); }
+  function lamp(x, z, r = 0, dbl) { /* lampadaire LED (5–6, tête tournée vers la rue par r, double crosse sur les avenues) puis lampadaire doré (7+) au même pied ; r : rotation Y, le +x local du modèle vise la chaussée */
+    if (EOK('lampadaire_rue') && EOK('lampadaire_or')) { const L0 = LV; solid(x, z, .3, .3); LV = L0 < 7 ? L0 * 10 + 7 : L0; gModel('eclairage', dbl ? 'lampadaire_double' : 'lampadaire_rue', x, z, r); litAt(dbl ? x : x + .38 * Math.cos(r), dbl ? z : z - .38 * Math.sin(r), 'm');
+      LV = Math.max(L0, 7); gModel('eclairage', 'lampadaire_or', x, z, r); litAt(x, z, 'o'); LV = L0; return; }
+    cyl(x, 0, z, .09, 4.2, '#2b2f3a', 1); box(x, 4.1, z, .9, .12, .2, '#2b2f3a'); glowBox(x + .35, 3.9, z, .4, .2, .3, '#fff1c2'); litAt(x + .35, z, 'm'); solid(x, z, .3, .3); }
   const shadeHex = (h, f) => '#' + new THREE.Color(h).multiplyScalar(f).getHexString();
-  const LAMPS = []; const CAR_PARK = ['#e53945', '#3b7bff', '#ffffff', '#3bd16f', '#ffd84a', '#1b1b2e', '#c0c0c0', '#ff8a3d'];
+  const LAMPS = []; /* halos au sol : [x, z, niveau LV de la lampe, famille f flamme | c colonial | m moderne | o or] */ function litAt(x, z, k) { LAMPS.push([x, z, LV, k]); } const CAR_PARK =['#e53945', '#3b7bff', '#ffffff', '#3bd16f', '#ffd84a', '#1b1b2e', '#c0c0c0', '#ff8a3d'];
   const PARKED = []; // voitures garées dessinées avec l'ancien modèle en attendant le chargement des nouveaux
   function car(x, z, col, ry = 0, y = 0, model) { // voiture garée (décor)
-    const PM = ['citadine', 'berline', 'suv', 'pickup', 'van']; const mname = model || PM[Math.floor(R() * PM.length)]; const src = MODELS['veh_' + mname] || MODELS.car;
+    const lv0 = LV >= 10 ? Math.floor(LV / 10) : LV > 0 ? LV : 1, PM = vehAt(lv0, ['citadine', 'berline', 'suv', 'pickup', 'van']), rr = model ? 0 : R(); if (!model && !PM.length) return; /* modèle débloqué dès le premier niveau où la voiture se voit (pas de SUV garé à l'âge colonial) */
+    const mname = model || PM[Math.floor(rr * PM.length)]; const src = MODELS['veh_' + mname] || MODELS.car;
     if (src && !NOSOLID) { const c = src.scene.clone(true); const pm = new THREE.MeshStandardMaterial({ color: col, roughness: .35, metalness: .25 }); c.traverse(n => { if (n.isMesh) { if (n.material.name === 'paint') n.material = pm; n.castShadow = true; } }); c.position.set(x, y + .15 * (y > 0 ? 0 : 1) * 0, z); c.rotation.y = ry + Math.PI / 2; scene.add(c); if (!MODELS['veh_' + mname]) PARKED.push({ c, mname, pm }); const cc = Math.cos(ry), ss = Math.sin(ry); COLL.push([x - (Math.abs(cc) * 4.3 + Math.abs(ss) * 2) / 2, z - (Math.abs(ss) * 4.3 + Math.abs(cc) * 2) / 2, x + (Math.abs(cc) * 4.3 + Math.abs(ss) * 2) / 2, z + (Math.abs(ss) * 4.3 + Math.abs(cc) * 2) / 2]); return; }
     const c = Math.cos(ry), s = Math.sin(ry); const P = (dx, dz) => [x + dx * c + dz * s, z - dx * s + dz * c];
     let [a, b] = P(0, 0); box(a, y + .35, b, 4.2, .75, 1.9, col, ry); [a, b] = P(-.3, 0); box(a, y + 1.1, b, 2.3, .65, 1.7, '#bfe6ff', ry);
@@ -349,7 +357,9 @@ export async function createVille(api) {
   const mairieM = !!(MODELS.village && MODELS.village.scene.getObjectByName('case_commune')); hut(-20, -24, 14, 9, { model: 'case_commune', h: 3.4, rh: 2.6, col: '#a87443', label: '🏛️ Mairie (case commune)' }); if (mairieM) sign('MAIRIE', -20, 3.45, -19.31, 2.5, .58, 0, '#efe0b8', '#3a2a1a'); else sign('MAIRIE', -20, 3.05, -19.35, 4.2, .75, 0, '#efe0b8', '#3a2a1a'); /* sur le panneau sculpté du modèle Blender */
   if (!mairieM) { cyl(-11, 0, -18.5, .06, 6, '#6b4a2c', 1); box(-10.55, 5.1, -18.5, .3, .6, .04, '#2f4fb3'); box(-10.25, 5.1, -18.5, .3, .6, .04, '#ffffff'); box(-9.95, 5.1, -18.5, .3, .6, .04, '#e53945'); } /* drapeau */
   if (gModel('village', 'puits', -20, -8)) solid(-20, -8, 2.8, 2.8); else { cyl(-20, 0, -8, 1.3, .9, '#8d8880'); cyl(-20, .9, -8, 1.1, .05, '#2a5a7a'); for (const sx of [-1, 1]) box(-20 + sx * 1.1, .9, -8, .12, 1.9, .12, '#6b4a2c'); gable(-20, 2.7, -8, 2.8, 1.6, .7, '#c9a35a'); solid(-20, -8, 2.8, 2.8); } /* puits */
-  for (const [x, z] of [[-33, -7], [-7, -7], [-33, -31], [-7, -31], [-58, -16], [-48, -16], [101, -17.5], [101, -22.5]]) torch(x, z);
+  for (const [x, z] of [[-33, -7], [-7, -7], [-33, -31], [-7, -31], [-58, -16], [-48, -16], [101, -17.5], [101, -22.5]]) torch(x, z, true);
+  if (gModel('eclairage', 'feu_de_camp', -27, -13, .4, {}, .16)) { solid(-27, -13, 2, 2); litAt(-27, -13, 'F'); } /* feu de camp de la place du village */
+  for (const [x, z] of [[12, 12], [28, 28], [12, 28], [-67, 14], [-53, 27], [-67, 27], [12, -11]]) { const r = ((x * 7 + z) % 3) * .35 - .35, lx = x + 2 * Math.cos(r) + 3.4 * Math.sin(r), lz = z - 2 * Math.sin(r) + 3.4 * Math.cos(r); if (gModel('eclairage', 'lanterne_suspendue', lx, lz, r)) { solid(lx, lz, .3, .3); litAt(lx + .6 * Math.cos(r), lz - .6 * Math.sin(r), 'f'); } } /* calebasse à huile sur perche devant chaque case */
   for (const [x, z] of [[12, 12], [28, 28], [12, 28], [-67, 14], [-53, 27], [-67, 27], [12, -11]]) hut(x, z, 5.5, 4.5, { model: Math.abs(x + z) % 2 ? 'case2' : 'case', rot: ((x * 7 + z) % 3) * .35 - .35, col: ['#9b6a3f', '#8a5a33', '#a87443'][Math.abs(x + z) % 3] }); /* cases des habitants */
   gModel('village', 'charrette', -61, -13.5, .5); gModel('village', 'charrette', -14, -12, -.9);
   const gardeM = !!(MODELS.village && MODELS.village.scene.getObjectByName('poste_garde')); hut(28, -23, 6, 5, { model: 'poste_garde', label: '👮 Poste de garde' }); if (gardeM) sign('POLICE', 27.4, 2.75, -20.34, 1.4, .38, 0, '#2c4fa3', '#ffffff'); else sign('POLICE', 28, 2.45, -20.35, 2.6, .55, 0, '#2c4fa3', '#ffffff');
@@ -380,7 +390,7 @@ export async function createVille(api) {
   LV = 3; /* commissariat */
   building({ x: 28, z: -25, w: 10, d: 10, h: 6.5, col: '#f2f5fa', floors: 2, model: ['town', 'commissariat'], sign: ['POLICE', '#2c4fa3', '#ffffff'], tint: { wall: '#f2f5fa' }, label: '👮 Commissariat', mapCol: '#bcd3ff', win: 'sew' });
     if (!TM('commissariat')) { box(28, 4.6, -19.95, 10, .9, .1, '#2c4fa3'); sign('POLICE', 28, 5.05, -19.85, 5, .8, 0, '#2c4fa3', '#ffffff'); glowBox(26.6, 6.9, -21, .8, .3, .5, '#ff3b3b'); glowBox(29.4, 6.9, -21, .8, .3, .5, '#3b7bff'); }
-  LV = 4; car(24, -12.5, '#f4f7ff', 0); car(31.5, -12.5, '#f4f7ff', 0); box(24, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3'); box(31.5, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3'); LV = 3;
+  LV = 5; car(24, -12.5, '#f4f7ff', 0, 0, 'berline'); car(31.5, -12.5, '#f4f7ff', 0, 0, 'berline'); box(24, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3'); box(31.5, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3'); LV = 3; /* voitures de police modernes : âge moderne seulement (pas de modèle ancien) */
   LV = 1;
   tree(8, -10); palm(17, -9);
 
@@ -409,7 +419,7 @@ export async function createVille(api) {
   building({ x: -20, z: 16, w: 22, d: 12, h: 10.5, col: '#f6f8fb', floors: 3, model: ['town', 'hopital'], sign: ['HÔPITAL', '#ffffff', '#c0283a'], tint: { wall: '#f6f8fb' }, label: '🏥 Hôpital', mapCol: '#ffd1d6', win: 'sewn' });
     if (!TM('hopital')) { box(-20, 0, 23, 8, .2, 3, '#e3e7ee'); box(-20, 3, 23.6, 8, .25, 3.4, '#ffffff'); for (const dx of [-3.7, 3.7]) cyl(-20 + dx, 0, 25, .12, 3, '#cfd6e0'); }
     if (!TM('hopital')) { box(-20, 8.2, 22.04, 1, 3, .1, '#e53945'); box(-20, 9.2, 22.05, 3, 1, .1, '#e53945'); sign('HÔPITAL', -20, 6.7, 22.08, 6, .9, 0, '#ffffff', '#c0283a'); }
-  car(-30, 27, '#ffffff', 0); box(-30, 1.6, 27, 1, .2, 1.4, '#e53945'); tree(-9, 28); tree(-31, 9); tree(-9, 9);
+  car(-30, 27, '#ffffff', 0, 0, 'van'); box(-30, 1.6, 27, 1, .2, 1.4, '#e53945'); tree(-9, 28); tree(-31, 9); tree(-9, 9);
 
   LV = 4; /* garage + concession */
   // ---------------------------------------------------------------- garage + concession (2,0)
@@ -418,15 +428,28 @@ export async function createVille(api) {
   for (let i = 0; i < 4; i++) add('op', UNIT.cyl, 6 + i * .3, .3 + i * .55, -57.5, .9, .32, .9, '#151515', 0, 0, 0); solid(6.5, -57.5, 1.4, 1.4); car(15, -54.5, '#ffd84a', 0.2);
   building({ x: 28, z: -64, w: 10, d: 10, h: 5, col: '#dfe9f2', floors: 1, model: ['town', 'concession'], sign: ['AUTO CARAÏBES', '#1b1b2e', '#ffd84a'], tint: { wall: '#dfe9f2' }, label: '🚗 Concession', mapCol: '#cfe2f2', win: 'ew' });
     if (!TM('concession')) { glowBox(28, .2, -58.97, 9.4, 4.2, .1, '#9ccbe8'); sign('AUTO CARAÏBES', 28, 5.4, -58.8, 7, .8, 0, '#1b1b2e', '#ffd84a'); }
-  car(24.5, -54, '#e53945', 0.5, 0, 'sportive'); car(31.5, -54, '#3b7bff', -0.5, 0, 'suv'); car(28, -50, '#ffd84a', 1.57, 0, 'citadine'); palm(7, -48); palm(33, -72);
+  { const SR = ['citadine', 'berline', 'moto', 'van', 'suv', 'pickup', 'sportive', 'supercar'], SHOW = n => { const L = vehAt(n, SR).sort((a, b) => vehLv(b) - vehLv(a)); return [L[0], L[1] || L[0], L[2] || L[1] || L[0]]; }; let a = 4; /* vitrine de la concession : les 3 derniers véhicules débloqués, une vitrine par tranche de niveaux */
+    for (let n = 5; n <= 9; n++) if (n === 9 || SHOW(n).join() !== SHOW(a).join()) { const M = SHOW(a); LV = n === 9 ? a : a * 10 + n; car(24.5, -54, '#e53945', 0.5, 0, M[0]); car(31.5, -54, '#3b7bff', -0.5, 0, M[1]); car(28, -50, '#ffd84a', 1.57, 0, M[2]); a = n; } LV = 4; }
+  palm(7, -48); palm(33, -72);
 
   LV = 2; /* port */
   // ---------------------------------------------------------------- port (3,1) + docks + ponton
+  /* port par âge (tools/blender/port_ages.py) : cases (niv. 2), colonial (3–4), moderne (5–6), âge d'or (7–8) ; ancien port.glb en repli */
+  const PA = n => !!(MODELS.port_ages && MODELS.port_ages.scene.getObjectByName(n)), PAOK = PA('entrepot_cases') && PA('quai_cases') && PA('levage_cases') && PA('cargo_cases') && PA('bureau_cases');
+  const PAGES = [['cases', 23], ['colonial', 35], ['moderne', 57], ['or', 7]];
+  if (PAOK) { for (const [x, col, lab, mc] of [[54, '#c96a3b', '📦 Entrepôt', '#e0a07c'], [67, '#3b8bd9', '📦 Entrepôt 2', '#9cc5ee']]) for (const [a, t] of PAGES) { LV = t; building({ x, z: -25, w: 11, d: 12, h: 7, col, floors: 1, model: ['port_ages', 'entrepot_' + a], tint: a === 'moderne' || a === 'or' ? { wall: col } : {}, label: lab, mapCol: mc }); }
+    LV = 57; sign('ENTREPÔT 1', 54, 5.8, -18.9, 5, .8, 0, '#c96a3b', '#ffffff');
+    for (const [a, t] of PAGES) { LV = t; gModel('port_ages', 'quai_' + a, 95, -20, 0, {}, .15); }
+    LV = 2; mapR(95, -20, 18, 34, '#c4c9d2'); }
+  else {
   building({ x: 54, z: -25, w: 11, d: 12, h: 7, col: '#c96a3b', floors: 1, model: ['port', 'entrepot'], tint: { wall: '#c96a3b' }, label: '📦 Entrepôt', mapCol: '#e0a07c', win: 'ew', roof: 'gable', roofCol: '#7d8597', rh: 1.6 });
   box(54, 0, -18.95, 6, 5, .1, '#5a3a24'); sign('ENTREPÔT 1', 54, 5.8, -18.9, 5, .8, 0, '#c96a3b', '#ffffff');
   building({ x: 67, z: -25, w: 11, d: 12, h: 7, col: '#3b8bd9', floors: 1, model: ['port', 'entrepot'], tint: { wall: '#3b8bd9' }, label: '📦 Entrepôt 2', mapCol: '#9cc5ee', win: 'ew', roof: 'gable', roofCol: '#7d8597', rh: 1.6 });
-  for (let i = 0; i < 9; i++) { const x = 50 + (i % 3) * 6.5, z = -12 + Math.floor(i / 3) * .0; }
-  box(95, -.6, -20, 18, .75, 34, '#a7adb8'); mapR(95, -20, 18, 34, '#c4c9d2'); // quai
+  box(95, -.6, -20, 18, .75, 34, '#a7adb8'); mapR(95, -20, 18, 34, '#c4c9d2'); } // quai
+  if (PAOK) { /* marchandises (4 lots à la place des 4 rangées de conteneurs) et engin de levage (bras vers la mer, +x) de chaque âge ; bittes et défenses font partie des quais */
+    for (const [a, t] of PAGES) { LV = t; for (let c = 0; c < 4; c++) { const z = -33 + c * 6.6; if (gModel('port_ages', 'cargo_' + a, 91.7, z, c % 2 ? Math.PI : 0, {}, .15)) solid(91.7, z, 7.8, 6.2); }
+      if (gModel('port_ages', 'levage_' + a, 99, -9, Math.PI / 2, {}, .15)) solid(99, -9, 3.6, 3.6); } }
+  else {
   LV = 5; /* conteneurs et grue : âge moderne */
   function container(x, y, z, col, ry = 0) { if (gModel('port', 'conteneur', x, z, ry, { paint: col }, y)) return; box(x, y, z, 2.4, 2.5, 6, col, ry); for (let q = -2.6; q <= 2.6; q += .52) box(x + (ry ? q : 1.22), y + .1, z + (ry ? 1.22 : q), ry ? .12 : .06, 2.3, ry ? .06 : .12, shadeHex(col, .78), 0); box(x, y + 2.5, z, 2.45, .06, 6.05, shadeHex(col, 1.12), ry); }
   const CC = ['#c0392b', '#2e6fb7', '#e2a32b', '#2f9e5f', '#d96b2b', '#7d8597'];
@@ -435,17 +458,26 @@ export async function createVille(api) {
   if (!gModel('port', 'grue', 99, -9, Math.PI / 2, {}, .15)) {
   for (const dx of [-1.6, 1.6]) for (const dz of [-1.6, 1.6]) { box(99 + dx, .15, -9 + dz, .3, 13, .3, '#f0a020'); } for (let y = 2; y < 13; y += 2.2) { box(99, .15 + y, -10.6, 3.5, .15, .15, '#f0a020'); box(99, .15 + y, -7.4, 3.5, .15, .15, '#f0a020'); box(97.4, .15 + y, -9, .15, .15, 3.5, '#f0a020'); box(100.6, .15 + y, -9, .15, .15, 3.5, '#f0a020'); }
   box(99, 13.1, -9, 3.8, .6, 3.8, '#f0a020'); box(105, 13.7, -9, 15, .5, .8, '#f0a020'); box(95, 13.7, -9, 5, .5, .8, '#f0a020'); box(93.5, 12.4, -9, 2, 1.4, 1.6, '#7d8597'); box(99.6, 13.7, -9, 2.2, 1.8, 2, '#f4f4f4'); glowBox(100.75, 14.4, -9, .05, .7, 1.4, '#9ccbe8'); box(108, 9, -9, .06, 4.7, .06, '#333'); box(108, 8.6, -9, .8, .4, .8, '#333'); solid(99, -9, 3.6, 3.6); }
-  for (let z = -36; z <= -4; z += 4) cyl(103.6, .15, z, .25, .5, '#3a3a3a'); for (let i = 0; i < 6; i++) { box(96 + (i % 3) * 1.4, .15, -2.5 - Math.floor(i / 3) * 1.4, 1.1, .2, 1.1, '#a8743f'); box(96 + (i % 3) * 1.4, .35, -2.5 - Math.floor(i / 3) * 1.4, 1, .8, 1, ['#d9b48a', '#c89c6a'][i % 2]); } solid(97.4, -3.2, 4.4, 3);
+  for (let z = -36; z <= -4; z += 4) cyl(103.6, .15, z, .25, .5, '#3a3a3a'); for (let i = 0; i < 6; i++) { box(96 + (i % 3) * 1.4, .15, -2.5 - Math.floor(i / 3) * 1.4, 1.1, .2, 1.1, '#a8743f'); box(96 + (i % 3) * 1.4, .35, -2.5 - Math.floor(i / 3) * 1.4, 1, .8, 1, ['#d9b48a', '#c89c6a'][i % 2]); } solid(97.4, -3.2, 4.4, 3); }
   LV = 4;
   // camion de livraison
   { const x = 60, z = -11; box(x, .5, z, 2.4, 2.6, 5.5, '#ffffff'); box(x, .5, z + 3.6, 2.3, 1.8, 1.8, '#e53945'); glowBox(x, 1.6, z + 4.51, 2, .7, .04, '#9ccbe8'); for (const [dx, dz] of [[-1.2, -1.8], [1.2, -1.8], [-1.2, 3.4], [1.2, 3.4]]) add('op', UNIT.cyl, x + dx, .45, z + dz, .9, .32, .9, '#151515', 0, 0, Math.PI / 2); sign('LIVRAISONS DE L\'ÎLE', x - 1.22, 2.3, z - .6, 4.6, .8, -Math.PI / 2, '#ffffff', '#c0392b'); solid(x, z + 1, 2.6, 8); }
   LV = 2;
-  building({ x: 70.8, z: -10, w: 8, d: 6, h: 3.4, col: '#e8e2d4', floors: 1, model: ['port', 'capitainerie'], label: '⚓ Capitainerie', mapCol: '#e8e2d4', win: 'sew' }); sign('CAPITAINERIE', 70.8, 3, -6.94, 5, .6, 0, '#e8e2d4', '#2c4fa3');
+  if (PAOK) { for (const [a, t] of PAGES) { LV = t; const m = a === 'moderne' ? ['port', 'capitainerie'] : ['port_ages', 'bureau_' + a]; building({ x: 70.8, z: -10, w: 8, d: 6, h: 3.4, col: '#e8e2d4', floors: 1, model: m, label: a === 'cases' ? '⚓ Case du port' : '⚓ Capitainerie', mapCol: '#e8e2d4', win: 'sew' }); if (a === 'moderne') sign('CAPITAINERIE', 70.8, 3, -6.94, 5, .6, 0, '#e8e2d4', '#2c4fa3'); } LV = 2; } /* bureau du port de chaque âge ; la capitainerie de port.glb sert à l'âge moderne */
+  else { building({ x: 70.8, z: -10, w: 8, d: 6, h: 3.4, col: '#e8e2d4', floors: 1, model: ['port', 'capitainerie'], label: '⚓ Capitainerie', mapCol: '#e8e2d4', win: 'sew' }); sign('CAPITAINERIE', 70.8, 3, -6.94, 5, .6, 0, '#e8e2d4', '#2c4fa3'); }
   LV = 4;
   for (let i = 0; i < 4; i++) car(47 + i * 3.2, -9.5, CAR_PARK[i], Math.PI / 2);
   LV = 1; /* ponton des pêcheurs : dès le village */
-  mapR(112, -20, 24, 5, '#c9a06a'); if (!gModel('port', 'ponton', 112, -20, 0, {}, -.45)) { box(112, -.5, -20, 24, .55, 5, '#a8743f'); for (let x = 101; x <= 123; x += 3) for (const dz of [-2.3, 2.3]) cyl(x, -2.5, -20 + dz, .18, 3, '#6b4420'); }
-  gModel('port', 'saintoise', 110, -14.6, Math.PI / 2, {}, -.3); gModel('port', 'saintoise', 118, -25.4, -Math.PI / 2, { hull: '#3b7bff' }, -.3); gModel('port', 'saintoise', 121.5, -14.6, Math.PI / 2, { hull: '#ffd84a' }, -.3); /* saintoises des pêcheurs */
+  mapR(112, -20, 24, 5, '#c9a06a'); { const src = MODELS.port && MODELS.port.scene.getObjectByName('ponton'); if (src && MODELS.eclairage) { /* âge des cases : le même ponton sans ses lampadaires en fonte (retirés du maillage : vitres « lamp » + fûts « dark » au-dessus du platelage), avec 2 torches de bambou */
+      const cl = src.clone(true), drop = []; cl.traverse(o => { if (!o.isMesh) return; const nm = (o.material.name || '').replace(/\.\d+$/, ''); if (nm === 'lamp') { drop.push(o); return; } if (nm !== 'dark') return;
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), P = g.attributes.position, keep = []; for (let i = 0; i < P.count; i += 3) { let hi = false; for (let k = 0; k < 3; k++) if (P.getY(i + k) > 1.25 || (P.getY(i + k) > .5 && Math.abs(Math.abs(P.getX(i + k)) - 7.5) < .3 && Math.abs(P.getZ(i + k) - 2.1) < .3)) hi = true; if (!hi) keep.push(i); }
+        const ng = new THREE.BufferGeometry(); for (const [nk, at] of Object.entries(g.attributes)) { const n = at.itemSize, A = new at.array.constructor(keep.length * 3 * n); keep.forEach((i, j) => A.set(at.array.subarray(i * n, (i + 3) * n), j * 3 * n)); ng.setAttribute(nk, new THREE.BufferAttribute(A, n)); } o.geometry = ng; });
+      drop.forEach(o => o.parent.remove(o)); const wrap = new THREE.Group(); wrap.add(cl); MODELS._ponton_cases = { scene: wrap };
+      LV = -3; if (gModel('_ponton_cases', 'ponton', 112, -20, 0, {}, -.45)) { for (const x of [104.5, 119.5]) if (gModel('eclairage', 'torche_bambou', x, -18, 0, {}, .05)) litAt(x, -18, 'f'); LV = 3; } else LV = 1; } }
+  if (gModel('port', 'ponton', 112, -20, 0, {}, -.45)) { if (LV === 3) for (const x of [104.5, 119.5]) litAt(x, -18.4, 'c'); } else { box(112, -.5, -20, 24, .55, 5, '#a8743f'); for (let x = 101; x <= 123; x += 3) for (const dz of [-2.3, 2.3]) cyl(x, -2.5, -20 + dz, .18, 3, '#6b4420'); }
+  LV = 1; gModel('port', 'saintoise', 110, -14.6, Math.PI / 2, {}, -.3); gModel('port', 'saintoise', 118, -25.4, -Math.PI / 2, { hull: '#3b7bff' }, -.3); gModel('port', 'saintoise', 121.5, -14.6, Math.PI / 2, { hull: '#ffd84a' }, -.3); /* saintoises des pêcheurs */
+  LV = -5; for (const [x, z, r, h] of [[109, -29, Math.PI / 2, '#e8e2d4'], [127, -27, -Math.PI / 2, '#e53945'], [-120, 40, .6, '#ffd84a'], [40, 130, 2.2, '#3b7bff']]) gModel('port', 'saintoise', x, z, r, { hull: h }, -.3); /* avant l'âge moderne : des saintoises au mouillage à la place des vedettes à moteur */
+  LV = 1;
   const BOATS = [];
   LV = 3; /* parc */
   // ---------------------------------------------------------------- parc (2,2)
@@ -548,7 +580,7 @@ export async function createVille(api) {
   LV = 5; /* lampadaires des routes courbes */
   for (const C of CURV) { const P = C.pts, n = P.length;
     let lacc = 0; for (let i = 0; i < (C.closed ? n : n - 1); i++) { const a = P[i], b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); lacc += l; if (lacc < 22) continue; const tx = (b[0] - a[0]) / (l || 1), tz = (b[1] - a[1]) / (l || 1);
-      for (const sd of [1, -1]) { const x = a[0] - tz * sd * (C.w / 2 + .7), z = a[1] + tx * sd * (C.w / 2 + .7); if (!onLand(x, z) || HOUSES.some(h => Math.hypot(h.cx - x, h.cz - z) < 8.6) || nearRoad(x, z, -1.5) || ROADNET.some(R => R.pts.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < (R.w / 2 + .3) ** 2))) continue; lamp(x, z); lacc = 0; break; } } }
+      for (const sd of [1, -1]) { const x = a[0] - tz * sd * (C.w / 2 + .7), z = a[1] + tx * sd * (C.w / 2 + .7); if (!onLand(x, z) || HOUSES.some(h => Math.hypot(h.cx - x, h.cz - z) < 8.6) || nearRoad(x, z, -1.5) || ROADNET.some(R => R.pts.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < (R.w / 2 + .3) ** 2))) continue; lamp(x, z, Math.atan2(sd * tx, sd * tz)); lacc = 0; break; } } }
   LV = 7; /* terrains de plage */
   // sable sous les terrains de plage
   for (const h of HOUSES) if (h.beach) { const t = TEX.sand.clone(); t.repeat.set(1.6, 1.6); const m = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: t })); m.position.set(h.cx, -.002, h.cz); m.rotation.y = h.rot; scene.add(m); }
@@ -662,12 +694,18 @@ export async function createVille(api) {
   LV = 3; /* agence immobilière */
   building({ x: -13, z: -52, w: 8, d: 8, h: 5.5, col: '#cfe7f5', floors: 2, model: ['town', 'agence'], sign: ['AGENCE IMMOBILIÈRE', '#ffffff', '#1b3b5a'], tint: { wall: '#cfe7f5' }, label: '🏠 Agence immobilière', mapCol: '#cfe7f5', win: 'sew' }); if (!TM('agence')) sign('AGENCE IMMOBILIÈRE', -13, 4.9, -47.85, 6, .7, 0, '#1f4f7a', '#ffffff');
   // station-service, à l'arrière du pâté (côté rue nord)
-  LV = 4; /* station-service */
+  LV = 45; /* station de l'âge colonial (niveau 4) : 2 pompes à essence anciennes à globe, cabane en bois au toit de tôle */
+  box(-20, .15, -70, 12, .05, 7, '#a89a80'); for (const dx of [-2.2, 2.2]) { const px = -20 + dx; box(px, .2, -71, .8, .25, .8, '#5a5a5a'); cyl(px, .45, -71, .26, 2, '#c0283a'); box(px, 1.2, -70.73, .34, .4, .04, '#f4ecd8'); glowBox(px, 2.45, -71, .42, .42, .42, '#fff2c8'); box(px, 2.87, -71, .2, .12, .2, '#c0283a'); box(px + .3, 1, -71, .06, .9, .06, '#1b1b1b'); solid(px, -71, 1, .8); }
+  box(-29, .15, -68, 5, 2.7, 5, '#b07a46'); roof4(-29, 2.85, -68, 6, 6, 1.1, '#9aa0a8'); box(-29, .15, -65.47, 1.2, 2.1, .06, '#6b4420'); sign('ESSENCE · PÉTROLE', -29, 2.25, -65.42, 3.2, .45, 0, '#f4ecd8', '#7a1f1f'); solid(-29, -68, 5, 5);
+  LV = 4; mapR(-20, -70, 13, 8, '#ffd0d0'); LABELS.push([-20, -71, '⛽ Station']);
+  LV = 5; /* station-service moderne (auvent, pompes, boutique) : âge moderne */
   box(-20, .15, -70, 12, .05, 7, '#8a8f99'); for (const [dx, dz] of [[-5, -2.5], [5, -2.5], [-5, 2.5], [5, 2.5]]) cyl(-20 + dx, .2, -70 + dz, .2, 4.4, '#e8e8e8', 1);
   box(-20, 4.6, -70, 13, .6, 8, '#e53945'); box(-20, 4.5, -70, 13.2, .15, 8.2, '#ffffff'); sign('⛽ STATION', -20, 4.9, -65.95, 4, .55, 0, '#e53945', '#ffffff');
   for (const dx of [-2.2, 2.2]) { box(-20 + dx, .2, -71, .9, 1.7, .6, '#f4f4f4'); glowBox(-20 + dx, 1.2, -70.69, .6, .35, .03, '#7fe3a0'); box(-20 + dx, .2, -71, 1.2, .2, 1.2, '#c9ccd4'); solid(-20 + dx, -71, 1, .8); }
-  box(-29, .15, -68, 5, 3, 5, '#f4f1ea'); glowBox(-29, .4, -65.47, 3.6, 2, .05, '#bfe6ff'); sign('BOUTIQUE', -29, 2.6, -65.4, 3, .45, 0, '#e53945', '#ffffff'); solid(-29, -68, 5, 5); mapR(-20, -70, 13, 8, '#ffd0d0'); LABELS.push([-20, -71, '⛽ Station']);
-  LV = 4; /* food trucks */
+  box(-29, .15, -68, 5, 3, 5, '#f4f1ea'); glowBox(-29, .4, -65.47, 3.6, 2, .05, '#bfe6ff'); sign('BOUTIQUE', -29, 2.6, -65.4, 3, .45, 0, '#e53945', '#ffffff'); solid(-29, -68, 5, 5);
+  LV = 45; /* stands de la plage à l'âge colonial : étals en bois (life.glb etal_colonial), repli en charrette-étal */
+  for (const [, , , x, z] of STANDS.slice(3)) { if (!gModel('life', 'etal_colonial', x, z + 2.6, Math.PI)) { box(x, .5, z + 2.6, 3.4, .9, 1.8, '#a8743f'); for (const dx of [-1.2, 1.2]) add('op', UNIT.cyl, x + dx, .5, z + 3.6, 1, .12, 1, '#6b4420', 0, 0, Math.PI / 2); for (const dx of [-1.6, 1.6]) cyl(x + dx, 1.4, z + 2, .05, 1.4, '#6b4420'); add('op', UNIT.box, x, 2.8, z + 2.3, 3.8, .08, 2.2, '#e8d8b0', 0, .15); } solid(x, z + 2.6, 3.4, 1.8); }
+  LV = 5; /* food trucks : âge moderne */
   // stands : 3 étals du marché (déjà construits) + 3 food trucks sur la plage
   for (const [k, e, n, x, z] of STANDS.slice(3)) { box(x, 0, z + 2.6, 5, 2.6, 2.4, ['#ffffff', '#ffd84a', '#7fd6ff'][STANDS.findIndex(q => q[0] === k) - 3]); box(x, 2.6, z + 2.6, 5.1, .6, 2.5, '#e53945');
     add('op', UNIT.box, x, 2.2, z + 1.2, 5, .08, 1.3, '#ff5c8a', 0, .3); glowBox(x, 1, z + 1.39, 3.4, 1.2, .05, '#ffe9a8'); for (const dx of [-1.6, 1.6]) add('op', UNIT.cyl, x + dx, .4, z + 3.6, .8, .3, .8, '#151515', 0, 0, Math.PI / 2); solid(x, z + 2.6, 5, 2.4); }
@@ -675,7 +713,7 @@ export async function createVille(api) {
   // ---------------------------------------------------------------- végétation tropicale : hibiscus, bougainvilliers, bananiers
   function hibiscus(x, z, s2 = 1) { if (MODELS.trees) { TREES.push([x, z, s2 * 1.1, R() < .7 ? 'bushF' : 'bush', R() * 6.28]); solid(x, z, 1.2 * s2, 1.2 * s2); return; } const fl = ['#ff3b5c', '#ff8a3d', '#ffd84a', '#ff5cc8', '#ffffff'][Math.floor(R() * 5)]; ball(x, .5 * s2, z, .7 * s2, '#2f8f3a', .8); ball(x + .45 * s2, .55 * s2, z + .2, .5 * s2, '#3a9e42', .8); ball(x - .4 * s2, .45 * s2, z - .2, .45 * s2, '#2a7f34', .8);
     for (let i = 0; i < 7; i++) { const a = i * 2.4, rr = .55 * s2; ball(x + Math.cos(a) * rr, .45 * s2 + (i % 3) * .2 * s2, z + Math.sin(a) * rr, .13 * s2, fl); } solid(x, z, 1.2 * s2, 1.2 * s2); }
-  function banana(x, z, h = 3.2) { for (let i = 0; i < 4; i++) add('op', UNIT.cyl6, x, h / 4 * (i + .5), z, .36 - i * .05, h / 4 + .02, .36 - i * .05, i % 2 ? '#7a8a3a' : '#6b7a30');
+  function banana(x, z, h = 3.2) { if (MODELS.trees && MODELS.trees.scene.getObjectByName('banana')) { TREES.push([x, z, h / 3.2, 'banana', R() * 6.28]); solid(x, z, .7, .7); return; } /* bananier Blender (trees.glb), formes simples en secours */ for (let i = 0; i < 4; i++) add('op', UNIT.cyl6, x, h / 4 * (i + .5), z, .36 - i * .05, h / 4 + .02, .36 - i * .05, i % 2 ? '#7a8a3a' : '#6b7a30');
     for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + R() * .4, L = 2.6 + R() * .7, n = 6; for (let k = 0; k < n; k++) { const t = (k + .5) / n, cx = x + Math.cos(a) * L * t, cz = z + Math.sin(a) * L * t, cy = h + .9 * t - 1.5 * t * t;
         const w = .62 * Math.sin(Math.PI * (t * .9 + .08)); add('op', UNIT.box, cx, cy, cz, L / n + .04, .025, w, ['#3f9c3a', '#4aa83f', '#56b546', '#62bf4e', '#6fc756', '#7ccf60'][k], -a, (k % 2 ? .25 : -.25), .6 - t * 1.9); } add('op', UNIT.box, x + Math.cos(a) * L * .5, h + .1, z + Math.sin(a) * L * .5, L, .04, .05, '#8aa04a', -a, 0, .05); } solid(x, z, .7, .7); }
   for (const [i, j] of [[0, 0], [3, 0], [0, 2], [0, 3], [1, 3], [2, 3], [3, 3]]) { const cx = -60 + 40 * i, cz = -60 + 40 * j; hibiscus(cx - 12.3, cz + 12.3, .9); hibiscus(cx + 12.3, cz + 12.3, .9); hibiscus(cx, cz - 12.4, .8); banana(cx + 12.2, cz - 12.2); }
@@ -691,12 +729,15 @@ export async function createVille(api) {
   // abribus devant la mairie (point d'arrivée)
   box(-11, .16, -5.2, 4.6, .12, 1.6, '#8a8f99'); for (const dx of [-2.1, 2.1]) box(-11 + dx, .28, -5.8, .1, 2.5, .1, '#3a3f4a'); glowBox(-11, .6, -5.95, 4.2, 1.8, .05, '#bfe6ff'); box(-11, 2.78, -5.3, 4.8, .12, 1.8, '#2c4fa3'); box(-11, .28, -5.5, 3.6, .45, .5, '#a8743f'); sign('ARRÊT DE BUS · CENTRE-VILLE', -11, 2.6, -4.38, 4.6, .35, 0, '#2c4fa3', '#ffffff', 800); solid(-11, -5.6, 4.6, .8);
   // parking de l'hôpital et du garage
-  for (let i = 0; i < 4; i++) { car(-29 + i * 3.2, 30.5, CAR_PARK[(i + 3) % 8], Math.PI / 2); box(-30.6 + i * 3.2, .17, 30.5, .1, .01, 4.6, '#ffffff'); }
+  LV = 6; for (let i = 0; i < 4; i++) { car(-29 + i * 3.2, 30.5, CAR_PARK[(i + 3) % 8], Math.PI / 2); box(-30.6 + i * 3.2, .17, 30.5, .1, .01, 4.6, '#ffffff'); } LV = 5; /* parking de l'hôpital : avec l'hôpital (niveau 6) */
   for (let i = 0; i < 3; i++) car(6 + i * 3.2, -48.5, CAR_PARK[(i + 5) % 8], Math.PI / 2);
   LV = 35; for (const g of GRID) for (let t = -70; t <= 70; t += 20) { oldLamp(t, g - 5.4); oldLamp(g + 5.4, t); } /* réverbères anciens (âge colonial) */
+  for (const x of [-28.5, -11.5]) if (gModel('eclairage', 'lanterne_double', x, -14.5, 0, {}, .17)) { solid(x, -14.5, .5, .5); litAt(x, -14.5, 'c'); } /* candélabres à 2 lanternes devant le perron de la mairie */
+  for (const [x, z] of [[-49.5, -21], [-62.5, -21]]) if (gModel('eclairage', 'applique_murale', x, z)) litAt(x, z + 1.2, 'c'); /* lanternes murales : Ti Kafé, épicerie (le commissariat colonial a déjà ses lanternes sous les arcades) */
+  LV = 7; for (const [x, z] of [[-24, -12], [-16, -12], [9, -14], [17, -14]]) if (gModel('eclairage', 'projecteur_monument', x, z, Math.PI, {}, .17)) solid(x, z, .6, .6); /* projecteurs de mise en valeur : mairie et banque */
   LV = 5; /* lampadaires modernes */
   // ---------------------------------------------------------------- lampadaires le long des rues
-  for (const g of GRID) for (let t = -70; t <= 70; t += 20) { lamp(t, g - 5.4); lamp(g + 5.4, t); }
+  for (const g of GRID) for (let t = -70; t <= 70; t += 20) { lamp(t, g - 5.4, g === 0 ? 0 : -Math.PI / 2, g === 0); lamp(g + 5.4, t, g === 0 ? Math.PI / 2 : Math.PI, g === 0); } /* avenues centrales (x = 0, z = 0) : lampadaires à double crosse */
   LV = 1;
   // ---------------------------------------------------------------- plage, palmiers du bord de mer, phare
   for (let t = -100; t <= 100; t += 9) { palm(t + R() * 3, 96 + R() * 5); { const px = -98 - R() * 4, pz = t + R() * 3; if (Math.abs(pz) > 8) palm(px, pz); } if (t < -45 || t > 5) palm(t + R() * 3, -98 - R() * 4); if (t > 10 || t < -45) palm(98 + R() * 4, t + R() * 3); }
@@ -734,8 +775,8 @@ export async function createVille(api) {
     /* ⛱️ parasols de plage : ouverts et fermés construits à part (deux maillages), on montre l'un ou l'autre selon la météo */
     const sv = PARTS.op; LV = 1; [[-50, 110, '#e53945'], [-36, 111, '#ffd84a'], [-20, 111, '#3b7bff'], [-6, 110, '#ff8a3d'], [34, 111, '#2bb5b0'], [64, 110, '#ff5c8a'], [80, 109, '#3bd16f']].forEach(([x, z, col], i) => { const r = i * 1.3;
       PARTS.op = PARASOL.o; if (gModel('meteo', 'parasol_ouvert', x, z, r, { awning: col })) solid(x, z, .4, .4); PARTS.op = PARASOL.c; gModel('meteo', 'parasol_ferme', x, z, r, { awning: col }); }); PARTS.op = sv; }
-  LV = 1;
-  if (!gModel('landmarks', 'phare', 100, 100)) { cyl(100, 0, 100, 2.4, 3, '#ffffff'); for (let k = 0; k < 5; k++) cyl(100, 3 + k * 2.4, 100, 2 - k * .2, 2.4, k % 2 ? '#e53945' : '#ffffff'); glowBox(100, 15, 100, 1.6, 1.4, 1.6, '#ffe9a8'); cyl(100, 16.4, 100, 1.2, .6, '#e53945'); solid(100, 100, 4.8, 4.8); LABELS.push([100, 100, '🗼 Phare']); } solid(100, 100, 4.6, 4.6);
+  LV = 1; if (EOK('feu_de_camp')) { LV = -3; gModel('eclairage', 'feu_de_camp', 100, 100, 0); solid(100, 100, 2.4, 2.4); litAt(100, 100, 'F'); LV = 3; } /* âge des cases : un feu de veille sur la pointe ; le phare maçonné arrive avec l'âge colonial */
+  if (!gModel('landmarks', 'phare', 100, 100)) { cyl(100, 0, 100, 2.4, 3, '#ffffff'); for (let k = 0; k < 5; k++) cyl(100, 3 + k * 2.4, 100, 2 - k * .2, 2.4, k % 2 ? '#e53945' : '#ffffff'); glowBox(100, 15, 100, 1.6, 1.4, 1.6, '#ffe9a8'); cyl(100, 16.4, 100, 1.2, .6, '#e53945'); solid(100, 100, 4.8, 4.8); LABELS.push([100, 100, '🗼 Phare']); } solid(100, 100, 4.6, 4.6); LV = 1;
   LABELS.push([10, 100, '🏖️ Plage']); LABELS.push([112, -26, '🎣 Ponton']); { const l0 = LV; LV = 2; LABELS.push([95, -36, '⚓ Port']); LV = 5; LABELS.push([60, 20, '⚽ Stade']); LV = 3; LABELS.push([20, 26, '🌳 Parc']); LV = l0; }
 
   // ---------------------------------------------------------------- 🏁 circuit automobile sur l'île du nord (relié par une digue)
@@ -790,7 +831,8 @@ export async function createVille(api) {
           if (R() < .6) palm(x + nx * -1 + tz * 6.5, z + nz * -1 - tx * 6.5, 5 + R() * 2); } } }
     /* un maillage par zone de 80 m : seules les zones à l'écran sont dessinées */ const cells = {}, saved = PARTS.op, HMAT = new THREE.MeshLambertMaterial({ vertexColors: true });
     for (const q of placed) { const key = Math.floor(q[0] / 80) + ',' + Math.floor(q[1] / 80); (cells[key] = cells[key] || []).push(q); }
-    for (const list of Object.values(cells)) { PARTS.op = []; for (const [x, z, ty, rot, tint] of list) houseModel(ty, x, z, tint, rot); const m = new THREE.Mesh(merge(PARTS.op), HMAT); m.castShadow = m.receiveShadow = true; scene.add(m); } PARTS.op = saved; }
+    const isV = ty => /^villa/.test(ty); /* villas contemporaines seulement à l'âge moderne : avant, une maison à étage à la même place */
+    for (const list of Object.values(cells)) for (const [lvq, pick, alt] of [[4, q => !isV(q[2])], [45, q => isV(q[2]), 'maison5'], [5, q => isV(q[2])]]) { const L = list.filter(pick); if (!L.length) continue; PARTS.op = []; for (const [x, z, ty, rot, tint] of L) houseModel(alt || ty, x, z, tint, rot); if (!PARTS.op.length) continue; LV = lvq; const m = new THREE.Mesh(merge(PARTS.op), HMAT); m.castShadow = m.receiveShadow = true; scene.add(m); LV = 4; } PARTS.op = saved; }
   LV = 1;
   // 🍌 bananeraie (champ de bananiers en rangs) dans le grand terrain libre au cœur du quartier, comme dans les mornes de Basse-Terre
   if (PC) { let n = 0; for (let gx = -232; gx <= -168; gx += 4.2) for (let gz = -48; gz <= -14; gz += 4.2) { const x = gx + (R() - .5) * 1.2, z = gz + (R() - .5) * 1.2; if (nearRoad(x, z, 4) || COLL.some(c => x + 1.5 > c[0] && x - 1.5 < c[2] && z + 1.5 > c[1] && z - 1.5 < c[3]) || n > 90) continue; n++;
@@ -875,9 +917,14 @@ export async function createVille(api) {
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: '#ffffff' }), GLOWP = byLv(PARTS.glow); const glow = new THREE.Mesh(merge(GLOWP[1] || []), glowMat); scene.add(glow);
   for (const [t, list] of Object.entries(GLOWP)) if (+t !== 1) { const m = new THREE.Mesh(merge(list), glowMat); m.userData.lv = +t; LVM.push(m); scene.add(m); }
   // halos des lampadaires (visibles la nuit)
-  const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const r = g.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, 'rgba(255,190,90,.75)'); r.addColorStop(.5, 'rgba(255,170,70,.25)'); r.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
-  const halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }), LAMPS.length);
-  LAMPS.forEach(([x, z], i) => { _m.makeTranslation(x, .25, z); halos.setMatrixAt(i, _m); }); scene.add(halos);
+  const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const r = g.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,.75)'); r.addColorStop(.5, 'rgba(255,255,255,.25)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+  /* un InstancedMesh par niveau LV de lampe (visible seulement à l'âge où la lampe existe, via LVM / applyCity) ; taille et teinte par famille : flammes petites et orangées, fonte chaude, LED blanches, or doré */
+  const HALO_K = { f: [4.5, '#ff8a2a'], F: [7, '#ff7a1a'], c: [8, '#ffc46e'], m: [9, '#eef3ff'], o: [10, '#ffd24a'] }, haloGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const halos = new THREE.Group(); halos.material = new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }); /* opacité de nuit commune (réglée dans la boucle) */
+  { const byL = {}; for (const e of LAMPS) (byL[e[2] ?? 1] ||= []).push(e);
+    for (const [t, list] of Object.entries(byL)) { const im = new THREE.InstancedMesh(haloGeo, halos.material, list.length); list.forEach(([x, z, , k], i) => { const [s, col] = HALO_K[k] || HALO_K.m; _m.makeScale(s, 1, s).setPosition(x, .25, z); im.setMatrixAt(i, _m); im.setColorAt(i, _c.set(col)); });
+      im.frustumCulled = false; if (+t !== 1) { im.userData.lv = +t; LVM.push(im); } halos.add(im); } }
+  scene.add(halos);
   // 🏗️ la ville affichée selon son niveau : bâtiments et objets par niveau, chemins de terre au village, bitume ensuite
   const dirtTex = rep => { const t = TEX.sand.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.needsUpdate = true; return t; };
   const RISE = []; let riseNext = false, ageFw = 0; /* 🏗️ animation de construction quand la ville monte de niveau (les nouveaux bâtiments sortent du sol) */
@@ -888,7 +935,7 @@ export async function createVille(api) {
     if (!RDM.asph) { RDM.asph = ROADM.map; RDM.dirt = dirtTex(1); RDM.rn = ROADM.normalMap; const cb = r => { const t = TEX.pave.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r, r); t.needsUpdate = true; return t; }; RDM.cob = cb(1.5); if (RDM.plate) { RDM.pasph = RDM.plate.map; RDM.pdirt = dirtTex(1 / 6); RDM.pcob = cb(1 / 4); RDM.pn = RDM.plate.normalMap; } }
     ROADM.map = paved ? RDM.asph : cob ? RDM.cob : RDM.dirt; ROADM.normalMap = paved ? RDM.rn : cob ? NTEX.pave : null; ROADM.color.set(paved ? '#ffffff' : cob ? '#bdb6aa' : '#b08458'); ROADM.needsUpdate = true;
     if (RDM.plate) { RDM.plate.map = paved ? RDM.pasph : cob ? RDM.pcob : RDM.pdirt; RDM.plate.normalMap = paved ? RDM.pn : cob ? NTEX.pave : null; RDM.plate.color.set(paved ? '#ffffff' : cob ? '#bdb6aa' : '#b08458'); RDM.plate.needsUpdate = true; }
-    if (RDM.line) RDM.line.visible = paved; PAVEM.visible = CURBM.visible = n >= 3; halos.visible = n >= 3; trafficVis(); try { pedRefresh(); } catch { /* habitants pas encore créés */ } try { drawMapC(); } catch { /* carte pas encore créée (premier appel) */ } }
+    if (RDM.line) RDM.line.visible = paved; PAVEM.visible = CURBM.visible = n >= 3; trafficVis(); try { pedRefresh(); } catch { /* habitants pas encore créés */ } try { drawMapC(); } catch { /* carte pas encore créée (premier appel) */ } }
   function trafficVis() { try { CARS.forEach((c, i) => { c.g.visible = CL >= 4 && i < (CL >= 6 ? 11 : CL >= 5 ? 8 : 5); }); } catch { /* voitures pas encore créées */ } } /* pas de circulation au village : elle arrive avec la concession */
   applyCity(1, true);
   // mer animée
@@ -916,7 +963,7 @@ export async function createVille(api) {
     const g = new THREE.Group(); const hull = new THREE.Mesh(new THREE.BoxGeometry(6, 1.2, 2.4), new THREE.MeshLambertMaterial({ color: col })); hull.position.y = .3; g.add(hull);
     const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 1.8), new THREE.MeshLambertMaterial({ color: '#f0f0f0' })); cab.position.set(-.6, 1.5, 0); g.add(cab);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 4), new THREE.MeshLambertMaterial({ color: '#888' })); mast.position.set(1.2, 2.6, 0); g.add(mast);
-    g.position.set(x, -.3, z); g.rotation.y = R() * 6; scene.add(g); BOATS.push(g); COLL.push([x - 3, z - 3, x + 3, z + 3]); }
+    g.position.set(x, -.3, z); g.rotation.y = R() * 6; let G5 = LVG[5]; if (!G5) { G5 = LVG[5] = new THREE.Group(); G5.userData.lv = 5; G5.visible = lvOk(5, CL); scene.add(G5); } G5.add(g); BOATS.push(g); const cb = [x - 3, z - 3, x + 3, z + 3]; COLL.push(cb); cb.lv = 5; } /* vedettes à moteur : à partir de l'âge moderne (niv. 5) ; avant, des saintoises (port) */
 
   const GRASS = [];
   // touffes d'herbe et fleurs sur les pelouses (instanciées)
@@ -1043,10 +1090,16 @@ export async function createVille(api) {
     const hl = new THREE.Mesh(new THREE.BoxGeometry(1.5, .2, .05), new THREE.MeshBasicMaterial({ color: '#fff6c8' })); hl.position.set(0, .8, 2.12); g.add(hl); b.castShadow = true; return g; }
   const ROUTES = [[...CURVES[2].pts.filter((_, i) => i % 2 === 0), [80, 80]], [[-38, -38], [38, -38], [38, 38], [-38, 38]], [[-42, 42], [42, 42], [42, -42], [-42, -42]], [[-78, -78], [78, -78], [78, 78], [-78, 78]], [[-82, 82], [82, 82], [82, -82], [-82, -82]], [[-2, -78], [-2, 78], [2, 78], [2, -78]]];
   for (let i = 0; i < 11; i++) { const g = carMesh(CAR_COLS[i % CAR_COLS.length]); scene.add(g); CARS.push({ g, route: ROUTES[i % ROUTES.length], d: i * 37, v: 9 + (i % 3) * 2, cur: 0 }); } trafficVis();
+  /* circulation : seulement les modèles débloqués au niveau de la ville (UNLOCK.veh du serveur), rhabillée quand le niveau change */
+  let carDress = null, carsTM = [], carsLv = 0;
+  function carsDress() { if (!carDress) return; let U = null; try { U = VS && VS.city && VS.city.unlock && VS.city.unlock.veh; } catch { U = null; } if (U) VEH_LV = U; carsLv = CL;
+    const L = vehAt(Math.max(CL, 4), carsTM).filter(k => MODELS['veh_' + k]); if (!L.length) return;
+    CARS.forEach((c, i) => { const k = L[i % L.length]; if (c.kind === k) return; c.pm = c.pm || new THREE.MeshStandardMaterial({ color: CAR_COLS[i % CAR_COLS.length], roughness: .35, metalness: .25 }); const n = carDress(k, c.pm), old = c.g.children[0];
+      if (old) { n.position.copy(old.position); n.rotation.copy(old.rotation); n.scale.copy(old.scale); c.g.remove(old); } c.g.add(n); c.kind = k; }); }
   // dès que les voitures Blender sont chargées : on remplace l'ancien modèle (circulation + voitures garées)
   if (MODELS.vehReady) MODELS.vehReady.then(() => { const TM = ['citadine', 'berline', 'suv', 'pickup', 'van', 'citadine', 'berline', 'sportive'];
     const dress = (name, pm) => { const n = MODELS['veh_' + name].scene.clone(true); n.traverse(o => { if (o.isMesh) { if (o.material.name === 'paint') o.material = pm; o.castShadow = true; } }); return n; };
-    CARS.forEach((c, i) => { const old = c.g.children[0]; const pm = new THREE.MeshStandardMaterial({ color: CAR_COLS[i % CAR_COLS.length], roughness: .35, metalness: .25 }); const n = dress(TM[i % TM.length], pm); if (old) { n.position.copy(old.position); n.rotation.copy(old.rotation); n.scale.copy(old.scale); c.g.remove(old); } c.g.add(n); });
+    carDress = dress; carsTM = TM.concat('supercar'); carsDress();
     PARKED.forEach(P => { if (!MODELS['veh_' + P.mname]) return; const n = dress(P.mname, P.pm); n.position.copy(P.c.position); n.rotation.copy(P.c.rotation); const par = P.c.parent || scene; par.remove(P.c); par.add(n); }); PARKED.length = 0; }).catch(() => { });
 
   // ================================================================ objets qui changent avec l'état du serveur (maisons, stands, projets)
@@ -1165,10 +1218,10 @@ export async function createVille(api) {
     for (let q = 0; q < 2; q++) { const hm = human({ skin: SKINS[(q + k.length) % SKINS.length], shirt: SHIRTS[(q * 3 + k.length) % SHIRTS.length], pants: PANTS[q % PANTS.length] }); hm.position.set(x - .8 + q * 1.6, z < 0 ? .16 : 0, z + (z < 0 ? 1.4 : -1.4)); hm.rotation.y = z < 0 ? Math.PI : 0; crowd.add(hm); }
     DYN.stand[k] = { pl, crowd, key: '' }; });
   function projModel(k) { const g = new THREE.Group(); const M = c => mat(c);
-    { const LN = ['kiosque', 'roue', 'piscine'].includes(k) && MODELS.landmarks && MODELS.landmarks.scene.getObjectByName(k === 'roue' ? 'roue_base' : k); /* modèles Blender (tools/blender/landmarks.py) */
+    { const LN = ['kiosque', 'roue', 'piscine', 'statue'].includes(k) && MODELS.landmarks && MODELS.landmarks.scene.getObjectByName(k === 'roue' ? 'roue_base' : k); /* modèles Blender (tools/blender/landmarks.py) */
       if (LN) { const c = LN.clone(true); c.position.set(0, 0, 0); c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.add(c);
         if (k === 'roue') { const sp = MODELS.landmarks.scene.getObjectByName('roue_spin'), w = new THREE.Group(); w.position.y = 14.5; if (sp) { const s2 = sp.clone(true); s2.position.set(0, 0, 0); w.add(s2); } g.add(w); g.userData.spin = w; g.userData.solid = [12, 8]; }
-        if (k === 'kiosque') g.userData.solid = [8.5, 8.5]; return g; } }
+        if (k === 'kiosque') g.userData.solid = [8.5, 8.5]; if (k === 'statue') g.userData.solid = [3, 3]; return g; } }
     if (k === 'statue') { const gold = new THREE.MeshStandardMaterial({ color: '#ffcf3a', metalness: .9, roughness: .25 }); const b = new THREE.Mesh(new THREE.CylinderGeometry(.9, 1.1, 1.2, 8), M('#e8e2d4')); b.position.y = 3.4; const fig = human({ skin: '#ffcf3a', shirt: '#ffcf3a', pants: '#ffcf3a', hair: '#ffcf3a' }); fig.traverse(o => { if (o.isMesh) o.material = gold; }); fig.scale.setScalar(1.6); fig.position.y = 4; fig.userData.AR.rotation.x = -2.6; g.add(b, fig); }
     if (k === 'kiosque') { const fl = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.2, .6, 8), M('#f4f1ea')); fl.position.y = .3; g.add(fl); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; const c = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 3.4), M('#ffffff')); c.position.set(Math.cos(a) * 3.7, 2.3, Math.sin(a) * 3.7); g.add(c); }
       const rf = new THREE.Mesh(new THREE.ConeGeometry(4.8, 2.2, 8), M('#e53945')); rf.position.y = 5.1; g.add(rf); for (let i = 0; i < 3; i++) { const mu = human({ skin: SKINS[i], shirt: ['#ffffff', '#ffd84a', '#3b7bff'][i], pants: '#2b2b3b' }); mu.position.set(-1.5 + i * 1.5, .6, 0); g.add(mu); } g.userData.solid = [4, 4]; }
@@ -1188,6 +1241,12 @@ export async function createVille(api) {
   function mBox(g, w, h, d, c, x, y, z, ry = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof c === 'string' ? mat(c) : c); m.position.set(x, y + h / 2, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; g.add(m); return m; }
   function mCyl(g, r, h, c, x, y, z, r2 = r, seg = 10) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, seg), typeof c === 'string' ? mat(c) : c); m.position.set(x, y + h / 2, z); m.castShadow = true; g.add(m); return m; }
   const glowM = c => new THREE.MeshBasicMaterial({ color: c });
+  /* 🎉 la fête selon l'âge (models/fetes.glb, tools/blender/fetes.py) : cases niv. 1–2, colonial 3–4, moderne 5–6, or 7–8.
+     fModel = copie indépendante d'un nœud (objet qui bouge, à la différence de gModel qui fusionne dans la ville) ; flame / lamp / light restent lumineux. */
+  const FAGE = () => CL < 3 ? 'cases' : CL < 5 ? 'colonial' : CL < 7 ? 'moderne' : 'or', FGLOW = ['flame', 'lamp', 'light'], FMAT = {};
+  const fMat = (nm, col) => FMAT[nm] || (FMAT[nm] = FGLOW.includes(nm) ? new THREE.MeshBasicMaterial({ color: col }) : new THREE.MeshLambertMaterial({ color: col }));
+  function fModel(name, ry = 0) { const node = MODELS.fetes && MODELS.fetes.scene.getObjectByName(name); if (!node) return null; const c = node.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, ry, 0);
+    c.traverse(o => { if (!o.isMesh) return; const nm = (o.material.name || '').replace(/\.\d+$/, ''); o.material = fMat(nm, o.material.color); o.castShadow = !FGLOW.includes(nm); o.receiveShadow = true; }); const g = new THREE.Group(); g.add(c); return g; }
   function lounger(g, x, z, c) { mBox(g, .75, .12, 1.9, '#f4f1ea', x, .28, z); mBox(g, .75, .5, .1, c, x, .38, z - .9, 0).rotation.x = -.5; mBox(g, .7, .02, 1.6, c, x, .41, z + .1); for (const dx of [-.3, .3]) for (const dz of [-.8, .8]) mBox(g, .05, .28, .05, '#cfcfcf', x + dx, 0, z + dz); }
   function parasol(g, x, z, c) { mCyl(g, .05, 2.4, '#e8e2d4', x, 0, z); const r = new THREE.Mesh(new THREE.ConeGeometry(1.5, .6, 8), mat(c)); r.position.set(x, 2.55, z); r.castShadow = true; g.add(r); }
   function buildMairie() {
@@ -1213,7 +1272,7 @@ export async function createVille(api) {
       mBox(g, 10.3, .25, .25, '#9aa0aa', x, 6.4, z + 2.6); mBox(g, 10.3, .25, .25, '#9aa0aa', x, 6.4, z - 2); for (const dx of [-5, 5]) mBox(g, .25, 5.4, .25, '#9aa0aa', x + dx, 1, z - 2);
       for (const dx of [-4.2, 4.2]) { mBox(g, 1.2, 2, 1, '#151515', x + dx, 1, z - 2.2); for (const yy of [1.5, 2.4]) mCyl(g, .35, .05, '#3a3f4a', x + dx, yy, z - 2.72).rotation.x = Math.PI / 2; }
       mBox(g, 6, 1.2, .1, glowM('#ff4fd8'), x, 4.2, z + 2.68); const SP = []; for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.4, 7, 14, 1, true).translate(0, -3.5, 0), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); c.position.set(x - 3.6 + i * 2.4, 6.3, z - 2); c.visible = false; g.add(c); SP.push(c); }
-      g.userData.spots = SP; MAIRIE.scene = g; }
+      g.userData.spots = SP; g.userData.code = g.children.filter(c => !SP.includes(c)); g.userData.age = ''; MAIRIE.scene = g; }
     // 🌴 palmiers sur la grande avenue
     { const g = new THREE.Group(); if (MODELS.palm) for (const xx of [-5.8, 5.8]) for (const zz of [-60, -20, 20, 60]) { const p = MODELS.palm.scene.clone(true); p.position.set(xx, 0, zz); p.rotation.y = zz * .7; p.scale.setScalar(.85); g.add(p); mCyl(g, .9, .35, '#9a9fa8', xx, 0, zz); } MAIRIE.palmiers = g; }
     // 🌺 massifs fleuris
@@ -1250,10 +1309,17 @@ export async function createVille(api) {
     for (let k = 0; k < 14; k++) { const d = new THREE.Group(), c = FC[k % 7]; const body = new THREE.Mesh(new THREE.CylinderGeometry(.28, .42, 1.3, 8), mat(c)); body.position.y = 1.05; d.add(body);
       const head = new THREE.Mesh(new THREE.SphereGeometry(.24, 10, 8), mat(['#6b4423', '#8d5a3b', '#c68e63'][k % 3])); head.position.y = 1.95; d.add(head);
       const hat = new THREE.Mesh(new THREE.ConeGeometry(.42, 1.1, 8), mat(FC[(k + 3) % 7])); hat.position.y = 2.6; d.add(hat);
-      for (const sx of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(.12, .7, .12), mat(c)); arm.position.set(sx * .4, 1.6, 0); arm.rotation.z = sx * 2.4; d.add(arm); }
-      G.add(d); units.push({ o: d, off: 6 + k * 3.2, side: (k % 2 ? 1 : -1) * 1.6, ph: k }); }
-    G.visible = false; scene.add(G); G.userData.units = units; return G; })();
-  function paradeTick(t) { const on = evOn('carnaval'); PARADE_G.visible = !!(on && !inside); if (!PARADE_G.visible) { PARADE_G.userData.head = null; return; } const ev = VS.mairie.ev, d0 = (Date.now() - (ev.end - 15 * 60e3)) / 1000 * PARADE_V; PARADE_G.userData.head = paradeAt(d0);
+      const arms = []; for (const sx of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(.12, .7, .12), mat(c)); arm.position.set(sx * .4, 1.6, 0); arm.rotation.z = sx * 2.4; d.add(arm); arms.push(arm); }
+      G.add(d); units.push({ o: d, off: 6 + k * 3.2, side: (k % 2 ? 1 : -1) * 1.6, ph: k, body, hat, arms }); }
+    G.visible = false; scene.add(G); G.userData.units = units; G.userData.age = ''; return G; })();
+  /* chars et costumes selon l'âge : charrette du roi Vaval et chapeaux bakoua (cases), char à timon et robes-foulards madras (colonial),
+     camion-sono et costumes vifs (moderne), grand char doré et plumes (or) ; le char codé reste si fetes.glb manque */
+  const DANCE = { cases: [['#c8262b', '#f2b821', '#f4f1ea', '#3a8a3a'], ['#d8b56a'], [1.3, .3, 1.3, 2.3]], colonial: [['#f2b821', '#c8262b', '#ffffff', '#c8262b'], ['#f2b821', '#c8262b', '#3a8a3a'], [.8, .45, .8, 2.2]],
+    moderne: [null, null, [1, 1, 1, 2.6]], or: [['#e0b13a', '#ffffff', '#e0b13a', '#e53945'], ['#ff5c8a', '#ffd84a', '#3bd16f', '#3b7bff', '#b07cff'], [.8, 1.5, .8, 2.9]] };
+  function paradeAge() { const a = FAGE(); if (PARADE_G.userData.age === a) return; PARADE_G.userData.age = a; const FC = ['#e53945', '#ffd84a', '#3bd16f', '#3b7bff', '#ff5c8a', '#b07cff', '#ff8a3d'];
+    PARADE_G.userData.units.forEach((u, k) => { if (u.float) { if (!u.code) u.code = u.o.children.slice(); if (u.m) u.o.remove(u.m); u.m = fModel('char_' + a); if (u.m) u.o.add(u.m); u.code.forEach(c => c.visible = !u.m); return; }
+      const [B, H, S] = DANCE[a], bc = B ? B[k % B.length] : FC[k % 7]; u.body.material = mat(bc); u.arms.forEach(m => m.material = mat(bc)); u.hat.material = mat(H ? H[k % H.length] : FC[(k + 3) % 7]); u.hat.scale.set(S[0], S[1], S[2]); u.hat.position.y = S[3]; }); }
+  function paradeTick(t) { const on = evOn('carnaval'); PARADE_G.visible = !!(on && !inside); if (!PARADE_G.visible) { PARADE_G.userData.head = null; return; } const ev = VS.mairie.ev, d0 = (Date.now() - (ev.end - 15 * 60e3)) / 1000 * PARADE_V; PARADE_G.userData.head = paradeAt(d0); paradeAge();
     for (const u of PARADE_G.userData.units) { const [x, z, r] = paradeAt(d0 - u.off), sd = u.side || 0; u.o.position.set(x + Math.cos(r) * sd, u.float ? 0 : Math.abs(Math.sin(t * 6 + u.ph)) * .35, z - Math.sin(r) * sd); u.o.rotation.y = r + (u.float ? 0 : Math.sin(t * 3 + u.ph) * .6); } }
   // 🎨 thèmes du maire : fanions au-dessus des rues du centre (couleurs selon le thème, lumineux pour la « nuit des lumières »)
   const THEME_COL = { carnaval: ['#e53945', '#ffd84a', '#3bd16f', '#3b7bff', '#ff5c8a', '#b07cff'], fleurs: ['#ff5c8a', '#ffd84a', '#ff9ec4', '#fff3b0', '#ff8a3d'], nuit: ['#ffe9a8', '#9ccbe8', '#ffb3ff', '#b8ffcf'], noel: ['#e53945', '#2f9e5f', '#ffd84a', '#ffffff'] };
@@ -1265,16 +1331,43 @@ export async function createVille(api) {
     const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .09, 5.9, 6).translate(0, 2.95, 0), new THREE.MeshLambertMaterial({ color: '#7a5534' }), poles.length); poles.forEach(([x, z], i) => { _m.makeTranslation(x, 0, z); pm.setMatrixAt(i, _m); }); pm.visible = false; scene.add(pm); im.userData.poles = pm;
     const lines = []; for (const g of [-40, 0, 40]) for (let t = -72; t <= 72; t += 9) { if (GRID.some(q => Math.abs(q - t) < 6)) continue; for (let q = 0; q < 12; q++) { const u0 = -5 + q * 10 / 12, u1 = u0 + 10 / 12, y0 = 5.75 - Math.sin(Math.PI * (q / 12)) * .75, y1 = 5.75 - Math.sin(Math.PI * ((q + 1) / 12)) * .75; lines.push(t, y0, g + u0, t, y1, g + u1, g + u0, y0, t, g + u1, y1, t); } }
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)); const ln = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#3a2a1a' })); ln.visible = false; scene.add(ln); im.userData.line = ln; return im; })();
+  /* décor des thèmes selon l'âge : une travée-modèle (2 poteaux à x = ±5) instanciée au-dessus de chaque rue, à la place des fanions codés ;
+     fete1…fete4 prennent les couleurs du thème (la guirlande de madras coloniale garde ses madras) */
+  const BUNTA = { cases: 'fanions_palmes', colonial: 'guirlande_madras', moderne: 'guirlande_lumineuse', or: 'arche_or' }, BUNTM = {};
+  function buntModel(a) { if (a in BUNTM) return BUNTM[a]; const node = MODELS.fetes && MODELS.fetes.scene.getObjectByName(BUNTA[a]); if (!node) return BUNTM[a] = null;
+    const spans = []; for (const g of [-40, 0, 40]) for (let t = -72; t <= 72; t += 9) { if (GRID.some(q => Math.abs(q - t) < 6)) continue; spans.push([t, g, -Math.PI / 2], [g, t, 0]); }
+    const G = new THREE.Group(), fete = [], inv = new THREE.Matrix4().makeTranslation(-node.position.x, -node.position.y, -node.position.z), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(); node.updateMatrixWorld(true);
+    node.traverse(o => { if (!o.isMesh) return; const nm = (o.material.name || '').replace(/\.\d+$/, ''), fi = /^fete[1-4]$/.test(nm) ? +nm[4] - 1 : -1; const geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      const m = fi >= 0 ? new THREE.MeshLambertMaterial({ color: o.material.color, side: THREE.DoubleSide }) : fMat(nm, o.material.color), im = new THREE.InstancedMesh(geo, m, spans.length);
+      spans.forEach(([x, z, ry], i) => { _q.setFromEuler(_e.set(0, ry, 0)); _m.compose(p.set(x, 0, z), _q, one); im.setMatrixAt(i, _m); }); im.castShadow = !FGLOW.includes(nm); G.add(im); if (fi >= 0) fete.push([fi, m]); });
+    G.visible = false; G.userData = { fete, key: '' }; scene.add(G); return BUNTM[a] = G; }
   const XMAS = (() => { const g = new THREE.Group(), x = -10, z = -14; for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(2.6 - k * .55, 2.4, 10), mat('#1f7a3a')); c.position.set(x, 1.6 + k * 1.5, z); g.add(c); }
     const st = new THREE.Mesh(new THREE.OctahedronGeometry(.45), new THREE.MeshBasicMaterial({ color: '#ffd84a' })); st.position.set(x, 8.2, z); g.add(st); mCyl(g, .3, 1, '#6b4420', x, 0, z);
     for (let k = 0; k < 18; k++) { const a = k * 2.4, h = 1 + (k % 6) * .95, r = 2.4 - (k % 6) * .36, b = new THREE.Mesh(new THREE.SphereGeometry(.16, 8, 6), new THREE.MeshBasicMaterial({ color: ['#e53945', '#ffd84a', '#ffffff'][k % 3] })); b.position.set(x + Math.cos(a) * r, h, z + Math.sin(a) * r); g.add(b); }
-    g.visible = false; scene.add(g); return g; })(); /* sapin décoré sur la place (thème Noël créole) */
+    g.visible = false; g.userData = { code: g.children.slice(), age: '', m: null }; scene.add(g); return g; })(); /* sapin décoré sur la place (thème Noël créole) */
+  /* sapin selon l'âge : cocotier aux calebasses (cases), sapin de bois sculpté à bougies (colonial), sapin codé (moderne), sapin doré (or) */
+  function xmasAge() { const a = FAGE(), U = XMAS.userData; if (U.age === a) return; U.age = a; if (U.m) XMAS.remove(U.m); U.m = a === 'moderne' ? null : fModel('sapin_' + a, a === 'cases' ? .6 : 0); if (U.m) { U.m.position.set(-10, 0, -14); XMAS.add(U.m); } U.code.forEach(c => c.visible = !U.m); }
+  /* scène de concert selon l'âge : estrade en bambou à torches (cases), kiosque à musique (colonial), scène à ponts lumière (moderne), grande scène dorée (or) ;
+     le groupe MAIRIE.scene est tourné de -π/2 (public côté -z local) et les modèles ont le public côté +z → demi-tour dans le groupe */
+  function sceneAge() { const g = MAIRIE.scene, U = g.userData, a = FAGE(); if (U.age === a) return; U.age = a; if (U.m) g.remove(U.m); U.m = fModel('scene_' + a, Math.PI); if (U.m) g.add(U.m); U.code.forEach(c => c.visible = !U.m);
+    U.spots.forEach(c => { c.position.y = U.m ? 5.9 : 6.3; c.position.z = U.m ? -2.4 : -2; }); }
   const CONF_COL = { carnaval: null, fleurs: ['#ff5c8a', '#ff9ec4', '#ffd84a', '#ffffff'], noel: ['#ffffff', '#ffd84a', '#fff3b0'], nuit: ['#ffe9a8', '#9ccbe8', '#ffb3ff'] };
   function confColor(th) { const cf = MAIRIE.confetti, C = cf.geometry.attributes.color.array, P = CONF_COL[th], c = new THREE.Color(); for (let i = 0; i < C.length; i += 3) { if (P) c.set(P[(i / 3) % P.length]); else c.setHSL(Math.random(), 1, .6); C[i] = c.r; C[i + 1] = c.g; C[i + 2] = c.b; } cf.geometry.attributes.color.needsUpdate = true; cf.userData.th = th; }
-  function themeTick() { const th = VS && VS.mairie && VS.mairie.theme && VS.mairie.theme.end > Date.now() ? VS.mairie.theme.k : ''; BUNT.visible = !!th && !inside; BUNT.userData.poles.visible = BUNT.userData.line.visible = BUNT.visible; BUNT.userData.poles.material.color.set(CL >= 5 ? '#8a8f99' : CL >= 3 ? '#1f3b2c' : '#7a5534'); XMAS.visible = th === 'noel'; if (!th || BUNT.userData.key === th) return; BUNT.userData.key = th;
+  function themeTick() { const th = VS && VS.mairie && VS.mairie.theme && VS.mairie.theme.end > Date.now() ? VS.mairie.theme.k : ''; const BM = th ? buntModel(FAGE()) : null; for (const k in BUNTM) if (BUNTM[k]) BUNTM[k].visible = !!(BUNTM[k] === BM && !inside);
+    if (BM && BM.userData.key !== th) { BM.userData.key = th; const P = THEME_COL[th] || THEME_COL.carnaval; BM.userData.fete.forEach(([i, m]) => m.color.set(P[i % P.length])); }
+    BUNT.visible = !!th && !inside && !BM; BUNT.userData.poles.visible = BUNT.userData.line.visible = BUNT.visible; BUNT.userData.poles.material.color.set(CL >= 5 ? '#8a8f99' : CL >= 3 ? '#1f3b2c' : '#7a5534'); XMAS.visible = th === 'noel'; if (XMAS.visible) xmasAge(); if (!th || BUNT.userData.key === th) return; BUNT.userData.key = th;
     const P = THEME_COL[th] || THEME_COL.carnaval, c = new THREE.Color(); for (let i = 0; i < BUNT.count; i++) BUNT.setColorAt(i, c.set(P[i % P.length])); BUNT.instanceColor.needsUpdate = true; }
   /* 🎆 le feu d'artifice du maire part de partout : place, port, plage, quartier des Flamboyants, cratère du volcan (souvent depuis le point le plus proche du joueur) */
   const FW_SPOTS = [[-20, -20, 24], [62, -20, 22], [0, 100, 24], [-190, 30, 24], [-370, -4, 74], [100, 100, 28], [-100, 60, 22]];
+  /* 🔥 au village (niv. 1–2) pas de fusées : le « feu d'artifice » du maire devient des feux de joie (plage, bord de la place) et des lampions qui s'envolent */
+  const FIRE = (() => { const G = new THREE.Group(), FL = [], SP = [[12, 100], [-32, -6]], NL = 36;
+    for (const [x, z] of SP) { for (let k = 0; k < 7; k++) { const ry = k * .9, l = new THREE.Mesh(new THREE.CylinderGeometry(.1, .14, 2.3, 6), mat(k % 2 ? '#5a3a24' : '#6b4420')); l.rotation.order = 'YXZ'; l.rotation.set(.42, ry, 0); l.position.set(x - Math.sin(ry) * .48, 1.05, z - Math.cos(ry) * .48); l.castShadow = true; G.add(l); }
+      for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28, s = new THREE.Mesh(new THREE.DodecahedronGeometry(.32, 0), mat('#7d7468')); s.position.set(x + Math.cos(a) * 1.35, .12, z + Math.sin(a) * 1.35); G.add(s); }
+      for (let q = 0; q < 8; q++) { const a = q * 2.4, rr = q ? .42 : 0, h = q ? 1.4 + (q % 3) * .45 : 2.9, r = q ? .28 : .45; const f = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5).translate(0, h / 2, 0), new THREE.MeshBasicMaterial({ color: ['#ffd25a', '#ff7a1a', '#ff9a2b', '#ff5a10'][q % 4], transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false })); f.position.set(x + Math.cos(a) * rr, .3, z + Math.sin(a) * rr); G.add(f); FL.push({ f, q }); } }
+    const lm = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .17, .4, 6), glowM('#ffb347'), NL); lm.frustumCulled = false; G.add(lm);
+    G.visible = false; scene.add(G); G.userData = { FL, lm, SP, NL }; return G; })();
+  function fireTick(t) { const U = FIRE.userData; U.FL.forEach(({ f, q }, i) => { const k = 1 + Math.sin(t * (9 + q * 3) + i) * .12 + Math.sin(t * 23 + i * 2) * .06; f.scale.set(1 - (k - 1) * .5, k, 1 - (k - 1) * .5); f.rotation.y = t * (q % 2 ? 1.3 : -1.1); });
+    for (let i = 0; i < U.NL; i++) { const [x, z] = U.SP[i % 2], ph = i * 7.31, h = (t * .9 + ph * 3.7) % 34; _m.makeTranslation(x + Math.sin(ph) * 3 + Math.sin(t * .3 + ph) * h * .25 + h * .35, 2.5 + h, z + Math.cos(ph) * 3 + Math.cos(t * .27 + ph) * h * .2); U.lm.setMatrixAt(i, _m); } U.lm.instanceMatrix.needsUpdate = true; }
   function fwTick(F, dt) { const P = F.pts.attributes.position.array, C = F.pts.attributes.color.array; if (Math.random() < dt * 2.6 && F.bursts.length < 9) { const near = FW_SPOTS.slice().sort((a, b) => Math.hypot(a[0] - me.x, a[1] - me.z) - Math.hypot(b[0] - me.x, b[1] - me.z))[0], sp = Math.random() < .55 ? near : FW_SPOTS[Math.floor(Math.random() * FW_SPOTS.length)]; F.bursts.push({ x: sp[0] + (Math.random() - .5) * 40, y: sp[2] + Math.random() * 14, z: sp[1] + (Math.random() - .5) * 30, t: 0, c: new THREE.Color().setHSL(Math.random(), 1, .6), s: Math.random() * 1000 }); }
     let n = 0; F.bursts = F.bursts.filter(b => (b.t += dt) < 2.2); for (const b of F.bursts) for (let i = 0; i < 100 && n < F.N; i++, n++) { const a = (i * 2.399 + b.s), el = Math.acos(1 - 2 * ((i + .5) / 100)), r = b.t * 9 * (1 - b.t * .2); P[n * 3] = b.x + Math.sin(el) * Math.cos(a) * r; P[n * 3 + 1] = b.y + Math.cos(el) * r - b.t * b.t * 2; P[n * 3 + 2] = b.z + Math.sin(el) * Math.sin(a) * r; const f = Math.max(0, 1 - b.t / 2.2); C[n * 3] = b.c.r * f; C[n * 3 + 1] = b.c.g * f; C[n * 3 + 2] = b.c.b * f; }
     for (; n < F.N; n++) P[n * 3 + 1] = -99; F.pts.attributes.position.needsUpdate = F.pts.attributes.color.needsUpdate = true; }
@@ -1282,8 +1375,8 @@ export async function createVille(api) {
   function riseTick() { if (!RISE.length) return; const now = performance.now(); for (let i = RISE.length - 1; i >= 0; i--) { const r = RISE[i], k = clamp((now - r.t0) / 2600, 0, 1); r.o.scale.y = Math.max(.02, 1 - Math.pow(1 - k, 3)); if (k >= 1) { r.o.scale.y = 1; RISE.splice(i, 1); } } }
   function mairieTick(t, dt) { riseTick(); if (!VS || !VS.mairie) return; paradeTick(t); themeTick();
     if (MAIRIE.jetski.visible) MAIRIE.jetski.userData.bob.forEach((o, i) => { o.position.y = -.28 + Math.sin(t * 1.6 + i) * .08; });
-    const conc = evOn('concert'); { const a = conc && VS.mairie.ev.at ? VS.mairie.ev.at : [-74, 103]; MAIRIE.scene.position.set(a[0] - 12, 0, a[1]); MSOL.scene[0][0] = a[0] - 12; MSOL.scene[0][1] = a[1]; if (conc) MAIRIE.scene.visible = true; else if (VS.mairie.beach) MAIRIE.scene.visible = VS.mairie.beach.includes('scene'); } /* la scène est montée là où le maire a lancé le concert */ MAIRIE.scene.userData.spots.forEach((c, i) => { c.visible = !!(conc && MAIRIE.scene.visible); if (conc) { c.rotation.z = Math.sin(t * 1.4 + i * 1.3) * .5; c.rotation.x = -.35 + Math.cos(t * 1.1 + i) * .3; c.material.color.setHSL((t * .2 + i / 4) % 1, 1, .6); } });
-    if (evOn('feu') || Date.now() < ageFw) fwTick(MAIRIE.fw, dt); else if (MAIRIE.fw.bursts.length) { MAIRIE.fw.bursts = []; fwTick(MAIRIE.fw, 0); }
+    const conc = evOn('concert'); { const a = conc && VS.mairie.ev.at ? VS.mairie.ev.at : [-74, 103]; MAIRIE.scene.position.set(a[0] - 12, 0, a[1]); MSOL.scene[0][0] = a[0] - 12; MSOL.scene[0][1] = a[1]; if (conc) MAIRIE.scene.visible = true; else if (VS.mairie.beach) MAIRIE.scene.visible = VS.mairie.beach.includes('scene'); } /* la scène est montée là où le maire a lancé le concert */ if (MAIRIE.scene.visible) sceneAge(); MAIRIE.scene.userData.spots.forEach((c, i) => { c.visible = !!(conc && MAIRIE.scene.visible && CL >= 5); /* projecteurs : seulement les scènes moderne et or */ if (conc) { c.rotation.z = Math.sin(t * 1.4 + i * 1.3) * .5; c.rotation.x = -.35 + Math.cos(t * 1.1 + i) * .3; c.material.color.setHSL((t * .2 + i / 4) % 1, 1, .6); } });
+    { const fwOn = evOn('feu') || Date.now() < ageFw, vil = fwOn && CL < 3; FIRE.visible = vil && !inside; if (vil) fireTick(t); if (fwOn && !vil) fwTick(MAIRIE.fw, dt); else if (MAIRIE.fw.bursts.length) { MAIRIE.fw.bursts = []; fwTick(MAIRIE.fw, 0); } } /* village : feux de joie et lampions au lieu des fusées */
     const thC = VS.mairie.theme && VS.mairie.theme.end > Date.now() ? VS.mairie.theme.k : '', cfK = evOn('carnaval') ? 'carnaval' : thC; const cf = MAIRIE.confetti; if (cf.userData.th !== cfK) confColor(cfK); cf.visible = !!cfK && !inside; if (cf.visible) { cf.position.set(me.x, 0, me.z); const P = cf.geometry.attributes.position.array; for (let i = 0; i < P.length; i += 3) { P[i + 1] -= dt * (1.2 + (i % 7) * .15); P[i] += Math.sin(t * 2 + i) * dt * .4; if (P[i + 1] < 0) P[i + 1] = 14; } cf.geometry.attributes.position.needsUpdate = true; } }
   const CBOARD = textPlane(6, 4.2); CBOARD.position.set(-12 + CX, 3.2, -133.6 + CZ); { const CBG = new THREE.Group(); CBG.add(CBOARD); const post = new THREE.Mesh(new THREE.BoxGeometry(.2, 1.2, .2), mat('#3a3f4a')); post.position.set(-12 + CX, .6, -133.7 + CZ); CBG.add(post); let G8 = LVG[8]; if (!G8) { G8 = LVG[8] = new THREE.Group(); G8.userData.lv = 8; G8.visible = lvOk(8, CL); scene.add(G8); } G8.add(CBG); } let cboardKey = ''; /* tableau des records : posé près de la ligne de départ du circuit (décalé sur la pointe est), visible seulement quand le circuit existe */
   let projSolids = []; const COLL0 = COLL.length;
@@ -1336,12 +1429,22 @@ export async function createVille(api) {
   function guestCars(P, on) { const h = on && HOUSES[P.i], o = on && VS.houses && VS.houses[P.i], lv = o ? o[2] || 0 : 0, key = on && h && lv >= 6 ? P.i + ':' + P.end : '';
     if (GUESTC.key === key) return; GUESTC.key = key; if (GUESTC.g) { scene.remove(GUESTC.g); GUESTC.g = null; } if (!key) return;
     const g = new THREE.Group(); [['berline', '#3b7bff', .65 + 1.27], ['suv', '#ffffff', 3.2 + 1.27]].forEach(([k, c, dx], q) => { if (lv === 9 && q === 0 && !isBH(h)) return; const m = glbVeh(k, c) || carMesh(c); const t = h.rot ?? (h.beach ? Math.PI / 2 : 0); if (isBH(h)) { const [wx, wz] = rotP(h, q ? 2.93 : -2.93, 4.65); m.position.set(wx, .05, wz); m.rotation.y = t - Math.PI / 2; } else { const [wx, wz] = rotP(h, dx, 3.6); m.position.set(wx, .16, wz); m.rotation.y = t; } g.add(m); }); scene.add(g); GUESTC.g = g; }
-  function partyTick(t, dt) { const P = VS && VS.party; const on = !!P && P.end > Date.now(); guestCars(P, on); PARTY.visible = on && !inside; disco.visible = on && inside && inside.i === P.i; dlights.forEach(l => l.intensity = disco.visible ? 26 : PARTY.visible ? 40 : 0);
+  /* devant la maison pendant la fête : tambour ka + buffet (cases), buffet (colonial), sono + buffet (moderne, or) */
+  const PPROPS = { key: '', g: null };
+  function partyProps(P, on) { const h = on && HOUSES[P.i], o = on && VS.houses && VS.houses[P.i], lv = o ? o[2] || 0 : 0, a = FAGE(), key = on && h ? P.i + ':' + a + ':' + lv : '';
+    if (PPROPS.key !== key) { PPROPS.key = key; if (PPROPS.g) { scene.remove(PPROPS.g); PPROPS.g = null; } if (key) { const g = new THREE.Group(), t = h.rot ?? (h.beach ? Math.PI / 2 : 0), bh = isBH(h);
+      /* places libres du jardin (repère de la maison, façade vers +z) : [x, z, rotation] du buffet puis de la musique ; évite le panneau, la piscine (niv. ≥ 7) et les voitures d'invités (niv. ≥ 6) */
+      const S = bh ? (lv >= 6 ? [[0, 5.9, Math.PI], [0, 2.6, 0]] : [[-.6, 5.6, Math.PI], [-3.9, 4.6, Math.PI]]) : lv >= 6 ? [[.2, 4.0, Math.PI / 2], [-3.1, 1.5, 0]] : [[2.9, 4.7, Math.PI], [-.2, 4.9, Math.PI]];
+      const L = a === 'cases' ? [['table_buffet', S[0]], ['tambour_ka', S[1]]] : a === 'colonial' ? [['table_buffet', S[0]]] : [['table_buffet', S[0]], ['sono_moderne', S[1]]];
+      L.forEach(([n, [lx, lz, r]]) => { const m = fModel(n); if (!m) return; const [wx, wz] = rotP(h, lx, lz); m.position.set(wx, .16, wz); m.rotation.y = t + r; g.add(m); }); scene.add(g); PPROPS.g = g; } }
+    if (PPROPS.g) PPROPS.g.visible = !inside; }
+  function partyTick(t, dt) { const P = VS && VS.party; const on = !!P && P.end > Date.now(); guestCars(P, on); partyProps(P, on); PARTY.visible = on && !inside; const inP = !!(on && inside && inside.i === P.i), mod = CL >= 5; disco.visible = inP && mod; /* boule disco et faisceaux : à partir de l'âge moderne */ dlights.forEach(l => l.intensity = inP ? 26 : PARTY.visible ? 40 : 0);
+    if (PARTY.userData.mod !== mod) { PARTY.userData.mod = mod; PBEAMS.forEach(m => m.visible = mod); PLIGHTS.forEach((m, k) => m.material.color.set(mod ? new THREE.Color().setHSL(k / 8, 1, .6) : ['#ffb347', '#ff7a2b', '#ffd27a', '#ff5a3c'][k % 4])); dlights[1].color.set(mod ? '#3bd8ff' : '#ffc070'); } /* avant : lampions et lumière chaude */
     if (!on) return; const h = HOUSES[P.i]; if (!h) return;
     if (PARTY.visible) { PARTY.position.set(h.cx, 0, h.cz); PLIGHTS.forEach((m, k) => { const a = t * 1.5 + k / 8 * 6.28; m.position.set(Math.cos(a) * 5, 6 + Math.sin(t * 3 + k) * .6, Math.sin(a) * 5); });
       PBEAMS.forEach((m, k) => { m.position.set((k % 2 ? 1 : -1) * 2.5, 4.5, (k < 2 ? 1 : -1) * 2.5); m.rotation.set(Math.sin(t * 1.3 + k * 1.7) * .55, 0, Math.cos(t * 1.1 + k) * .55); m.material.color.setHSL((t * .15 + k / 4) % 1, 1, .55); });
-      dlights[0].position.set(h.cx + Math.cos(t * 2) * 4, 3, h.cz + Math.sin(t * 2) * 4); dlights[1].position.set(h.x, 2.5, h.z + 1); dlights[0].color.setHSL((t * .2) % 1, 1, .5); }
-    if (disco.visible) { disco.position.set(inside.ax, 2.6, inside.az); disco.rotation.y += dt * 1.5; dlights[0].position.set(inside.ax + Math.cos(t * 2) * 3, 2.2, inside.az + Math.sin(t * 2) * 3); dlights[1].position.set(inside.ax - Math.cos(t * 2.4) * 3, 2.2, inside.az - Math.sin(t * 1.7) * 3); }
+      dlights[0].position.set(h.cx + Math.cos(t * 2) * 4, 3, h.cz + Math.sin(t * 2) * 4); dlights[1].position.set(h.x, 2.5, h.z + 1); if (mod) dlights[0].color.setHSL((t * .2) % 1, 1, .5); else dlights[0].color.setHSL(.07 + Math.sin(t * 7) * .015, 1, .55); }
+    if (inP) { disco.position.set(inside.ax, 2.6, inside.az); disco.rotation.y += dt * 1.5; dlights[0].position.set(inside.ax + Math.cos(t * 2) * 3, 2.2, inside.az + Math.sin(t * 2) * 3); dlights[1].position.set(inside.ax - Math.cos(t * 2.4) * 3, 2.2, inside.az - Math.sin(t * 1.7) * 3); }
     // invité : bonus en arrivant près de la maison ou dedans
     if (!P.mine && partyJoined !== P.end && ((inside && inside.i === P.i) || Math.hypot(me.x - h.x, me.z - h.z) < 8)) { partyJoined = P.end; api.send({ t: 'mg', g: 'ville', a: 'partyJoin', i: P.i }); } }
   // ================================================================ 🛠️ koudmen : échafaudage selon l'âge (bambou au village, bois colonial, métal moderne), tas de planches, barre de progression
@@ -1861,6 +1964,7 @@ export async function createVille(api) {
       if (near) { const t = Math.atan2(me.x - n.x, me.z - n.z); n.g.rotation.y = t; } else n.g.rotation.y = q.r + (n.rev ? Math.PI : 0);
       animHuman(n.g, n.sp && !(n.pause > now) && !near ? n.sp : 0, dt); if (!n.key) n.g.children[n.g.children.length - 1].visible = near; }
     // voitures (s'arrêtent devant le joueur)
+    if (carsLv !== CL && carDress) carsDress(); /* nouveau niveau : modèles de la circulation débloqués */
     for (const c of CARS) { if (!c.g.visible) continue; const q = pathPos(c.route, c.d); const fx = Math.sin(q.r), fz = Math.cos(q.r); const dx = me.x - q.x, dz = me.z - q.z; const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
       let block = ahead > 0 && ahead < 7 && side < 1.8; for (const o of Object.values(others)) { const ox = o.x - q.x, oz = o.z - q.z; const a2 = ox * fx + oz * fz; if (a2 > 0 && a2 < 7 && Math.abs(ox * fz - oz * fx) < 1.8) block = true; }
       for (const c2 of CARS) if (c2 !== c && c2.route === c.route) { const q2 = pathPos(c2.route, c2.d); const ox = q2.x - q.x, oz = q2.z - q.z; const a2 = ox * fx + oz * fz; if (a2 > 0 && a2 < 7 && Math.abs(ox * fz - oz * fx) < 1.5) block = true; }
