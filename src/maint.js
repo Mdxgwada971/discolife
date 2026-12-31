@@ -2,11 +2,16 @@
 // avec un écran « maintenance » pour tous), puis on publie les nouveautés avec on: false et une nouvelle version v :
 // à la reconnexion, chaque joueur voit la liste des nouveautés une fois.
 export const MAINT = {
-  on: false,
+  on: true,
   msg: '🔧 Discolife est en maintenance : la ville se met à jour. Reviens dans quelques minutes, il y a des nouveautés !',
-  v: 'lagon-4500',
+  v: 'audit-3112',
   news: [
-    '🌊 Nouveau : 4 terrains « pieds dans le lagon » sur le boulevard du Lagon (n° 5, 7, 9 et 11) passent à 4500 🪙, avec des maisons de bord de mer comme à la plage. Les autres terrains du boulevard restent à 3000 🪙.',
-    '🏠 Si tu as déjà une maison sur un de ces terrains, rien ne change pour toi côté prix : tes travaux restent au prix normal, et ta maison prend le style bord de mer.',
+    '🛠️ Grande relecture du jeu : une trentaine de bugs et d\'incohérences corrigés (ville, mini-jeux, profil, boutique).',
+    '📱 Téléphone en paysage : les boutons tactiles restent maintenant dans l\'écran.',
+    '⌨️ Tu peux enfin écrire une annonce ou un texte dans un panneau sans déclencher les touches du jeu.',
+    '🎤 Le maire peut monter la scène de concert dès le niveau 3 (plus besoin des jet-skis).',
+    '🔗 Invitations : +200 🪙 quand ton invité est encore actif au bout de 7 jours (plus de prime immédiate).',
+    '🏪 Les stands rapportent seulement quand leur propriétaire est en ville, comme prévu.',
+    '🎄 Les guirlandes de Noël restent jusqu\'au 6 janvier. Bonne année à toute La Maison ! 🎆',
   ],
 };
