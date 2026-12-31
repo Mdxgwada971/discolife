@@ -10,7 +10,7 @@ import { ISLANDS, BRIDGES, onLand, inPoly, LOTS, CURVES, VOLCAN, CIRCUIT_OFF, lo
 // modèles fabriqués avec Blender (tools/blender/build_models.py) ; si l'un manque, le jeu garde ses formes simples
 async function loadModels() { const L = new GLTFLoader(), out = {}; const one = k => new Promise(res => { const t = setTimeout(() => res(null), 8000); L.load(`./models/${k}.glb`, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
   const PCQ = !(('ontouchstart' in window) || navigator.maxTouchPoints > 0); // PC d'abord : modèles détaillés ; téléphones : versions allégées
-  const keys = ['human', 'palm', 'car', 'trees', 'houses', 'village', 'port', 'landmarks', 'town', 'modern', 'life'], files = { human: PCQ ? 'human_hd' : 'human', trees: PCQ ? 'trees_hd' : 'trees', ...(PCQ ? {} : { village: 'village_lite', port: 'port_lite', landmarks: 'landmarks_lite', town: 'town_lite', modern: 'modern_lite', life: 'life_lite' }) }; /* téléphones : modèles allégés (tools/blender/lite.py) */ const res = await Promise.all(keys.map(k => one(files[k] || k).then(g => g || (files[k] ? one(k) : null)))); keys.forEach((k, i) => out[k] = res[i]);
+  const keys = ['human', 'palm', 'car', 'trees', 'houses', 'village', 'port', 'landmarks', 'town', 'modern', 'life', 'meteo'], files = { human: PCQ ? 'human_hd' : 'human', trees: PCQ ? 'trees_hd' : 'trees', ...(PCQ ? {} : { village: 'village_lite', port: 'port_lite', landmarks: 'landmarks_lite', town: 'town_lite', modern: 'modern_lite', life: 'life_lite', meteo: 'meteo_lite' }) }; /* téléphones : modèles allégés (tools/blender/lite.py) */ const res = await Promise.all(keys.map(k => one(files[k] || k).then(g => g || (files[k] ? one(k) : null)))); keys.forEach((k, i) => out[k] = res[i]);
   // les véhicules se chargent ensuite en arrière-plan (la ville s'ouvre plus vite, surtout sur téléphone)
   out.vehReady = Promise.all(VKINDS.map(k => one('veh_' + k).then(g => { out['veh_' + k] = g; }))); return out; }
 const VKINDS = ['trott', 'scoot', 'moto', 'citadine', 'berline', 'van', 'suv', 'pickup', 'sportive', 'supercar'];
@@ -159,7 +159,7 @@ export async function createVille(api) {
   const hmatCache = {}; const hmat = c => hmatCache[c] || (hmatCache[c] = new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .05 })); // cheveux avec un léger reflet
   // ================================================================ décor fusionné (un seul gros maillage = rapide, même sur téléphone)
   const RESERVE = [[-69, 91, -51, 105]]; /* emplacements réservés (hôtel de l'âge d'or) : pas d'arbre dessus */
-  const PARTS = { op: [], glow: [] }; const COLL = []; const MAPR = []; const LABELS = [];
+  const PARTS = { op: [], glow: [] }; const COLL = []; const MAPR = []; const LABELS = []; const PARASOL = { o: [], c: [], m: [] }; /* ⛱️ parasols ouverts / fermés (maillages à part, basculés selon la météo) */
   // 🏗️ niveaux de ville : chaque morceau du décor retient le niveau à partir duquel il apparaît (LV) ; négatif = visible seulement AVANT ce niveau
   let LV = 1, CL = 1; const LVG = {}, LVM = []; CLG = () => CL;
   const TM = name => !!((MODELS.town && MODELS.town.scene.getObjectByName(name)) || (MODELS.modern && MODELS.modern.scene.getObjectByName(name + '_m'))); /* bâtiments de l'âge colonial modélisés (tools/blender/town.py) */
@@ -717,6 +717,23 @@ export async function createVille(api) {
     lg('table_domino', -14, 97, 0, 0, 1, [-14, 97, 1.8, 1.8]); lg('barbecue_fut', -3, 95, 0, 0, 1, [-2.82, 95.15, 1.25, 1.05]); lg('barbecue_fut', 53, 95, 0, 0, 1, [53.18, 95.15, 1.25, 1.05]); /* plage */
     lg('hamac', -88, 104, 0, 0, 1, [-88, 104, 3.7, 1]); lg('hamac', 86.5, 97, 0, 0, 1, [86.5, 97, 3.7, 1]);
     lg('ponton_peche', -35, -119.5, 0, 0, 1, [-35, -120.1, 1.5, 6.2]); } /* ponton de pêche de la côte nord (vers le large) */
+  // ---------------------------------------------------------------- 🌦️ météo et bord de mer (tools/blender/meteo.py → meteo.glb) : emplacements vérifiés libres (hors routes, maisons, terrains, stands, PNJ, lieux d'événements)
+  { const mg = (n, x, z, r, y, lv, s, t = {}) => { LV = lv; if (gModel('meteo', n, x, z, r, t, y) && s) solid(...s); };
+    /* abris de pluie : un modèle par âge au même arrêt, ouverts côté rue ; collision seulement sur le fond pour pouvoir s'abriter dessous */
+    const abri = (x, z, r, lv, n, D, L, y) => { const c = Math.cos(r), sn = Math.sin(r), bx = x - sn * (D / 2 - .3), bz = z - c * (D / 2 - .3); mg(n, x, z, r, y, lv, Math.abs(c) > .5 ? [bx, bz, L, .6] : [bx, bz, .6, L]); };
+    abri(-11, -6.03, 0, 13, 'abri_bus_cases', 3.26, 4, 0); abri(-13, -6.4, 0, 35, 'abri_colonial', 4, 3.47, .16); /* arrêt de la mairie (l'abribus moderne y est dessiné à partir du niveau 5) */
+    abri(30, 86.23, Math.PI, 13, 'abri_bus_cases', 3.26, 4, 0); abri(30, 86.6, Math.PI, 35, 'abri_colonial', 4, 3.47, 0); abri(30, 85.55, Math.PI, 5, 'abri_moderne', 1.9, 5.02, 0); /* arrêt de la plage */
+    abri(-46.03, 52, Math.PI / 2, 13, 'abri_bus_cases', 3.26, 4, 0); abri(-46.4, 52, Math.PI / 2, 35, 'abri_colonial', 4, 3.47, .16); abri(-45.35, 52, Math.PI / 2, 5, 'abri_moderne', 1.9, 5.02, .16); /* arrêt de la rue x = -40 */
+    mg('yole', 44, 113.5, .05, 0, 1, [44, 113.5, 7.2, 2.5], { hull: '#e53945' }); mg('yole', 45.5, 116.5, -.06, 0, 1, [45.5, 116.5, 7.2, 2.5]); /* yoles rondes tirées sur le sable */
+    mg('gommier', -24, 115, .12, 0, 1, [-24, 115, 6.4, 2.4]); mg('gommier', -15, 114.5, -.08, 0, 1, [-15, 114.5, 6.4, 2.4], { hull2: '#3bd16f' }); mg('gommier', -28, -113.5, Math.PI + .1, 0, 1, [-28, -113.5, 6.4, 2.4], { hull2: '#e53945' }); /* gommiers des pêcheurs (plage et côte nord) */
+    mg('panneau_surf', 90, 111, Math.PI, 0, 1, [90, 111, 1.83, .9]); /* pointe du phare, la plage la plus exposée à la houle */
+    mg('manche_a_air', 101.5, -24.5, 0, 0, -2, [101.5, -24.5, .7, .7]); mg('manche_a_air', 101.5, -24.5, 0, .15, 2, [101.5, -24.5, .7, .7]); /* à l'entrée du ponton, gonflée vers l'est (sens des nuages) */
+    mg('girouette', 66, -5.6, 0, 0, -3, [66, -5.6, .7, .7]); mg('girouette', 66, -5.6, 0, .16, 3, [66, -5.6, .7, .7]); /* devant la capitainerie */
+    mg('seau_pluie', 14, 32, 0, 0, 13, [14, 32, 3.06, 1.91]); /* récupérateur d'eau de pluie près des cases du centre */
+    mg('seau_pluie', -50, 20, -Math.PI / 2, 0, -3, [-50, 20, 1.91, 3.06]); mg('seau_pluie', -50, 20, -Math.PI / 2, .16, 3, [-50, 20, 1.91, 3.06]); /* et dans le jardin entre les cases */
+    /* ⛱️ parasols de plage : ouverts et fermés construits à part (deux maillages), on montre l'un ou l'autre selon la météo */
+    const sv = PARTS.op; LV = 1; [[-50, 110, '#e53945'], [-36, 111, '#ffd84a'], [-20, 111, '#3b7bff'], [-6, 110, '#ff8a3d'], [34, 111, '#2bb5b0'], [64, 110, '#ff5c8a'], [80, 109, '#3bd16f']].forEach(([x, z, col], i) => { const r = i * 1.3;
+      PARTS.op = PARASOL.o; if (gModel('meteo', 'parasol_ouvert', x, z, r, { awning: col })) solid(x, z, .4, .4); PARTS.op = PARASOL.c; gModel('meteo', 'parasol_ferme', x, z, r, { awning: col }); }); PARTS.op = sv; }
   LV = 1;
   if (!gModel('landmarks', 'phare', 100, 100)) { cyl(100, 0, 100, 2.4, 3, '#ffffff'); for (let k = 0; k < 5; k++) cyl(100, 3 + k * 2.4, 100, 2 - k * .2, 2.4, k % 2 ? '#e53945' : '#ffffff'); glowBox(100, 15, 100, 1.6, 1.4, 1.6, '#ffe9a8'); cyl(100, 16.4, 100, 1.2, .6, '#e53945'); solid(100, 100, 4.8, 4.8); LABELS.push([100, 100, '🗼 Phare']); } solid(100, 100, 4.6, 4.6);
   LABELS.push([10, 100, '🏖️ Plage']); LABELS.push([112, -26, '🎣 Ponton']); { const l0 = LV; LV = 2; LABELS.push([95, -36, '⚓ Port']); LV = 5; LABELS.push([60, 20, '⚽ Stade']); LV = 3; LABELS.push([20, 26, '🌳 Parc']); LV = l0; }
@@ -826,6 +843,7 @@ export async function createVille(api) {
   const CITYMAT = new THREE.MeshLambertMaterial({ vertexColors: true }), CITYP = byLv(PARTS.op);
   const city = new THREE.Mesh(merge(CITYP[1] || []), CITYMAT); city.castShadow = city.receiveShadow = true; scene.add(city);
   for (const [t, list] of Object.entries(CITYP)) if (+t !== 1) { const m = new THREE.Mesh(merge(list), CITYMAT); m.castShadow = m.receiveShadow = true; m.userData.lv = +t; LVM.push(m); scene.add(m); }
+  PARASOL.m = [PARASOL.o, PARASOL.c].map(l => { if (!l.length) return null; const m = new THREE.Mesh(merge(l), CITYMAT); m.castShadow = m.receiveShadow = true; scene.add(m); return m; }); if (PARASOL.m[1]) PARASOL.m[1].visible = false;
   /* 🌬️ vent dans la végétation (d'après GPU Gems 3, ch. 16 « Crysis ») : flexion principale qui croît avec la hauteur (pied fixe),
      phase différente par arbre, frémissement des feuilles en haut. Calculé dans le shader : aucun coût processeur. */
   const WIND = { value: 0 };
@@ -1516,12 +1534,12 @@ export async function createVille(api) {
   const others = {}; let VS = null, mission = null, alarm = null, heistEnd = 0, dlg = null, talkN = null, board = false, mapOpen = false, chatOpen = false, open = false, raf = 0, lastSend = 0, lastSent = null, toastT = 0;
   let camOverride = null, yaw = Math.PI / 4, camD = 44, hourOverride = null, camTarget = new THREE.Vector3(me.x, 0, me.z);
   const keys = {}; const joy = { on: false, x: 0, y: 0, id: null };
-  function makeMe(lookOv) { const P = api.prof(api.me()) || { name: '?' }; if (me.g) scene.remove(me.g); me.g = human(outfitFor(api.me(), me.job, lookOv)); me.tag = tagSprite(P.name, me.job, api.avatar(api.me()), true); me.g.add(me.tag); scene.add(me.g); }
-  function makeOther(id, job) { const o = others[id]; const P = api.prof(id) || { name: 'Joueur' }; if (o && o.g) scene.remove(o.g); const g = human(outfitFor(id, job)); g.add(tagSprite(P.name, job, api.avatar(id), false)); scene.add(g); return g; }
+  function makeMe(lookOv) { const P = api.prof(api.me()) || { name: '?' }; if (me.g) { scene.remove(me.g); freeTags(me.g); } me.g = human(outfitFor(api.me(), me.job, lookOv)); me.tag = tagSprite(P.name, me.job, api.avatar(api.me()), true); me.g.add(me.tag); scene.add(me.g); }
+  function makeOther(id, job) { const o = others[id]; const P = api.prof(id) || { name: 'Joueur' }; if (o && o.g) { scene.remove(o.g); freeTags(o.g); } const g = human(outfitFor(id, job)); g.add(tagSprite(P.name, job, api.avatar(id), false)); scene.add(g); return g; }
   function upsertOther(id, x, z, r, m, job, vk) { if (id === api.me()) return; let o = others[id]; if (!o) { o = others[id] = { x, z, r, tx: x, tz: z, tr: r, m: 0, job, last: 0, g: null }; o.g = makeOther(id, job); }
     if (job !== undefined && job !== o.job) { o.job = job; o.g = makeOther(id, job); } o.tx = x; o.tz = z; o.tr = r; o.m = m || 0; o.last = performance.now();
     if ((vk || '') !== (o.vk || '')) { if (o.veh) scene.remove(o.veh); o.veh = null; o.vk = vk || ''; if (vk) { o.veh = vehMesh(vk, vehColor(id, vk), id); scene.add(o.veh); } o.g.visible = !vk || VSPEC[vk].r < 1; } }
-  function dropOther(id) { const o = others[id]; if (!o) return; scene.remove(o.g); if (o.veh) scene.remove(o.veh); delete others[id]; }
+  function dropOther(id) { const o = others[id]; if (!o) return; scene.remove(o.g); freeTags(o.g); if (o.veh) scene.remove(o.veh); delete others[id]; }
 
   // ================================================================ collisions
   function free(x, z, rad = .45) {
@@ -1566,7 +1584,7 @@ export async function createVille(api) {
     const HLi = h.beach ? VS.prices.hlb : h.lagoon ? (VS.prices.hll || VS.prices.hlb) : VS.prices.hl;
     if (VS.me.house === i) { const nx = HLi[VS.me.hl + 1]; const ops = [...(VS.me.hl >= 1 ? [['🚪 Entrer chez moi', () => enterHouse(i)], ['🎉 Faire la fête (15 min)', () => api.send({ t: 'mg', g: 'ville', a: 'party' })]] : []), ...(nx ? [[`🏗️ Construire : ${nx[2]} (${nx[3]} 🪙)`, () => api.send({ t: 'mg', g: 'ville', a: 'build' })], ['🛠️ Construire avec un koudmen (coup de main des voisins)', () => koudLaunch(nx)]] : []), ['🎨 Couleurs et revente', () => openPanel('agence')], ['Fermer', () => { }]];
       return showDlg({ who: `${HLi[VS.me.hl][1]} Chez toi · ${HLi[VS.me.hl][2]}`, text: nx ? `Prochaine étape : **${nx[1]} ${nx[2]}** pour **${nx[3]} 🪙**.${(() => { const h = HOUSES[VS.me.house], C = VS.city; if (!h || !C || !C.caps) return ''; const cap = h.beach ? C.caps.beach : h.prem ? C.caps.prem : (C.caps.flamb || 9); return VS.me.hl + 1 > cap ? `\n🔒 Pour l'instant, ${h.beach ? 'les maisons de plage' : h.prem ? 'les maisons du boulevard du Lagon' : 'les maisons de la rue des Flamboyants'} s'arrêtent à l'étape ${cap} : la suite arrive quand la ville monte de niveau.` : ''; })()}` : 'Tu as le plus beau logement de la ville 👑', opts: ops.map(o => o[0]), cb: k => ops[k][1]() }); }
-    if ((o[2] || 0) < 1) return showDlg({ who: `🟫 Terrain de ${o[0]}`, text: 'Les travaux n\'ont pas encore commencé.' }); showDlg({ who: `🏠 Chez ${o[0]}`, text: `Toc toc… La porte est ouverte : tu peux visiter la ${HLi[o[2]][2].toLowerCase()} de ${o[0]}.`, opts: ['🚪 Entrer', 'Non merci'], cb: k => { if (k === 0) enterHouse(i); } }); }
+    if ((o[2] || 0) < 1) return showDlg({ who: `🟫 Terrain de ${o[0]}`, text: 'Les travaux n\'ont pas encore commencé.' }); { const fr = o[3] && relFriend(o[3]); if (fr) { enterHouse(i); return toast(`${fr.st >= 4 ? '💛' : '🤝'} Porte ouverte : ${o[0]} fait partie de tes amis, tu entres sans frapper !`); } } /* 🤝 porte ouverte aux amis (étape Ami et plus) */ showDlg({ who: `🏠 Chez ${o[0]}`, text: `Toc toc… La porte est ouverte : tu peux visiter la ${HLi[o[2]][2].toLowerCase()} de ${o[0]}.`, opts: ['🚪 Entrer', 'Non merci'], cb: k => { if (k === 0) enterHouse(i); } }); }
   function work() { if (VS && VS.me.next > Date.now() && !(me.job === 'casseur' && false)) { const m = Math.ceil((VS.me.next - Date.now()) / 60e3); return showDlg({ who: '⏳ Pause', text: `Ton prochain service est dans ${m} min. Profite de la ville en attendant !` }); } talkN = null; api.send({ t: 'mg', g: 'ville', a: 'work' }); }
   function talk(n) { if (n.key) { talkN = n.n; api.send({ t: 'mg', g: 'ville', a: 'talk', n: n.n }); } else showDlg({ who: n.name, text: n.line }); n.pause = performance.now() + 6000; }
   // ================================================================ dialogues, tableau des métiers, carte
@@ -1718,7 +1736,7 @@ export async function createVille(api) {
     const c = el.querySelector('canvas'), g = c.getContext('2d'), s = 900 / MSZ, Z0 = 150, k = 1024 / MSZ; g.drawImage(MAPC, 0, (OZ - Z0) * k, 1024, 2 * Z0 * k, 0, 0, 900, 2 * Z0 * s); mapLabels(g, s, OZ - Z0, true);
     if (GPS && GPS.path) { g.strokeStyle = '#b05cff'; g.lineWidth = 4; g.lineJoin = g.lineCap = 'round'; g.beginPath(); GPS.path.forEach(([x, z], i) => i ? g.lineTo((x + OX) * s, (z + Z0) * s) : g.moveTo((x + OX) * s, (z + Z0) * s)); g.stroke(); g.font = '24px system-ui'; g.textAlign = 'center'; g.fillText('📍', (GPS.x + OX) * s, (GPS.z + Z0) * s); }
     c.onclick = e => { const r = c.getBoundingClientRect(), px = (e.clientX - r.left) * c.width / r.width, py = (e.clientY - r.top) * c.height / r.height; setGps(px / s - OX, py / s - Z0); renderMap(); };
-    for (const ot of Object.values(others)) { g.fillStyle = '#ff5c8a'; g.beginPath(); g.arc((ot.x + OX) * s, (ot.z + Z0) * s, 6, 0, 7); g.fill(); }
+    for (const [oid, ot] of Object.entries(others)) { const fr = relFriend(oid); g.fillStyle = fr ? (fr.st >= 4 ? '#ffd84a' : '#5dffb0') : '#ff5c8a'; g.beginPath(); g.arc((ot.x + OX) * s, (ot.z + Z0) * s, fr ? 8 : 6, 0, 7); g.fill(); if (fr) { g.strokeStyle = '#111'; g.lineWidth = 2; g.stroke(); g.font = '800 12px system-ui'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText(`${fr.st >= 4 ? '💛' : '🤝'} ${fr.n}`, (ot.x + OX) * s, (ot.z + Z0) * s - 12); } } /* 🤝 amis (étape Ami et plus) : en vert, meilleurs amis en or, avec leur nom */
     for (const [x, z, col, e] of markers()) { g.font = '24px system-ui'; g.fillText(e, (x + OX) * s, (z + Z0) * s + 8); }
     g.save(); g.translate((me.x + OX) * s, (me.z + Z0) * s); g.rotate(-me.r + Math.PI); g.fillStyle = '#5865f2'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -14); g.lineTo(10, 10); g.lineTo(0, 5); g.lineTo(-10, 10); g.closePath(); g.fill(); g.stroke(); g.restore();
     el.querySelector('#vmClose').onclick = closeMap; }
@@ -1726,13 +1744,23 @@ export async function createVille(api) {
   const mini = $('#vMini'), mg = mini.getContext('2d');
   function drawMini() { const W = 300, s = 3.2; mg.save(); mg.clearRect(0, 0, W, W); mg.beginPath(); mg.arc(150, 150, 150, 0, 7); mg.clip(); mg.fillStyle = '#2aa7cc'; mg.fillRect(0, 0, W, W);
     mg.translate(150, 150); const fx = -Math.sin(yaw), fz = -Math.cos(yaw); mg.rotate(-Math.PI / 2 - Math.atan2(fz, fx)); mg.scale(s, s); mg.translate(-me.x, -me.z);
-    mg.drawImage(MAPC, -OX, -OZ, MSZ, MSZ); for (const ot of Object.values(others)) { mg.fillStyle = '#ff5c8a'; mg.beginPath(); mg.arc(ot.x, ot.z, 1.6, 0, 7); mg.fill(); }
+    mg.drawImage(MAPC, -OX, -OZ, MSZ, MSZ); for (const [oid, ot] of Object.entries(others)) { const fr = relFriend(oid); mg.fillStyle = fr ? (fr.st >= 4 ? '#ffd84a' : '#5dffb0') : '#ff5c8a'; mg.beginPath(); mg.arc(ot.x, ot.z, fr ? 2.4 : 1.6, 0, 7); mg.fill(); if (fr) { mg.strokeStyle = '#111'; mg.lineWidth = .6; mg.stroke(); } }
     if (GPS && GPS.path) { mg.strokeStyle = '#b05cff'; mg.lineWidth = 2.6; mg.lineJoin = mg.lineCap = 'round'; mg.beginPath(); GPS.path.forEach(([x, z], i) => i ? mg.lineTo(x, z) : mg.moveTo(x, z)); mg.stroke(); mg.fillStyle = '#b05cff'; mg.beginPath(); mg.arc(GPS.x, GPS.z, 3.4, 0, 7); mg.fill(); }
     for (const n of NPCS) if (n.key) { mg.fillStyle = '#ffffff'; mg.beginPath(); mg.arc(n.x, n.z, 1.1, 0, 7); mg.fill(); }
     for (const [x, z, col] of markers()) { mg.fillStyle = col; mg.strokeStyle = '#111'; mg.lineWidth = .6; mg.beginPath(); mg.arc(x, z, 2.4, 0, 7); mg.fill(); mg.stroke(); }
     mg.restore(); mg.save(); mg.translate(150, 150); const rr = -Math.PI / 2 - Math.atan2(fz, fx); mg.rotate(rr + (-me.r + Math.PI)); mg.fillStyle = '#5865f2'; mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.beginPath(); mg.moveTo(0, -13); mg.lineTo(9, 9); mg.lineTo(0, 4); mg.lineTo(-9, 9); mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
     mg.save(); mg.translate(150, 150); mg.rotate(rr); mg.fillStyle = '#fff'; mg.font = '900 26px system-ui'; mg.textAlign = 'center'; mg.fillText('N', 0, -118); mg.restore(); }
   function toast(t) { const el = $('#vToast'); el.querySelector('.vc').textContent = t; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => el.style.display = 'none', 3200); }
+  // 🤝 relations entre joueurs : l'état vient du serveur (VS.me.rel, message « vrel ») ; fiche joueur au clic / toucher sur un personnage
+  let relFor = null;
+  const relOf = id => { const R = VS && VS.me && VS.me.rel; return R && R.l.find(x => x.id === id) || null; };
+  const relFriend = id => { const x = relOf(id), R = VS && VS.me && VS.me.rel; return x && R && x.st >= (R.friend || 3) ? x : null; };
+  function relCard(id) { const R = VS && VS.me && VS.me.rel; if (!R || !others[id]) { relFor = null; return; } relFor = id; const P = api.prof(id) || { name: 'Joueur' }, x = relOf(id), S = R.steps, st = x ? x.st : 0, pts = x ? x.pts : 0, nx = S[st], lo = st ? S[st - 1][0] : 0;
+    const hearts = Math.min(5, Math.ceil(pts / 50)), pc = nx ? Math.min(10, Math.floor((pts - lo) / (nx[0] - lo) * 10)) : 10, J0 = others[id].job && VS.jobs ? VS.jobs.find(j => j.k === others[id].job) : null;
+    showDlg({ rel: 1, who: `${st ? S[st - 1][1] : '🫥'} ${P.name}${J0 ? ` · ${J0.e} ${J0.n}` : ''}`, text: `**${st ? S[st - 1][2] : 'Pas encore de lien'}** · ${'💗'.repeat(hearts)}${'🤍'.repeat(5 - hearts)}\n${'🟩'.repeat(pc)}${'⬛'.repeat(10 - pc)} ${pts} pts${nx ? ` → ${nx[1]} ${nx[2]} à ${nx[0]}` : ' 👑'}\nAujourd'hui : ${x ? x.today : 0}/${R.cap} points ensemble.\n${st >= R.friend ? `🤝 Ami : vous vous voyez sur la carte, vous entrez l'un chez l'autre sans frapper, +${R.pay} % de paie en travaillant à moins de ${R.r} m.` : 'Faites des choses ensemble : dansez côte à côte (touches 1 à 5), fêtes, courses, koudmen, événements, réactions sur le fil.'}` }); }
+  function pickOther(cx, cy) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let best = null, bd = TOUCH ? 56 : 42;
+    for (const [id, o] of Object.entries(others)) { if (!o.g || !o.g.visible) continue; v.set(o.g.position.x, o.g.position.y + 1.1, o.g.position.z).project(camera); if (v.z > 1) continue; const sx = r.left + (v.x + 1) / 2 * r.width, sy = r.top + (1 - v.y) / 2 * r.height, d = Math.hypot(sx - cx, sy - cy); if (d < bd) { bd = d; best = id; } }
+    return best; }
 
   // ================================================================ entrées clavier / souris / tactile
   const onKey = (e, down) => { if (!open) return; { const tg = e.target, tn = tg && tg.tagName; if ((tn === 'INPUT' || tn === 'TEXTAREA' || tn === 'SELECT' || (tg && tg.isContentEditable)) && tg.id !== 'vChatIn') { if (!down) keys[e.code] = false; return; } } if (chatOpen) { if (down && e.key === 'Escape') closeChat(); return; }
@@ -1754,7 +1782,7 @@ export async function createVille(api) {
   let drag = null; const cvs = renderer.domElement;
   cvs.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && joy.id === e.pointerId) return; drag = { x: e.clientX, id: e.pointerId, moved: 0 }; });
   window.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) { const dx = e.clientX - drag.x; drag.x = e.clientX; drag.moved += Math.abs(dx); yaw -= dx * .006; } });
-  window.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) drag = null; });
+  window.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) { const tap = drag.moved < 6 && e.target === cvs; drag = null; if (tap && open && !board && !mapOpen && !chatOpen && !(dlg && dlg.opts)) { const id = pickOther(e.clientX, e.clientY); if (id) relCard(id); } } }); /* 🤝 clic / toucher sur un personnage = sa fiche */
   cvs.addEventListener('wheel', e => { camD = clamp(camD + e.deltaY * .02, 14, 60); e.preventDefault(); }, { passive: false });
   // joystick
   const jEl = $('#vJoy'), jK = jEl.querySelector('i');
@@ -1774,7 +1802,9 @@ export async function createVille(api) {
   if (innerWidth < 700) { $('#vBoardB').textContent = '📋'; $('#vQuit').textContent = '✕'; }
 
   // ================================================================ bulles de discussion
-  function say(id, text) { const g = id === api.me() ? me.g : others[id] && others[id].g; if (!g) return; if (g.userData.bub) g.remove(g.userData.bub); const b = bubbleSprite(text); g.add(b); g.userData.bub = b; g.userData.bubT = performance.now() + 6000; }
+  function freeSpr(sp) { if (!sp) return; if (sp.parent) sp.parent.remove(sp); if (sp.material) { if (sp.material.map) sp.material.map.dispose(); sp.material.dispose(); } }
+  function freeTags(g) { if (g) g.traverse(n => { if (n.isSprite && n.material) { if (n.material.map) n.material.map.dispose(); n.material.dispose(); } }); }
+  function say(id, text) { const g = id === api.me() ? me.g : others[id] && others[id].g; if (!g) return; if (g.userData.bub) freeSpr(g.userData.bub); const b = bubbleSprite(text); g.add(b); g.userData.bub = b; g.userData.bubT = performance.now() + 6000; }
 
   // ================================================================ boucle
   let last = performance.now(), frameN = 0, wasNight = null, curHour = 12, windT = 0, cloudX = 0;
@@ -1824,7 +1854,7 @@ export async function createVille(api) {
       const oSwim = !o.veh && o.x < 380 && !onPrivPier(o.x, o.z) && !onLand(o.x, o.z) && !(o.x > 99 && Math.abs(o.z + 20) < 2.4); /* nage seulement dans l'eau (avant : tout ce qui sortait du centre) */ o.g.position.set(o.x, (oSwim ? (MODELS.human ? -1.4 : -1.62) : groundY(o.x, o.z)) + (o.veh && o.vk !== 'car' ? (o.vk === 'trott' ? .22 : .35) : 0), o.z); o.g.rotation.y = o.r; if (o.veh) { o.veh.position.set(o.x, groundY(o.x, o.z), o.z); o.veh.rotation.y = o.r; const u = o.g.userData; u.L.rotation.x = u.R.rotation.x = o.vk === 'trott' ? 0 : -1.3; joints(u, o.vk === 'trott' ? .1 : 1.25, o.vk === 'trott' ? .1 : 1.25, -.5, -.5); u.body.position.y = o.vk === 'trott' ? 0 : -.45; } else if (o.e && sp < .3) { o.et = (o.et || 0) + dt; emotePose(o.g, o.e, o.et); } else animHuman(o.g, o.m === 0 && sp < .3 ? 0 : Math.max(sp, o.m === 2 ? 8 : 4), dt);
       if (frameN % 60 === 0) { const wk = wearKey(id); if (o.wk === undefined) o.wk = wk; else if (o.wk !== wk) { o.wk = wk; o.g = makeOther(id, o.job); } } }
     // bulles
-    for (const g of [me.g, ...Object.values(others).map(o => o.g)]) if (g && g.userData.bub && now > g.userData.bubT) { g.remove(g.userData.bub); g.userData.bub = null; }
+    for (const g of [me.g, ...Object.values(others).map(o => o.g)]) if (g && g.userData.bub && now > g.userData.bubT) { freeSpr(g.userData.bub); g.userData.bub = null; }
     // PNJ
     for (const n of NPCS) { const near = Math.hypot(n.x - me.x, n.z - me.z) < 3.2; if (n.sp && !(n.pause > now) && !near) n.d += dt * n.sp * (n.rev ? -1 : 1);
       const q = pathPos(n.path, n.d); n.x = q.x; n.z = q.z; n.g.position.set(q.x, groundY(q.x, q.z), q.z);
@@ -1851,6 +1881,7 @@ export async function createVille(api) {
     const T = Date.now() / 1000 / DAY_LEN, hour = hourOverride !== null ? hourOverride : ((T % 1) * 24 + 8) % 24, day = DAYS[Math.floor(T + 8 / 24) % 7];
     curHour = hour; const sunA = (hour - 6) / 13.5 * Math.PI, dayK = clamp((Math.sin(sunA) + .18) * 2.2, 0, 1), dusk = clamp(1 - Math.abs(hour - 18) / 1.8, 0, 1) + clamp(1 - Math.abs(hour - 6.6) / 1.2, 0, 1) * .7;
     wxStep(dt); const A = { rain: wxS.rain > .05 }; const wet = wxS.dark * .35; /* 🌦️ météo du serveur (VS.wx) ; plus de neige sur l'île tropicale */
+    { const [po, pf] = PARASOL.m, shut = !!pf && (wxS.rain > .5 || wxS.wind > .7); if (po) po.visible = !shut; if (pf) pf.visible = shut || !po; } /* ⛱️ parasols fermés sous la pluie et par vent fort */
     const sky = new THREE.Color('#0c1430').lerp(new THREE.Color('#8fd3f2').lerp(new THREE.Color('#8a9aa8'), wxS.dark), dayK).lerp(new THREE.Color('#ffb07a'), dusk * .6 * (1 - wxS.dark * .7));
     { const top = new THREE.Color('#06102a').lerp(new THREE.Color('#2f7fd6').lerp(new THREE.Color('#68788a'), wxS.dark), dayK).lerp(new THREE.Color('#4a5aa0'), dusk * .35), hor = sky.clone().lerp(new THREE.Color('#ffffff'), dayK * .18 * (1 - dusk));
       SKYU.top.value.copy(top); SKYU.hor.value.copy(hor); SKYU.sunDir.value.set(Math.cos(sunA), Math.max(-.2, Math.sin(sunA)), .45).normalize(); SKYU.sunCol.value.set(dusk > .25 ? '#ffb070' : '#fff2d0'); SKYU.sunK.value = clamp(dayK * 1.3, 0, 1) * (1 - wxS.dark * .85);
@@ -1959,6 +1990,7 @@ export async function createVille(api) {
     if (m.t === 'vall') { for (const [id, x, z, r, j] of m.l) upsertOther(id, x, z, r, 0, j); return; }
     if (m.t === 'vp') { upsertOther(m.id, m.x, m.z, m.r, m.m, m.j, m.v); if (others[m.id]) others[m.id].e = m.e || ''; return; }
     if (m.t === 'vev') { const E = { concert: m.at ? `🎤 Concert du maire ${m.at[2]} : viens, +20 🪙 !` : '🎤 Concert du maire : viens, +20 🪙 !', boost: '🏗️ Grand chantier : pendant 30 min, chaque activité fait grandir la ville deux fois plus !', feu: '🎆 Feu d\'artifice dans toute la ville !', carnaval: '🎭 Carnaval : le défilé fait le tour du centre-ville, rejoins-le ! (salaires +20 %)', happy: '💸 Happy hour : salaires ×2 !' }; toast((m.k === 'concert' ? E.concert : E[m.k]) || '🎉 Événement en ville !'); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
+    if (m.t === 'vrel') { if (VS && VS.me) VS.me.rel = m.rel; if (m.text) toast(m.text); if (relFor && dlg && dlg.rel) relCard(relFor); return; } /* 🤝 relations : liste mise à jour (et toast quand on passe une étape) */
     if (m.t === 'vkoud') { if (m.on) toast(`🛠️ Koudmen chez ${m.owner} ! Suis la colonne jaune et donne un coup de main (+15 🪙)`); return; } /* l'état complet arrive par le message « ville » envoyé à tous */
     if (m.t === 'vparty') { toast(`🎉 Fête chez ${m.owner} ! Suis la colonne rose 💃`); api.send({ t: 'mg', g: 'ville', a: 'sync' }); return; }
     if (m.t === 'vgoal') { if (m.text) toast(m.text); if (!m.prog && AUD.ctx && !AUD.mute) try { const o = AUD.ctx.createOscillator(), g = AUD.ctx.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.12, AUD.ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001, AUD.ctx.currentTime + .35); o.connect(g); g.connect(AUD.out); o.start(); o.stop(AUD.ctx.currentTime + .36); } catch { } setTimeout(() => api.send({ t: 'mg', g: 'ville', a: 'sync' }), 300); return; }

@@ -30,8 +30,9 @@ export const ISLANDS = {
 };
 export const BRIDGES = []; // pas de pont : tout est sur la même île
 
-export function inPoly(P, x, z) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; }
-export function onLand(x, z) { return BRIDGES.some(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d) || Object.values(ISLANDS).some(P => inPoly(P, x, z)); }
+export function inPoly(P, x, z) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j], xi = a[0], zi = a[1], xj = b[0], zj = b[1]; /* sans déstructuration : appelé à chaque image */ if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; }
+const ISL = Object.values(ISLANDS);
+export function onLand(x, z) { if (BRIDGES.length && BRIDGES.some(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d)) return true; for (let i = 0; i < ISL.length; i++) if (inPoly(ISL[i], x, z)) return true; return false; }
 export function islandOf(x, z) { for (const [k, P] of Object.entries(ISLANDS)) if (inPoly(P, x, z)) return k; return null; }
 
 // ⛰️ « La Soufrière » : gros volcan à l'ouest, avec la route qui en fait le tour
