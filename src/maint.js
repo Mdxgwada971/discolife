@@ -2,13 +2,14 @@
 // avec un écran « maintenance » pour tous), puis on publie les nouveautés avec on: false et une nouvelle version v :
 // à la reconnexion, chaque joueur voit la liste des nouveautés une fois.
 export const MAINT = {
-  on: false,
+  on: true,
   msg: '🔧 Discolife est en maintenance : la ville se met à jour. Reviens dans quelques minutes, il y a des nouveautés !',
-  v: 'amis-1',
+  v: 'ages-1',
   news: [
-    '🤝 Nouveau : les relations entre joueurs ! Faites des choses ensemble (fêtes, danses côte à côte, koudmen, courses, événements) pour passer de Connaissance à Copain, Ami puis Meilleur ami.',
-    '💛 Tes amis apparaissent en couleur sur la carte, leur maison t\'est ouverte sans frapper, et travailler près d\'un ami donne +5 % de paie. Touche un joueur pour voir votre lien.',
-    '⛱️ Le bord de mer s\'anime : abris de pluie selon l\'âge de la ville, parasols qui se ferment sous la pluie et le vent, yoles et gommiers sur le sable, girouette et manche à air au port.',
-    '⚡ La ville est plus fluide, surtout sur téléphone.',
+    '🏛️ La ville suit maintenant son âge partout : le port, l\'éclairage, les fêtes et les véhicules changent avec le niveau de la ville.',
+    '⚓ Le port passe du hangar en bambou au village, aux magasins en pierre de l\'âge colonial, aux hangars modernes, jusqu\'à l\'entrepôt doré.',
+    '🔥 La nuit : torches et feu de camp au village, réverbères en fonte à l\'âge colonial, lampadaires LED à l\'âge moderne, candélabres dorés à l\'âge d\'or.',
+    '🎭 Le carnaval, la scène de concert, les banderoles et le sapin changent selon l\'âge. Au village, on fête autour d\'un feu de joie avec des lampions.',
+    '🚗 Plus de voitures modernes avant leur époque : station-service à l\'ancienne et étals en bois au niveau 4, police à partir du niveau 5.',
   ],
 };
