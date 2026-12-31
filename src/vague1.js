@@ -50,7 +50,7 @@ export function installVague1(House) {
       const I = this.world.inv; if (!I || !I.pend || !I.pend.length) return; const keep = [];
       for (const r of I.pend) {
         if (Date.now() - r.at < 7 * 864e5) { keep.push(r); continue; }
-        const p = this.profiles[r.id]; const here = !!(this.srv().mem || {})[r.id]; const active = p && ((p.xp || 0) > 30 || (p.vocSec || 0) > 1800);
+        const p = this.profiles[r.id]; const here = !!(this.srv().mem || {})[r.id]; const active = p && ((p.lvl || 1) > 1 || (p.xp || 0) > 30 || (p.vocSec || 0) > 1800);
         if (here && active) { const q = this.liveProfile(r.by); q.coins += 200; this.addXP(q, 40); this.pushProf(q); this.toUser(r.by, { t: 'toast', text: `🔗 Ton filleul ${p.name} est resté actif une semaine : +200 🪙 !` });
           const ch = await this.chanId(/mini-jeux/i, 0); if (ch) await this.discord('POST', `/channels/${ch}/messages`, { content: `🔗 **${q.name}** touche **+200 🪙** : son filleul **${p.name}** est toujours là après une semaine 🎉`, allowed_mentions: { parse: [] } }); }
       }
