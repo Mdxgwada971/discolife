@@ -1,9 +1,9 @@
 # Discolife — versions allégées des modèles pour les téléphones (Blender, bpy 5.3).
-# Lancer :  python tools/blender/lite.py   → public/models/<nom>_lite.glb (environ moitié moins de triangles)
+# Lancer :  python tools/blender/lite.py [noms…]   (sans argument : tous)  → public/models/<nom>_lite.glb (environ moitié moins de triangles)
 # Le jeu les charge à la place des modèles complets sur les appareils tactiles (voir loadModels dans public/ville3d.js).
-import bpy, os
+import bpy, os, sys
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'models')
-for name in ['village', 'port', 'landmarks', 'town', 'modern']:
+for name in [a for a in sys.argv[1:] if not a.startswith('-')] or ['village', 'port', 'landmarks', 'town', 'modern', 'life']:
     src = os.path.join(OUT, name + '.glb')
     if not os.path.exists(src): continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -11,7 +11,8 @@ for name in ['village', 'port', 'landmarks', 'town', 'modern']:
     before = after = 0
     for o in bpy.data.objects:
         if o.type != 'MESH': continue
-        before += sum(len(p.vertices) - 2 for p in o.data.polygons)
+        n = sum(len(p.vertices) - 2 for p in o.data.polygons); before += n
+        if n < 300: after += n; continue  # objets déjà très légers (bancs, bornes…) : gardés tels quels, la décimation les casse
         m = o.modifiers.new('lite', 'DECIMATE'); m.ratio = .5; m.use_collapse_triangulate = True
         bpy.context.view_layer.objects.active = o
         bpy.ops.object.modifier_apply(modifier=m.name)
