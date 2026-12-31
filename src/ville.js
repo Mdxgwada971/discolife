@@ -207,6 +207,9 @@ const PROJ_LV = { statue: 3, kiosque: 5, roue: 7, piscine: 7, feu: 8 };
 const LEVEL_GAP = 20 * 3600e3; // au plus un niveau de ville toutes les 20 h (le surplus de points est gardé)
 const DON_FULL = 1000, DON_MAX = 3000; // dons : 1 point par 🪙 jusqu'à 1000 🪙 par jour et par joueur, puis 1 pour 4 jusqu'à 3000 🪙, ensuite refusé
 const CITY_DAY_CAP = 150; // points d'activité max par joueur et par jour (les dons et les dépenses du maire ne sont pas plafonnés)
+/* 🛠️ koudmen (coup de main) : chantier de 10 min sur le terrain de l'hôte ; un seul à la fois dans la ville ; 1 lancé par hôte toutes les 6 h.
+   L'hôte paie l'étape d'avance (prix normal, étape construite tout de suite) et la ville lui rend 5 % par voisin venu aider (25 % max) à la fin, seulement s'il a encore cette étape. */
+const KOUD_T = 10 * 60e3, KOUD_CD = 6 * 3600e3, KOUD_PCT = 5, KOUD_MAXP = 25, KOUD_DAY = 2, KOUD_PAY = 15, KOUD_PTS = 10, KOUD_GAP = 12000, KOUD_N = 3, KOUD_R = 10, KOUD_MAXH = 12;
 const cityLock = (lv, what) => ({ who: '🔒 Pas encore', text: `${what} arrive au **niveau ${lv} de la ville** (${CITY[lv - 1][1]} ${CITY[lv - 1][2]}). Fais grandir l'île : dons à la mairie, services, livraisons, fêtes…` });
 // 4) 🛵 véhicules (vitesse en m/s ; la voiture vient du garage Discolife)
 export const VEH = [['trott', '🛴', 'Trottinette électrique', 300], ['scoot', '🛵', 'Scooter', 900], ['moto', '🏍️', 'Moto sportive', 2000],
@@ -247,6 +250,7 @@ export const GOALS = [
   ['talk3', '💬', 'Discuter avec 3 habitants', 1, 3, 'coeur', { ok: (h, p, s, d) => s.talkD !== d || (s.talkN || 0) <= 9 }],
   ['feed2', '📣', 'Réagir à 2 posts du fil de l\'île', 1, 2, 'coeur', { ok: (h, p, s, d) => !(s.reactDay === d && s.reactN > FEED_REACT_DAY - 2) && (h.V().feed || []).filter(x => x.by !== p.id && !(x.who || []).includes(p.id)).length >= 4 }],
   ['climb', '🌋', 'Grimper au sommet de la Soufrière', 1, 1, 'coeur', { at: [VOLCAN.x, VOLCAN.z], ok: (h, p, s, d) => s.climbD !== d }],
+  ['koud', '🛠️', 'Donner un coup de main à un koudmen', 1, 1, 'coeur', { ok: (h, p, s, d) => { const K = h.koudOn(), L = h.V().koudLast; return !(s.koudDay === d && (s.koudN || 0) >= KOUD_DAY) && ((K && K.owner !== p.id) || (!!L && L.o !== p.id && Date.now() - L.t < 864e5)); } }], /* proposée seulement si un voisin a lancé un koudmen ces dernières 24 h */
   ['party', '🎶', 'Faire la fête (chez toi ou chez un voisin)', 1, 1, 'coeur', { ok: (h, p, s) => s.house !== undefined && s.house !== null && (s.hl || 0) >= 1 }],
   ['eat', '🥟', 'Manger un bon plat (stand d\'un voisin ou étal du marché)', 1, 1, 'coeur', { at: [ND_MKT[0], ND_MKT[1]], ok: (h, p, s, d) => s.eatDay !== d || (s.eatN || 0) < EAT_DAY - 1 }],
   ['jorel', '🪙', 'Donner 20 🪙 à Jorel (il s\'en souviendra…)', 1, 1, 'filou', { npc: 'jorel', ok: (h, p) => p.coins >= 40 }],
@@ -346,6 +350,45 @@ export function installVille(House) {
         v.spont = S = { k: e[0], e: e[1], n: e[2], x: w[0], z: w[1], w: w[2], end: now + 8 * 60e3, seen: [] }; v.spontLast = e[0]; this.villeNews(`${e[1]} ${e[2]} (${w[2]}) : venez vite !`); this.vBcastTown({ t: 'vspont', s: this.spontView() }); this.save(); }
       if (S && !S.seen.includes(a.id) && Math.hypot(x - S.x, z - S.z) < 10 && S.seen.length < 40 && prev && Math.hypot(x - prev.x, z - prev.z) < 60) { /* pas de récompense après un « saut » de position */ S.seen.push(a.id); p.coins += 15; this.cityAdd(p, 5); this.vGoal(p, 'event'); this.vNdAdd(p, 0, 0, 20); this.pushProf(p); this.toast(a.id, `${S.e} ${S.n} : tu es venu ! +15 🪙 · +5 points pour la ville`); this.save(); } },
     spontView() { const S = this.world.ville.spont; return S && S.end > Date.now() ? { k: S.k, e: S.e, n: S.n, x: S.x, z: S.z, w: S.w, end: S.end } : null; },
+    // 🛠️ koudmen : coup de main des voisins sur un chantier de maison (v.koud, un seul à la fois, comme la fête)
+    koudOn() { const k = (this.world.ville || {}).koud; return k && k.end > Date.now() ? k : null; },
+    koudDone(k) { return Object.values(k.h || {}).filter(x => x.n >= KOUD_N).length; },
+    koudPct(k) { return Math.min(KOUD_MAXP, KOUD_PCT * this.koudDone(k)); },
+    koudView(p) { const k = this.koudOn(); if (!k || !HOUSES[k.i]) return null; const H = (k.h || {})[p.id] || null;
+      return { i: k.i, addr: HOUSES[k.i].addr, owner: (this.profiles[k.owner] || {}).name || '?', mine: k.owner === p.id, lv: k.lv, end: k.end, n: this.koudDone(k), pct: this.koudPct(k), maxp: KOUD_MAXP, need: KOUD_N, gap: KOUD_GAP,
+        me: H ? { n: H.n, t: H.t } : { n: 0, t: 0 }, paid: k.owner === p.id ? k.paid : undefined }; },
+    koudMe(p) { const s = this.vilP(p), d = parisDay(), now = Date.now(); return { next: (s.koudT || 0) + KOUD_CD > now ? (s.koudT || 0) + KOUD_CD : 0, left: KOUD_DAY - (s.koudDay === d ? s.koudN || 0 : 0), day: KOUD_DAY, pct: KOUD_PCT, maxp: KOUD_MAXP, pay: KOUD_PAY, pts: KOUD_PTS, min: KOUD_T / 60e3 }; },
+    vKoudTick(now) { const k = (this.world.ville || {}).koud; if (k && k.end <= now) this.vKoudEnd(); },
+    vKoudEnd(cancel) { const v = this.world.ville, k = v.koud; if (!k) return; v.koud = null; const o = this.profiles[k.owner], h = HOUSES[k.i], n = this.koudDone(k);
+      if (cancel || !o || !h) { if (o) delete this.vilP(o).koudSid; this.vBcastTown({ t: 'vkoud', off: 1 }); this.save(); this.villeBcast(); return; }
+      const s = this.vilP(o), E = this.villeEco(), pct = this.koudPct(k);
+      /* remboursement seulement si l'hôte a toujours ce terrain et cette étape (revendre annule le koudmen : jamais de remboursement d'une étape revendue) */
+      const ok = s.house === k.i && E.houses[k.i] === k.owner && (s.hl || 0) >= k.lv && k.id === s.koudSid; delete s.koudSid;
+      const back = ok ? Math.max(0, Math.min(Math.floor(k.paid * pct / 100), k.paid, s.spent || 0)) : 0;
+      if (back) { o.coins += back; s.spent = (s.spent || 0) - back; this.pushProf(o); }
+      this.vFeed('news', n ? `🛠️ Koudmen terminé chez ${o.name} (${h.addr}) : ${n} voisin${n > 1 ? 's' : ''} ${n > 1 ? 'sont venus' : 'est venu'} aider, −${pct} % sur les travaux !` : `🛠️ Koudmen terminé chez ${o.name} (${h.addr}) : personne n'est venu cette fois…`);
+      this.toast(k.owner, back ? `🛠️ Ton koudmen est fini : ${n} coup${n > 1 ? 's' : ''} de main, la ville te rend ${back} 🪙 (−${pct} %) !` : n ? '🛠️ Ton koudmen est fini (pas de remboursement : l\'étape n\'est plus à toi).' : '🛠️ Ton koudmen est fini : personne n\'est venu, la prochaine fois préviens tes voisins !');
+      this.vBcastTown({ t: 'vkoud', off: 1 }); this.save(); this.villeBcast(); },
+    vKoudPos(a, p, x, z, trusted) { const k = this.koudOn(); if (!k) return; const H = (k.h || {})[a.id]; if (!H || H.n <= 0 || H.n >= KOUD_N) return; const h = HOUSES[k.i]; if (!h) return;
+      if (!trusted || Math.hypot(x - h.x, z - h.z) > KOUD_R + 4 || Date.now() - H.t > 60000) { H.n = 0; H.t = 0; this.toast(a.id, '🛠️ Tu as quitté le chantier : ton coup de main est à recommencer (reste près du chantier).'); } },
+    vKoudHelp(ws, a, p, now) { const k = this.koudOn(), who = '🛠️ Koudmen'; if (!k || !HOUSES[k.i]) return this.villeTo(ws, p, { who, text: 'Il n\'y a pas de koudmen en ce moment.' });
+      if (k.owner === p.id) return this.villeTo(ws, p, { who, text: 'C\'est ton chantier : tu ne peux pas t\'aider toi-même ! Préviens tes voisins, chaque coup de main te fait gagner 5 %.' });
+      const q = this.vIn(a.id), h = HOUSES[k.i]; if (!q || q.x >= 380) return this.villeTo(ws, p, { who, text: 'Viens sur le chantier, dans la ville.' });
+      if (now - (q.jt || 0) < 10000) return this.villeTo(ws, p, { who, text: 'Reprends ton souffle une seconde, puis donne ton coup de main.' }); /* 🚫 pas juste après un « saut » de position */
+      if (dist(q, h.x, h.z) > KOUD_R) return this.villeTo(ws, p, { who, text: `Approche-toi du chantier de ${(this.profiles[k.owner] || {}).name || '?'} (${h.addr}).` });
+      k.h = k.h || {}; const H = k.h[p.id] = k.h[p.id] || { n: 0, t: 0 };
+      if (H.n >= KOUD_N) return this.villeTo(ws, p, { who, text: 'Tu as déjà donné ton coup de main sur ce chantier. Merci !' });
+      if (this.koudDone(k) >= KOUD_MAXH) return this.villeTo(ws, p, { who, text: 'Il y a déjà assez de monde sur ce chantier. Merci quand même !' });
+      if (H.n > 0 && now - H.t > 60000) { H.n = 0; H.t = 0; }
+      if (H.n > 0 && now - H.t < KOUD_GAP) { this.toast(a.id, `🛠️ Doucement ! Encore ${Math.ceil((KOUD_GAP - (now - H.t)) / 1000)} s avant le prochain geste (${H.n}/${KOUD_N}).`); return this.villeTo(ws, p); }
+      H.n++; H.t = now; const o = this.profiles[k.owner];
+      if (H.n < KOUD_N) { this.toast(a.id, `🛠️ Coup de main ${H.n}/${KOUD_N} : reste sur le chantier et recommence dans ${KOUD_GAP / 1000} s.`); this.save(); return this.villeTo(ws, p); }
+      const s = this.vilP(p), d = parisDay(); if (s.koudDay !== d) { s.koudDay = d; s.koudN = 0; } const paid = s.koudN < KOUD_DAY;
+      if (paid) { s.koudN++; p.coins += KOUD_PAY; this.cityAdd(p, KOUD_PTS); this.addXP(p, 3); this.vNdAdd(p, 10, 0, 10); } else this.vNdAdd(p, 0, 0, 5); /* l'hôte offre le repas : faim et moral remontent */
+      this.vGoal(p, 'koud'); const n = this.koudDone(k), pct = this.koudPct(k);
+      if (o) this.toast(k.owner, `🛠️ ${p.name} t'a donné un coup de main ! ${n} aide${n > 1 ? 's' : ''} : −${pct} % sur ton étape (remboursé à la fin du koudmen).`);
+      this.vBcastTown({ t: 'vkoud', n, pct, by: p.name }); this.pushProf(p); this.save(); this.villeBcast();
+      return this.villeTo(ws, p, { who: '🛠️ Merci pour le coup de main !', text: `${paid ? `+${KOUD_PAY} 🪙 · +${KOUD_PTS} points pour la ville · 🍽️ +10 · 🎉 +10 (${(o || {}).name || 'l\'hôte'} t'offre le repas)` : `Tu as déjà été payé pour ${KOUD_DAY} koudmen aujourd'hui, mais ton aide compte quand même pour ${(o || {}).name || 'l\'hôte'} 🎉 +5`}.\nLe chantier en est à **${n} coup${n > 1 ? 's' : ''} de main** (−${pct} %).` }); },
     // 🏗️ niveaux de ville
     city() { const v = this.world.ville; return v.city = v.city || { n: 1, pts: 0, top: {} }; },
     cityLv() { CITYLV = () => this.city().n; return this.city().n; },
@@ -385,7 +428,7 @@ export function installVille(House) {
       let total = 0, n = 0; for (const [id, p] of Object.entries(this.profiles)) { const s = p.vil; if (!s) continue;
         s.house = null; s.hl = 0; s.spent = 0; s.veh = ['trott']; delete s.mis; delete s.sc;
         const r = refunds[id] || 0; if (r) { p.coins += r; s.refund1 = r; total += r; n++; } }
-      v.eco = { houses: {}, stands: {}, proj: {} }; for (const [id, j] of Object.entries(v.jobs || {})) if ((UNLOCK.job[j.k] || 1) > 1) delete v.jobs[id]; v.duty = {}; v.party = null;
+      v.eco = { houses: {}, stands: {}, proj: {} }; for (const [id, j] of Object.entries(v.jobs || {})) if ((UNLOCK.job[j.k] || 1) > 1) delete v.jobs[id]; v.duty = {}; v.party = null; v.koud = null;
       if (v.mairie) { v.mairie.beach = []; v.mairie.decor = []; v.mairie.tax = 0; }
       v.city.refund = { n, total }; v.news = v.news || []; v.news.unshift([Date.now(), '🛖 Nouveau départ : l\'île redevient un petit village. À vous de la faire grandir !']);
       this.villeAnnounce(`🛖 **Nouveau départ pour la 🌴 Ville !** L'île redevient un petit village (mairie, ponton, Ti Kafé) et va grandir niveau après niveau grâce à vous : dons à la mairie, services, livraisons, fêtes…\n💰 ${n} joueur${n > 1 ? 's ont' : ' a'} été remboursé${n > 1 ? 's' : ''} de tout ce qu'ils avaient dépensé en ville (terrains, maisons, véhicules, stands, dons) : **${total} 🪙** au total.`);
@@ -541,8 +584,8 @@ export function installVille(House) {
       const mairie = { beach: MM.beach, decor: MM.decor, tax: MM.tax, sal: MM.sal, ev: MM.ev ? { k: MM.ev.k, end: MM.ev.end, at: MM.ev.at || null } : null, theme: MM.theme && MM.theme.end > now ? MM.theme : null, boost: MM.boost > now ? MM.boost : 0, mayor: MM.mayor && this.profiles[MM.mayor] ? this.profiles[MM.mayor].name : null, rank: this.mRank(MM),
         ...(isMayor ? { inf: MM.inf, earned: MM.earned, cd: MM.evCd, policyT: MM.policyT || 0, decT: MM.decT || 0, primeT: MM.primeT || 0, boostCd: MM.boostCd || 0, defs: { lv: MAYOR_LV, ranks: M_RANKS, beach: M_BEACH, events: M_EVENTS, decor: M_DECOR, sal: M_SAL_COST, themes: M_THEMES } } : {}) };
       const circuit = { top: ((v.circuit || {}).top || []).map(r => [r[0], r[1], r[2]]), me: s.lapBest || 0 };
-      return { spont: this.spontView(), city: this.cityView(p), race: this.vRaceView(), circuit, mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), feed: (v.feed || []).slice(0, FEED_VIEW).map(P => this.vFeedView(P, p.id)), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: (this.cityLv(), HLEVELS.map((L, q) => { const N = levelOf(-1, q); return N ? [L[0], N[1], N[2], L[3]] : L; })), /* noms selon l'âge, mêmes que les messages du serveur */ hll: HLEVELS.map((L, q) => [L[0], L[1], HLEVELS_B[q], L[3]]), /* bord du lagon : noms de bord de mer, prix normaux */ hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)), nd: { rest: ND_REST, mkt: [ND_MKT[0], ND_MKT[1], MEAL_MKT], stand: MEAL_STAND, mood: ND_MOOD, st: ND_STANDS, mg: ND_MKT_GAIN } },
-        me: { nd: this.vNdView(p), goals: this.vGoalView(p), feed: this.vFeedMe(p), refund1: s.refund1 || 0, refundTxt: s.refundTxt || '', tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car && this.vVip(p), vip: this.vVip(p), garageCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
+      return { spont: this.spontView(), koud: this.koudView(p), city: this.cityView(p), race: this.vRaceView(), circuit, mairie, party, jobs, bonus, police: Object.keys(v.duty).length, news: v.news.slice(0, 5), feed: (v.feed || []).slice(0, FEED_VIEW).map(P => this.vFeedView(P, p.id)), houses, stands, proj, prices: { stand: STAND_PRICE, up: STAND_UP, veh: VEH, vcol: VCOL, hl: (this.cityLv(), HLEVELS.map((L, q) => { const N = levelOf(-1, q); return N ? [L[0], N[1], N[2], L[3]] : L; })), /* noms selon l'âge, mêmes que les messages du serveur */ hll: HLEVELS.map((L, q) => [L[0], L[1], HLEVELS_B[q], L[3]]), /* bord du lagon : noms de bord de mer, prix normaux */ hlb: HLEVELS.map((L, q) => levelOf(HOUSES.findIndex(h => h.beach), q)), nd: { rest: ND_REST, mkt: [ND_MKT[0], ND_MKT[1], MEAL_MKT], stand: MEAL_STAND, mood: ND_MOOD, st: ND_STANDS, mg: ND_MKT_GAIN } },
+        me: { koud: this.koudMe(p), nd: this.vNdView(p), goals: this.vGoalView(p), feed: this.vFeedMe(p), refund1: s.refund1 || 0, refundTxt: s.refundTxt || '', tuto: s.tuto || [], tutoDone: !!s.tutoDone, look: s.look || null, vc: s.vc || {}, hl: s.hl || 0, veh: s.veh || [], hasCar: !!p.car && this.vVip(p), vip: this.vVip(p), garageCar: !!p.car, own: s.own || [], wear: s.wear || {}, house: s.house ?? null, fuel: Math.round(s.fuel ?? 100), job: mine ? mine.k : null, next: s.next, n: s.n, max: MAX_DAY, jail: s.jail > now ? s.jail : 0, sc: !!s.sc, mis: s.mis || null, canBonus: !!mine && mine.k === 'maire' && !bonus } };
     },
     vGoalView(p) { const G = this.vGoals(p), A = this.vilP(p).asp, cur = A.k && ASPK[A.k] ? A.k : null;
       return { l: G.l.map(([k, n]) => { const g = GOALK[k] || [k, '❔', k, 1, 1, '', null], o = g[6] || {}; return { k, e: g[1], t: g[2], n: Math.min(n, g[4]), max: g[4], asp: g[5], at: o.at || null, npc: o.npc || null }; }), sw: G.sw, all: G.done,
@@ -575,7 +618,7 @@ export function installVille(House) {
       const jump = !legit && Math.hypot(x - prev.x, z - prev.z) > 35 * Math.max(1, (now - prev.t) / 1000) + 5;
       const jt = jump ? now : (prev ? prev.jt || 0 : 0), trusted = now - jt > 10000;
       P[a.id] = { x, z, r, m: mv, v: vk, e: em, t: now, e0, jt };
-      this.vNeeds(a, p, { now, x, z, prev, mv, em, trusted, enter });
+      this.vNeeds(a, p, { now, x, z, prev, mv, em, trusted, enter }); this.vKoudTick(now); this.vKoudPos(a, p, x, z, trusted);
       if (jump) { if (this._laps) delete this._laps[a.id]; if (this._vclimb) delete this._vclimb[a.id]; const RP = R0 && R0.st === 'run' && R0.prog && R0.prog[a.id]; if (RP) { RP.cp = 0; RP.t0 = now; } }
       if (trusted) { this.vLap(a, p, x, z, vk, now); this.vRacePos(a, x, z, vk, now); } this.vRaceTick(now); if (trusted) { this.vSpont(a, p, x, z, now, prev); this.vClimb(a, p, x, z, now); this.vGoalPos(a, p, x, z, vk, now, prev); }
       { const V0 = this.V(); if (V0.jobs[a.id] && V0.jobs[a.id].k === 'maire') { const M = this.mairie(), d = parisDay(); if (M.pres.day !== d) M.pres = { day: d, n: 0, t: now }; if (now - M.pres.t > 5 * 60e3 && M.pres.n < 24) { M.pres.t = now; M.pres.n++; this.mGain(1); this.save(); } } }
@@ -645,11 +688,12 @@ export function installVille(House) {
       if (m.a === 'devgoal' && this.env.DEV) { const G = this.vGoals(p); G.l = String(m.l || '').split(',').filter(k => GOALK[k]).slice(0, 3).map(k => [k, 0]); G.done = 0; G.sw = 0; this.save(); return this.villeTo(ws, p); } // test local uniquement : imposer des envies
       if (m.a === 'devcoins' && this.env.DEV) { p.coins += 100000; this.pushProf(p); return this.villeTo(ws, p); } // test local uniquement
       if (m.a === 'devnd' && this.env.DEV) { const N = this.vNd(p); for (const k of ['f', 'e', 'm']) if (m[k] !== undefined) N[k] = Math.max(0, Math.min(100, +m[k] || 0)); if (m.min) { N.f -= ND_LOSS.f * m.min; N.e -= ND_LOSS.e * m.min; N.m -= ND_LOSS.m * m.min; for (const k of ['f', 'e', 'm']) N[k] = Math.max(ND_MIN, N[k]); } if (m.cdr && this.rate) delete this.rate[a.id + 'eat']; if (m.next) { this.vilP(p).next = 0; this.vilP(p).n = 0; } if (m.reset) { this.vilP(p).eatN = 0; if (this.rate) delete this.rate[a.id + 'eat']; } this.vNdSend(a.id, p, true); this.save(); return this.villeTo(ws, p); } /* test local uniquement : jauges des besoins (valeurs ou n minutes de baisse) */
+      if (m.a === 'devkoud' && this.env.DEV) { const sv = this.vilP(p); if (m.cd) sv.koudT = 0; if (m.day) sv.koudN = 0; if (m.end && this.world.ville.koud) { this.world.ville.koud.end = Date.now() - 1; this.vKoudTick(Date.now()); } this.save(); return this.villeTo(ws, p); } /* test local uniquement : koudmen (cd : délai de 6 h, day : aides du jour, end : finir le chantier) */
       if (m.a === 'devfeed' && this.env.DEV) { for (let i = 0; i < Math.min(40, +m.n || 1); i++) this.vFeed('news', `🧪 Nouvelle de test n° ${i + 1}`); this.save(); return this.villeTo(ws, p); } /* test local uniquement : remplir le fil */
       if (m.a === 'leave') { delete this.vPos()[a.id]; this.vBcastTown({ t: 'vleave', id: a.id }); return; }
       if (m.a === 'say') { const text = String(m.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 90); if (!text || this.limited(a.id, 'vsay', 1500) || !this.vIn(a.id)) return; this.vBcastTown({ t: 'vsay', id: a.id, text }); return; }
       if (['look', 'wear', 'vcolor', 'sync'].includes(m.a) ? this.limited(a.id, 'vlk', 150) : this.limited(a.id, 'vil', 400)) return;
-      const v = this.V(), s = this.vilP(p), now = Date.now(), mine = v.jobs[p.id];
+      const v = this.V(), s = this.vilP(p), now = Date.now(), mine = v.jobs[p.id]; this.vKoudTick(now);
       switch (m.a) {
         case 'sync': return this.villeTo(ws, p);
         case 'refundSeen': delete s.refund1; delete s.refundTxt; this.save(); return;
@@ -753,13 +797,20 @@ export function installVille(House) {
           { const H0 = HOUSES[i], cap = houseCap(H0, this.cityLv()); if (L && lv > cap) { const need = H0.beach ? lv - 2 : H0.prem ? lv - 4 : lv - 5; return this.villeTo(ws, p, cityLock(Math.min(8, need), `${L[1]} ${L[2]} (étape ${lv}) pour ${H0.beach ? 'une maison de plage' : H0.prem ? 'une maison du boulevard du Lagon' : 'une maison de la rue des Flamboyants'}`)); } } if (!L) return this.villeTo(ws, p, { who: '👑 Domaine de luxe', text: 'Tu as déjà le plus beau logement de la ville !' });
           const h = HOUSES[i], agOk = this.cityLv() >= UNLOCK.agence; /* l'agence immobilière n'existe qu'à partir de son niveau */ if (!this.vNear(a.id, [h.x, h.z], 9) && !(agOk && this.vNear(a.id, SHOPS.agence, 8))) return this.villeTo(ws, p, { who: '🏗️ Construction', text: agOk ? 'Va devant ton terrain ou à l\'agence immobilière pour lancer les travaux.' : 'Va devant ton terrain pour lancer les travaux.' });
           if (p.coins < L[3]) return this.villeTo(ws, p, { who: `${L[1]} ${L[2]}`, text: `Les travaux coûtent **${L[3]} 🪙** (tu en as ${p.coins}). Encore quelques services en ville !` });
-          p.coins -= L[3]; s.hl = lv; s.spent = (s.spent || 0) + L[3]; this.vTuto(p, 'buy'); this.villeNews(`${L[1]} ${p.name} construit : ${L[2].toLowerCase()} au ${h.addr} !`); if (lv >= 6) this.villeAnnounce(`${L[1]} **${p.name}** vient de construire sa **${L[2].toLowerCase()}** dans la 🌴 Ville !`);
-          this.log('info', p.name, `construit ${L[1]} ${L[2]} en ville`); this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p, { who: `${L[1]} Travaux terminés !`, text: `Ta ${L[2].toLowerCase()} est prête !${levelOf(i, lv + 1) ? ` Prochaine étape : ${levelOf(i, lv + 1)[1]} ${levelOf(i, lv + 1)[2]} (${levelOf(i, lv + 1)[3]} 🪙).` : ' C\'est le niveau maximum 👑'}` }); }
-        case 'sellHouse': { const E = this.villeEco(), i = s.house; if (i === undefined || i === null) return; const back = Math.floor((s.spent || housePrice(i)) / 2); delete E.houses[i]; s.house = null; s.hl = 0; s.spent = 0; p.coins += back;
+          if (m.koud) { const K0 = this.koudOn(), who = '🛠️ Koudmen'; /* vérifié AVANT de payer : sinon rien n'est construit */
+            if (K0) return this.villeTo(ws, p, { who, text: K0.owner === p.id ? 'Ton koudmen est déjà en cours !' : `Il y a déjà un koudmen chez ${(this.profiles[K0.owner] || {}).name || '?'} (${(HOUSES[K0.i] || {}).addr || '?'}) : un seul chantier à la fois dans la ville. Va l'aider, puis lance le tien !` });
+            if (now - (s.koudT || 0) < KOUD_CD) return this.villeTo(ws, p, { who, text: `Tes voisins ont déjà donné un coup de main il y a peu. Prochain koudmen possible dans ${Math.ceil((KOUD_CD - (now - s.koudT)) / 60e3)} min (tu peux construire normalement).` });
+            if (!this.vIn(a.id)) return this.villeTo(ws, p, { who, text: 'Entre dans la ville pour lancer ton koudmen.' }); }
+          p.coins -= L[3]; s.hl = lv; s.spent = (s.spent || 0) + L[3]; this.vTuto(p, 'buy'); if (m.koud) { const id = v.koudId = (v.koudId || 0) + 1; v.koud = { id, i, owner: p.id, lv, paid: L[3], t: now, end: now + KOUD_T, h: {} }; s.koudT = now; s.koudSid = id; v.koudLast = { t: now, o: p.id }; setTimeout(() => { try { this.vKoudTick(Date.now()); } catch (e) { } }, KOUD_T + 500); /* 🛠️ étape payée d'avance au prix normal : la réduction est rendue à la fin */
+            this.vFeed('news', `🛠️ Koudmen chez ${p.name} (${h.addr}) : venez donner un coup de main pendant 10 min ! (+${KOUD_PAY} 🪙)`); this.villeAnnounce(`🛠️ **${p.name}** lance un **koudmen** dans la 🌴 Ville (${h.addr}) : venez l'aider à construire pendant 10 min ! Chaque coup de main rapporte +${KOUD_PAY} 🪙 et fait baisser le prix de ses travaux.`);
+            this.vBcastTown({ t: 'vkoud', on: 1, i, owner: p.name, end: v.koud.end }); } this.villeNews(`${L[1]} ${p.name} construit : ${L[2].toLowerCase()} au ${h.addr} !`); if (lv >= 6) this.villeAnnounce(`${L[1]} **${p.name}** vient de construire sa **${L[2].toLowerCase()}** dans la 🌴 Ville !`);
+          this.log('info', p.name, `construit ${L[1]} ${L[2]} en ville`); this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p, { who: m.koud ? `🛠️ Koudmen lancé !` : `${L[1]} Travaux terminés !`, text: `${m.koud ? `Tes voisins sont prévenus : pendant **10 min**, chaque voisin qui vient t'aider sur ton terrain te fait gagner **${KOUD_PCT} %** du prix (${KOUD_MAXP} % max, soit jusqu'à ${Math.floor(L[3] * KOUD_MAXP / 100)} 🪙), rendus à la fin du koudmen. ` : ''}Ta ${L[2].toLowerCase()} est prête !${levelOf(i, lv + 1) ? ` Prochaine étape : ${levelOf(i, lv + 1)[1]} ${levelOf(i, lv + 1)[2]} (${levelOf(i, lv + 1)[3]} 🪙).` : ' C\'est le niveau maximum 👑'}` }); }
+        case 'sellHouse': { const E = this.villeEco(), i = s.house; if (i === undefined || i === null) return; { const K0 = v.koud; if (K0 && K0.owner === p.id) { this.vFeed('news', `🛠️ Le koudmen chez ${p.name} est annulé (maison revendue).`); this.vKoudEnd(true); } } delete s.koudSid; /* revendre annule le koudmen : pas de remboursement d'une étape revendue */ const back = Math.floor((s.spent || housePrice(i)) / 2); delete E.houses[i]; s.house = null; s.hl = 0; s.spent = 0; p.coins += back;
           this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p, { who: '🏠 Agence immobilière', text: `Maison revendue : +${back} 🪙.` }); }
         case 'paint': { const c = +m.c; if (s.house === undefined || s.house === null || !(c >= 0 && c < HCOL.length)) return; if (p.coins < 150) return this.villeTo(ws, p, { who: '🎨 Peinture', text: 'Il faut 150 🪙 pour repeindre.' });
           p.coins -= 150; s.hc = c; this.pushProf(p); this.save(); this.villeBcast(); return this.villeTo(ws, p); }
         // ---------------------------------------------------------------- 🥟 stands
+        case 'koud': return this.vKoudHelp(ws, a, p, now); /* 🛠️ coup de main sur le chantier d'un voisin (positions de confiance seulement) */
         case 'eat': return this.vEat(ws, a, p, String(m.k || 'marche'));
         case 'stand': { const st0 = STANDS.find(x => x[0] === m.k); if (!st0) return; const E = this.villeEco(), st = E.stands[m.k];
           if (!this.vNear(a.id, [st0[3], st0[4]], 5)) return this.villeTo(ws, p, { who: `${st0[1]} ${st0[2]}`, text: 'Approche-toi du stand.' });

@@ -136,9 +136,9 @@ export function installSocial(House) {
           const coins = Math.max(0, Math.min(1000, Math.floor(+m.coins || 0))), fk = m.k && FURN[m.k] ? m.k : null, note = clean(m.note, 120);
           if (!coins && !fk) return true;
           if (coins > p.coins) { this.toast(a.id, 'Pas assez de 🪙'); return true; }
-          p.furn = p.furn || {}; if (fk) { const used = this.homeOf(p).items.filter(i => i.k === fk).length; if ((p.furn[fk] || 0) - used < 1) { this.toast(a.id, 'Tu n\'as pas ce meuble en réserve'); return true; } p.furn[fk]--; }
+          if (this.homeOf(q).gifts.length >= 20) { this.toast(a.id, `🎁 La chambre de ${q.name} déborde déjà de cadeaux`); return true; } p.furn = p.furn || {}; if (fk) { const used = this.homeOf(p).items.filter(i => i.k === fk).length; if ((p.furn[fk] || 0) - used < 1) { this.toast(a.id, 'Tu n\'as pas ce meuble en réserve'); return true; } p.furn[fk]--; }
           p.coins -= coins; const h = this.homeOf(q); const id = (this.world.seq = (this.world.seq || 0) + 1).toString(36);
-          h.gifts.push({ id, from: p.id, fromName: p.name, coins, k: fk, note, t: Date.now() }); if (h.gifts.length > 20) h.gifts.shift();
+          h.gifts.push({ id, from: p.id, fromName: p.name, coins, k: fk, note, t: Date.now() });
           S.gifts = (S.gifts || 0) + 1; this.checkAch(p);
           this.log('info', p.name, `laisse un cadeau 🎁 dans la chambre de ${q.name}`); this.toUser(q.id, { t: 'toast', text: `🎁 ${p.name} t'a laissé un cadeau dans ta chambre !` });
           this.pushProf(p); this.pushProf(q); return true;

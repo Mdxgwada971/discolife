@@ -73,6 +73,7 @@ export function installGateway(House) {
       }
     },
     gwPublic(c) {
+      if (c && c.nsfw) return false; /* salons 18+ : jamais affichés dans l'Activité */
       const S = this.srv(), g = this.env.GUILD_ID;
       const denied = x => (x.permission_overwrites || []).some(o => o.id === g && (BigInt(o.deny || '0') & VIEW));
       if (denied(c)) return false; const par = c.parent_id && S.ch[c.parent_id];

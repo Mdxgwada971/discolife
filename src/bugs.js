@@ -9,12 +9,12 @@ const IDEA = /id[ée]e|propos|ajout|ce serait|ça serait|faudrait|pourrait|sugge
 
 // réponses immédiates du bot aux soucis fréquents (en plus du ticket)
 const FAQ = [
-  [/pet|animal|compagnon/i, '🐾 Astuce : les pets s\'achètent dans l\'onglet **chambre** de Discolife ; si la fenêtre du nom ne s\'ouvre pas, ferme et relance l\'Activité.'],
+  [/\b(pets?|animal|animaux|compagnon)\b/i, '🐾 Astuce : les pets s\'achètent dans l\'onglet **chambre** de Discolife ; si la fenêtre du nom ne s\'ouvre pas, ferme et relance l\'Activité.'],
   [/jante|couleur|peinture|phare|garage|voiture/i, '🚗 Astuce : dans le garage, choisis d\'abord ta voiture puis l\'onglet **Couleurs** ; la voiture est garée automatiquement après chaque changement.'],
-  [/musique|son|studio|musico/i, '🎵 Astuce : pour la musique en vocal, utilise le bot **Musico** ; dans Discolife, vérifie que le son de l\'Activité n\'est pas coupé.'],
+  [/\b(musique|son|studio|musico)\b/i, '🎵 Astuce : pour la musique en vocal, utilise le bot **Musico** ; dans Discolife, vérifie que le son de l\'Activité n\'est pas coupé.'],
   [/charg|lance pas|écran noir|ecran noir|s'ouvre pas|ouvre pas|activit/i, '🔄 Astuce : ferme l\'Activité, quitte le vocal, reviens et relance. Sur téléphone, mets l\'appli Discord à jour.'],
   [/pi[eè]ce|coins|argent|perdu mes/i, '🪙 Astuce : tes pièces sont sauvegardées sur le serveur ; tape **/profil** pour voir ton solde réel.'],
-  [/valo|rang|rank/i, '🎯 Astuce : en attendant le suivi automatique, choisis ton rang avec **/valo rang**.'],
+  [/\b(valo|rangs?|rank)\b/i, '🎯 Astuce : en attendant le suivi automatique, choisis ton rang avec **/valo rang**.'],
   [/notif|chiffre/i, '🔔 Astuce : si une notif affiche des chiffres bizarres, dis-moi sur quel téléphone, ça aide à corriger.'],
 ];
 

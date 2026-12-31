@@ -60,7 +60,7 @@ export function installHot(House) {
     async hotHost(uid, isAdm, name) {
       if (await this.isBoss(uid)) return true; const X = this.X(); const RE = /[eé]l[eé]azar|t[iy]wi[sz]+[iy]/i;
       if (!X.hotCo && isAdm && RE.test(name || '')) { X.hotCo = uid; this.save(); }
-      if (!X.hotCo && !this.limited('hot', 'cosearch', 10 * 60e3)) {
+      if (false) { /* recherche par pseudo retirée : n'importe qui pouvait prendre le pseudo (co-admin seulement via /quiz-hot co-admin ou admin) */
         const found = new Map(); for (const q of ['tywizzy', 'eleazar', 'tiwizi', 'éléazar']) { const r = await this.discord('GET', `/guilds/${this.env.GUILD_ID}/members/search?query=${encodeURIComponent(q)}&limit=10`);
           for (const m of Array.isArray(r) ? r : []) if (m.user && !m.user.bot && RE.test([m.nick, m.user.global_name, m.user.username].join(' '))) found.set(m.user.id, 1); }
         if (!found.size) for (const p of Object.values(this.profiles || {})) if (p && p.id && RE.test(p.name || '')) found.set(p.id, 1); // repli : profils connus du bot
@@ -114,7 +114,7 @@ export function installHot(House) {
       return card(PINK, parts, { allowed_mentions: { parse: [] } });
     },
     async hotNext(id) {
-      const H = this.H(); if (!H || H.id !== id || H.phase === 'end') return;
+      const H = this.H(); if (!H || H.id !== id || H.phase !== 'gap') return;
       H.i++; if (H.i >= H.qs.length) return this.hotEnd();
       const Q = H.qs[H.i]; H.ans = {}; H.phase = 'q'; H.at = Date.now();
       if (Q.type === 't') { let pool = H.players.filter(u => !H.told.includes(u)); if (!pool.length) { H.told = []; pool = H.players; } Q.who = pool[Math.floor(Math.random() * pool.length)]; H.told.push(Q.who); }
@@ -166,7 +166,7 @@ export function installHot(House) {
         if (!boss) return eph('🔒 Seuls le boss et Eleazar peuvent faire ça.');
         if (to === 'stop') { H.phase = 'end'; this.save(); if (H.msg) await this.discord('PATCH', `/channels/${H.ch}/messages/${H.msg}`, this.hotLobby('⛔ Partie annulée.')); if (H.qmsg) await this.discord('PATCH', `/channels/${H.ch}/messages/${H.qmsg}`, { components: [] }).catch(() => {}); return eph('⛔ Quiz hot arrêté.'); }
         if (H.phase !== 'lobby') return eph('La partie est déjà lancée.'); if (H.players.length < 2) return eph('Il faut au moins 2 joueurs.');
-        H.phase = 'gap'; this.save(); if (H.msg) await this.discord('PATCH', `/channels/${H.ch}/messages/${H.msg}`, this.hotLobby('▶️ C\'est parti !'));
+        H.phase = 'gap'; H.at = Date.now(); this.save(); if (H.msg) await this.discord('PATCH', `/channels/${H.ch}/messages/${H.msg}`, this.hotLobby('▶️ C\'est parti !'));
         await eph('▶️ Lancé !'); return this.hotNext(H.id);
       }
       if (H.phase !== 'q') return eph('⏳ Attends la prochaine question.');

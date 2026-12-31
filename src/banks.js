@@ -580,7 +580,7 @@ export const QUIZ_NOEL = [
   ['Comment appelle-t-on les chants de Noël antillais qu\'on chante entre amis pendant l\'Avent ?', ['chante nwel', 'chanté nwel', 'chante noel', 'chanté noël']], ['Quel rhum arrangé aux écorces d\'orange boit-on à Noël aux Antilles ?', ['shrubb', 'schrubb', 'shrub']],
   ['Avec quels pois accompagne-t-on le ragoût de cochon à Noël en Guadeloupe ?', ['pois d angole', 'pois d\'angole', 'angole']], ['Quelle viande est la star du repas de Noël antillais ?', ['cochon', 'porc', 'le cochon']],
   ['Quel petit pâté salé à la viande mange-t-on à Noël en Guadeloupe ?', ['pate cochon', 'pâté cochon', 'pate salé', 'pate sale']], ['Quel sorbet antillais fait-on à la sorbetière à manivelle pour les fêtes ?', ['sorbet coco', 'coco']],
-  ['Quel jour fête-t-on la Saint-Sylvestre ?', ['31 decembre', 'le 31 decembre']], ['Quelle petite figurine cache-t-on dans la galette des Rois ?', ['feve', 'la feve']],
+  ['Quel jour fête-t-on la Saint-Sylvestre ?', ['31 decembre', 'le 31 decembre', '31', 'le 31']], ['Quelle petite figurine cache-t-on dans la galette des Rois ?', ['feve', 'la feve']],
   ['Quelles sont les deux couleurs typiques de Noël ?', ['rouge et vert', 'vert et rouge']], ['Dans quelle ville se trouve le secrétariat du Père Noël de La Poste ?', ['libourne']],
   ['Quels bonbons enveloppés avec une petite blague ou un pétard mange-t-on à Noël, surtout à Lyon ?', ['papillotes', 'papillote']],
 ];

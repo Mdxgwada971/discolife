@@ -223,7 +223,7 @@ export function installMinigames(House) {
       const wolf = me && me.role === 'loup';
       return { id: s.id, st: s.st, t: s.t, day: s.day, log: s.log.slice(-8), winner: s.winner || null, host: s.host,
         players: s.order.map(id => { const x = s.pl[id]; return { id, n: x.n, alive: x.alive, role: (!x.alive || reveal || (wolf && x.role === 'loup') || id === forId) ? x.role : null }; }),
-        votes: s.st === 'vote' ? s.votes : (s.st === 'night' && wolf ? s.wv : {}), me: me ? { role: me.role, alive: me.alive, seen: me.seen || {}, healUsed: !!me.healUsed, poisonUsed: !!me.poisonUsed, witchDone: !!s.witchDone, prey: me.role === 'sorciere' && s.st === 'night' ? this.lgPrey(s) : null } : null, hunter: s.st === 'hunt' ? s.hunter : null };
+        votes: s.st === 'vote' ? s.votes : (s.st === 'night' && wolf ? s.wv : {}), me: me ? { role: me.role, alive: me.alive, seen: me.seen || {}, healUsed: !!me.healUsed, poisonUsed: !!me.poisonUsed, witchDone: !!s.witchDone, seerDone: me.role === 'voyante' && !!s.seerDone, prey: me.role === 'sorciere' && s.st === 'night' ? this.lgPrey(s) : null } : null, hunter: s.st === 'hunt' ? s.hunter : null };
     },
     lgSendTo(id) { const s = this.MG().lg; if (s) this.toUser(id, { t: 'mg', g: 'lg', s: this.lgView(id) }); },
     lgB() { const s = this.MG().lg; for (const ws of this.sockets()) { const a = this.att(ws); if (a && a.id) this.send(ws, { t: 'mg', g: 'lg', s: s ? this.lgView(a.id) : null }); } },

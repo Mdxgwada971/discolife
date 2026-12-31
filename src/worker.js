@@ -131,7 +131,7 @@ export default {
     }
     if (p === '/api/gw') {
       const stub = env.HOUSE.get(env.HOUSE.idFromName('la-maison'));
-      try { return new Response(await (await stub.fetch('https://do/gw')).text(), { headers: { 'content-type': 'application/json' } }); } catch (e) { return json({ workerErr: String(e && e.stack || e) }); }
+      try { return new Response(await (await stub.fetch('https://do/gw')).text(), { headers: { 'content-type': 'application/json' } }); } catch (e) { return json({ workerErr: 'gw' }); }
     }
     if (p === '/api/bugs') { // tickets du salon 🐛 + erreurs JS des joueurs (lecture pour la maintenance)
       const stub = env.HOUSE.get(env.HOUSE.idFromName('la-maison'));

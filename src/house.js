@@ -1023,7 +1023,7 @@ export class House extends DurableObject {
     else { const x = Math.floor(rnd(15, 26)); d.hp[p.id] = Math.min(100, d.hp[p.id] + x); d.log = `${p.name} se soigne +${x}`; }
     if (d.hp[other] <= 0) {
       d.state = 'done'; d.winner = p.id; d.log += ` — ${p.name} gagne le duel !`;
-      const kd = this.capped(p, 'duel', 10) ? 0 : 30; if (kd) { p.coins += kd; this.addXP(p, 40); } p.stats.duels++; this.badge(p, 'duel_win'); this.progress(p, 'duel');
+      const kd = this.capped(p, 'duel', 10) ? 0 : 30; d.kd = kd; if (kd) { p.coins += kd; this.addXP(p, 40); } p.stats.duels++; this.badge(p, 'duel_win'); this.progress(p, 'duel');
       const o = this.profiles[other]; if (o) { this.addXP(o, 10); this.pushProf(o); }
       this.log('fight', p.name, `gagne le duel contre ${on}${kd ? ` · +${kd} 🪙` : ' (plafond de gains du jour atteint)'}`, 'arcade'); this.announce(`⚔️ **${p.name}** bat **${on}** en duel dans Discolife !`); this.pushProf(p);
       this.bcast({ t: 'duel', d }); setTimeout(() => delete this.games.duels[gid], 15000); return;

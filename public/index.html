@@ -698,7 +698,8 @@ const T0=performance.now();const now=()=>(performance.now()-T0)/1000;
 let trans=null;const snap=document.createElement('canvas');snap.width=snap.height=1000;
 function cacheKey(k){return k==='team'?'team:'+(myTeam()?myTeam().name:''):k.startsWith('home:')?k+':'+homeTheme(k):k}
 function roomImg(k){const key=cacheKey(k);if(CACHE[key])return CACHE[key];const c=document.createElement('canvas');c.width=c.height=1000;const save=ctx;ctx=c.getContext('2d');shell(ROOMS[k]);neons(ROOMS[k]);STATIC[k]();ctx=save;CACHE[key]=c;return c}
-function frame(){
+function frame(){try{frameBody()}catch(e){try{repErr(e.message,'frame')}catch(_){}}requestAnimationFrame(frame)}
+function frameBody(){
   const t=now();ctx=MAIN;ctx.setTransform(1,0,0,1,0,0);
   const V=SS?SS.room:cur;ctx.drawImage(roomImg(V),0,0);DYN[V](t);
   if(V==='garage'){Object.values(PROF).filter(p=>p.car).sort((a,b)=>(SPOTS_G[a.car.spot].x+SPOTS_G[a.car.spot].y)-(SPOTS_G[b.car.spot].x+SPOTS_G[b.car.spot].y)).forEach(p=>{const cvn=(W.cv||{})[p.id]||0,top=carTop();drawCar({spot:p.car.spot,owner:p.name,model:p.car.model,col:p.car.col,neon:!!(p.upOn||{}).neon,up:{...(p.upOn||{}),plateTxt:p.plate},hl:p.hl,rim:p.rim,rimc:p.rimc,votes:cvn,crown:top&&top===p.id,t0:dropT[p.id]??-9},t)})}
@@ -712,8 +713,7 @@ function frame(){
   if(trans){const a=(t-trans.t0)/.45;if(a>=1)trans=null;else{ctx.save();ctx.globalAlpha=1-a;const s=1+a*.12;ctx.translate(500,500);ctx.scale(s,s);ctx.drawImage(snap,-500,-500);ctx.restore()}}
   drawWeather(V,t);
   drawIntro(t);
-  if(SS)ssDraw(t);
-  requestAnimationFrame(frame)}
+  if(SS)ssDraw(t)}
 function switchView(k){if(k==='afk'){if(!SS){const back=cur&&cur!=='afk'?cur:'chill';cur='afk';renderTabs();renderPanel();ssStart(back)}return}
   const c=snap.getContext('2d');c.clearRect(0,0,1000,1000);c.drawImage(cv,0,0);trans={t0:now()};intro={k,t0:now(),seed:Math.random()*1e4};roomSound(k);cur=k;renderTabs();renderPanel()}
 // ---------------------------------------------------------------- animation d'entrée par salon
@@ -986,7 +986,7 @@ function duelView(d){if(!(d.a===ME||d.b===ME))return;const mine=d.turn===ME&&d.s
    ${d.state==='pending'&&d.b===ME?'<div class="row"><button class="btn grn" id="dy">Accepter le duel</button><button class="btn" id="dn">Refuser</button></div>':''}
    ${d.state==='pending'&&d.a===ME?'<div class="mut">En attente de la réponse…</div>':''}
    ${d.state==='live'?`<div class="mut" style="margin-bottom:6px">${mine?'👉 À toi de jouer !':'⏳ Tour de l\'adversaire…'}</div><div class="row"><button class="btn pri" data-k="1" ${mine?'':'disabled'}>👊 Attaque</button><button class="btn pri" data-k="2" ${mine?'':'disabled'}>💥 Spécial</button><button class="btn grn" data-k="3" ${mine?'':'disabled'}>💚 Soin</button></div>`:''}
-   ${d.state==='done'&&d.winner===ME?'<div style="font-size:22px;font-weight:900;color:var(--yel)">🏆 Victoire ! +30 🪙</div>':''}`,'duel');
+   ${d.state==='done'&&d.winner===ME?'<div style="font-size:22px;font-weight:900;color:var(--yel)">🏆 Victoire !'+(d.kd?' +'+d.kd+' 🪙':'')+'</div>':''}`,'duel');
   const y=$('#dy');if(y){y.onclick=()=>send({t:'duelAns',gid:d.id,ok:true});$('#dn').onclick=()=>send({t:'duelAns',gid:d.id,ok:false})}
   mbox.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>send({t:'duelAct',gid:d.id,k:+b.dataset.k}));if(d.state==='done'&&d.winner===ME)boom()}
 let raceOpen=false;
@@ -1092,7 +1092,7 @@ function updBoost(){const b=W.boost;if(b&&b.until>Date.now()){boostPill.style.di
 setInterval(updBoost,30000);
 const defB=document.createElement('button');defB.className='btn';defB.id='defB';defB.textContent='🎯 Défis';hdr.appendChild(defB);
 const bossB=document.createElement('button');bossB.className='btn gold';bossB.id='bossB';bossB.textContent='🛠️ Boss';bossB.style.display='none';hdr.appendChild(bossB);
-function updDaily(){const p=me();if(!p)return;const d=p.daily;const n=d?d.list.filter(c=>c.done).length:0;defB.textContent=`🎯 Défis ${n}/3`;bossB.style.display=p.admin?'':'none';if(modalKind==='defis')defis()}
+function updDaily(){const p=me();if(!p)return;const d=p.daily;const n=d?d.list.filter(c=>c.done).length:0;defB.textContent=`🎯 Défis ${n}/3`;bossB.style.display=p.admin?'':'none';const kD=n+'|'+(d&&d.bonus);if(modalKind==='defis'&&updDaily._k!==kD)defis();updDaily._k=kD}
 setInterval(updDaily,3000);
 function defis(){const d=me().daily;if(!d)return;openM(`<h2>🎯 Défis du jour</h2><div class="mut" style="margin-bottom:10px">Nouveaux défis chaque jour à minuit. +30 🪙 par défi, +50 🪙 si tu boucles les 3.</div>
   ${d.list.map(c=>`<div class="item" style="margin-bottom:8px"><span class="e">${c.done?'✅':c.e}</span><div style="flex:1"><b>${esc(c.n)}</b><div class="xpbar" style="width:100%;margin-top:6px"><i style="width:${100*c.prog/c.goal}%"></i></div></div><span class="mut">${c.prog}/${c.goal}</span></div>`).join('')}
@@ -1359,7 +1359,7 @@ function drawLG(){if(modalKind!=='lg')return;const s=MG.lg;const el=$('#lgS');if
   else if(ph==='vote'){head=`<div class="mgbig">🗳️ Vote · ${mgLeft(s.t)} s</div>${mgBar(s.t,40000)}`;act=alive?'<b>Vote pour éliminer quelqu\'un 👇</b>':'<span class="mut">💀 Tu ne votes plus.</span>'}
   else{head=`<div class="mgbig">${s.winner==='village'?'🎉 Victoire du village':'🐺 Victoire des loups'}</div>`;act='<button class="btn pri" id="lgJ">Nouvelle partie</button>'}
   const myRole=me_&&me_.role?`<div class="mgsoir" id="lgCard" style="cursor:pointer">🂠 Ta carte (secrète) : <span style="${window.lgShow?'':'filter:blur(9px);'}transition:filter .2s"><b>${LGR[me_.role]}</b>${me_.role==='loup'?' · élimine les villageois sans te faire repérer':me_.role==='voyante'?' · chaque nuit, découvre le rôle d\'un joueur':me_.role==='chasseur'?' · si tu meurs, tu emportes quelqu\'un avec toi':me_.role==='sorciere'?' · 1 potion de vie + 1 potion de mort pour toute la partie':' · trouve et élimine les loups'}</span> <span class="mut">(${window.lgShow?'touche pour cacher':'touche pour voir'})</span></div>`:'';
-  const canClick=id=>{const x=s.players.find(y=>y.id===id);if(!x||!x.alive)return false;if(ph==='hunt')return s.hunter===ME&&id!==ME;if(!alive)return false;if(ph==='night'&&me_.role==='sorciere')return window.lgPois&&!me_.poisonUsed&&!me_.witchDone&&id!==ME;if(ph==='night'&&me_.role==='loup')return x.role!=='loup';if(ph==='night'&&me_.role==='voyante')return id!==ME&&!(me_.seen||{})[id];if(ph==='vote')return true;return false};
+  const canClick=id=>{const x=s.players.find(y=>y.id===id);if(!x||!x.alive)return false;if(ph==='hunt')return s.hunter===ME&&id!==ME;if(!alive)return false;if(ph==='night'&&me_.role==='sorciere')return window.lgPois&&!me_.poisonUsed&&!me_.witchDone&&id!==ME;if(ph==='night'&&me_.role==='loup')return x.role!=='loup';if(ph==='night'&&me_.role==='voyante')return id!==ME&&!me_.seerDone&&!(me_.seen||{})[id];if(ph==='vote')return true;return false};
   const vc={};for(const v of Object.values(s.votes||{}))vc[v]=(vc[v]||0)+1;
   const pl=`<div class="lgp">${s.players.map(x=>{const seen=me_&&(me_.seen||{})[x.id];const r=(x.id===ME&&x.alive&&!window.lgShow&&s.st!=='end')?null:(x.role||seen);return `<button class="btn ${x.alive?'':'dead'}" data-lg="${x.id}" ${canClick(x.id)?'':'disabled'}>${x.alive?'':'💀 '}${esc(x.n)}${x.id===ME?' (toi)':''}${r?`<br><small>${LGR[r]}</small>`:''}${vc[x.id]?` <small>· ${vc[x.id]} 🗳️</small>`:''}</button>`}).join('')}</div>`;
   el.innerHTML=head+myRole+pl+`<div class="row" style="margin:6px 0">${act}</div><div class="lglog">${s.log.map(l=>esc(l)).join('<br>')}</div>`;
@@ -1618,6 +1618,7 @@ function villePanel(){const p=$('#panel');const V=VILLE;
     ${M.canBonus?`<div style="margin-top:10px"><b>🏛️ Tu es maire !</b> Choisis le métier à l'honneur aujourd'hui (paie ×1,5) :<div class="row" style="margin-top:6px;gap:6px"><select id="vBonusSel">${V.jobs.filter(j=>j.k!=='maire'&&j.k!=='casseur').map(j=>`<option value="${j.k}">${j.e} ${esc(j.n)}</option>`).join('')}</select><button class="btn pri" id="vBonus">Valider</button></div></div>`:''}
     <div class="mut" style="margin-top:10px">${hon?`⭐ À l'honneur aujourd'hui : <b>${hon.e} ${esc(hon.n)}</b> (paie ×1,5)`:'⭐ Pas encore de métier à l\'honneur aujourd\'hui (c\'est le maire qui choisit).'}<br>👮 Policiers de garde : <b>${V.police}</b>${M.job==='casseur'?' · plus il y en a, plus ton coup est risqué':''}</div>
     ${!V.feed&&V.news.length?`<div class="vnews">${V.news.map(n=>`<div>📰 ${esc(n[1])}</div>`).join('')}</div>`:''}</div>
+  ${villeKoudCard(V)}
   ${villeNeedsCard(M.nd)}
   ${villeFeedCard(V)}
   ${villeGoalsCard(M.goals)}
@@ -1626,6 +1627,7 @@ function villePanel(){const p=$('#panel');const V=VILLE;
   <div class="card mut">💬 Dans la rue, touche un habitant pour lui parler : <b>Jorel</b>, <b>Mamie Colette</b>, <b>Tonton Max</b> ou <b>Odette</b>. Ils ont toujours quelque chose à dire… (une fois toutes les 30 min chacun)</div>`;
   const b=(id,f)=>{const e=p.querySelector('#'+id);if(e)e.onclick=f};
   b('v3dGo',openVille3D);b('vWork',()=>{villeTalkN=null;openVille3D()});b('vQuit',()=>villeAsk('Démissionner ?',`Tu vas quitter ton poste de ${mine.e} ${mine.n}. Ta place sera libre pour quelqu'un d'autre.`,['Oui, je démissionne','Non'],i=>{if(i===0)send({t:'mg',g:'ville',a:'quit'})}));
+  b('vKoudGo',()=>{villeTalkN=null;openVille3D();setTimeout(()=>toast(V.koud&&!V.koud.mine?'🛠️ Suis la colonne jaune jusqu\'au chantier et appuie sur E (3 fois, toutes les 12 s)':'🛠️ Va devant ton terrain, appuie sur E puis « Construire avec un koudmen »'),1200)});
   b('vBonus',()=>send({t:'mg',g:'ville',a:'bonus',job:$('#vBonusSel').value}));
   p.querySelectorAll('[data-vgs]').forEach(e=>e.onclick=()=>{const x=M.goals.l[+e.dataset.vgs];villeAsk('🔄 Changer cette envie ?',`${x.e} ${x.t}\n\nTu peux changer une seule envie par jour.`,['Oui, une autre envie','Non, je la garde'],i=>{if(i===0)send({t:'mg',g:'ville',a:'gSwap',i:+e.dataset.vgs,k:x.k})})});
   p.querySelectorAll('[data-vga]').forEach(e=>e.onclick=()=>send({t:'mg',g:'ville',a:'gAsp',k:e.dataset.vga}));
@@ -1634,6 +1636,12 @@ function villePanel(){const p=$('#panel');const V=VILLE;
   p.querySelectorAll('[data-vj]').forEach(e=>e.onclick=()=>{const j=J[e.dataset.vj];if(M.job===j.k)return toast(`Tu es déjà ${j.n.toLowerCase()} 😉`);if(j.names.length>=j.places)return toast(`Plus de place comme ${j.n.toLowerCase()} pour l'instant`);
     const info=j.k==='maire'?'Tu choisis chaque jour un métier à l\'honneur (paie ×1,5). Mandat de 3 jours.':j.k==='policier'?'Après chaque service, tu es de garde 1 h : tu arrêtes les casseurs et touches leur amende.':j.k==='casseur'?'Tu tentes des coups à l\'épicerie (et à la banque quand la ville aura la sienne, niveau 5). Si un policier est de garde, tu risques l\'amende et 1 h de cellule !':`Un service toutes les 30 min, ${j.pay} 🪙 environ (plus si tu fais le bon choix).`;
     villeAsk(`${j.e} Devenir ${j.n.toLowerCase()} ?`,info+(M.job?`\n\nTu quitteras ton poste actuel (${J[M.job].e} ${J[M.job].n}).`:''),['Oui, je prends le poste','Non'],i=>{if(i===0)send({t:'mg',g:'ville',a:'take',job:j.k})})})}
+function villeKoudCard(V){const M=V.me,K=V.koud,KM=M.koud;if(!KM)return '';const hasH=M.house!==null&&M.house!==undefined,now_=Date.now();
+  let cur='';if(K&&K.end>now_){const left=vMin(K.end);cur=K.mine?`<div style="margin:6px 0"><b>Ton koudmen est en cours</b> (${esc(K.addr)}) · encore <b>${left} min</b><br>${K.n} coup${K.n>1?'s':''} de main · <b>−${K.pct} %</b> sur ton étape (rendus à la fin)</div>`:`<div style="margin:6px 0">En cours chez <b>${esc(K.owner)}</b> (${esc(K.addr)}) · encore <b>${left} min</b> · ${K.n} coup${K.n>1?'s':''} de main (−${K.pct} %)${K.me&&K.me.n>=K.need?'<br>✅ Tu as déjà aidé sur ce chantier, merci !':''}</div>`}
+  else cur='<div class="mut" style="margin:6px 0">Pas de koudmen en ce moment.</div>';
+  const canHelp=K&&K.end>now_&&!K.mine&&!(K.me&&K.me.n>=K.need),cd=KM.next>now_;
+  return `<div class="card"><h3>🛠️ Koudmen (coup de main)</h3><div class="mut">Quand tu lances une étape de ta maison, tu peux appeler tes voisins : pendant ${KM.min} min, chaque voisin qui vient aider fait baisser le prix de ${KM.pct} % (${KM.maxp} % max). Aider rapporte +${KM.pay} 🪙 et +${KM.pts} points pour la ville (${KM.day} koudmen payés par jour, encore ${KM.left}).</div>${cur}
+    <div class="row" style="gap:6px;flex-wrap:wrap">${canHelp?'<button class="btn pri" id="vKoudGo">🎮 Aller aider (monde 3D)</button>':hasH?`<button class="btn ${K&&K.end>now_?'':'pri'}" id="vKoudGo" ${cd||(K&&K.end>now_)?'disabled':''}>🏗️ Travaux + 🛠️ lancer un koudmen</button>${cd?`<span class="mut">prochain possible dans ${vMin(KM.next)} min</span>`:''}`:'<span class="mut">Achète un terrain pour lancer ton propre koudmen.</span>'}</div></div>`}
 function feedSkin(n){n=n||1;return n>=5?{n:'📱 Le fil',bg:'linear-gradient(180deg,#141a2e,#1d2440)',bd:'#4fe3ff',post:'#ffffff10',fg:'#e8eeff',sub:'Le réseau de l\'île, sur ton téléphone'}:n>=3?{n:'📰 La Gazette de l\'île',bg:'linear-gradient(180deg,#efe6d2,#e2d5b8)',bd:'#6b5a3a',post:'#ffffff70',fg:'#2b2216',sub:'Le journal de la ville, affiché au kiosque et à la mairie'}:{n:'📢 Le crieur du marché',bg:'linear-gradient(180deg,#e9d3a0,#d9bb7d)',bd:'#8a5a2b',post:'#ffffff55',fg:'#3a2510',sub:'Les nouvelles criées sur la place du village'}}
 function vAgo(t){const m=Math.floor((Date.now()-t)/60e3);return m<1?'à l\'instant':m<60?`il y a ${m} min`:m<1440?`il y a ${Math.floor(m/60)} h`:`il y a ${Math.floor(m/1440)} j`}
 function villeFeedCard(V){const F=V.feed||[],M=V.me.feed;if(!M)return '';const S=feedSkin(V.city&&V.city.n),dark=(V.city&&V.city.n||1)>=5;
@@ -1665,7 +1673,7 @@ let V3D=null,v3dLoading=false;
 function openVille3D(){if(V3D){V3D.open();return}if(v3dLoading)return;v3dLoading=true;toast('🌴 Chargement de la ville…');
   import('./ville3d.js').then(mod=>mod.createVille({send,me:()=>ME,prof:id=>PROF[id],avatar:id=>{const p=PROF[id];return p?avatarSrc(p):null},amb:()=>ambState(now()),
     seen:()=>{const s=store.get('v3dSeen',0);store.set('v3dSeen',1);return s},onClose:()=>{if(cur==='ville')villePanel()}})).then(v=>{V3D=v;window.__v3d=V3D;V3D.open()}).catch(e=>{toast('Impossible de charger la ville 3D : '+e.message);repErr('ville3d '+e.message,'import')}).finally(()=>v3dLoading=false)}
-{const _om=onMsg;onMsg=function(m){if(m&&(m.t==='vfeed'||m.t==='vfr')){if(VILLE){const F=VILLE.feed=VILLE.feed||[];if(m.t==='vfeed'){if(!F.some(x=>x.id===m.p.id)){F.unshift(m.p);F.length=Math.min(F.length,15)}}else{const P=F.find(x=>x.id===m.id);if(P)P.r=m.r}}if(V3D&&V3D.isOpen())V3D.onMsg(m);else if(cur==='ville'&&VILLE&&!document.activeElement?.closest?.('#panel select'))villePanel();return}if(m&&m.t==='vnd'){if(VILLE&&VILLE.me)VILLE.me.nd=m.nd;if(V3D&&V3D.isOpen())V3D.onMsg(m);return}if(m&&m.t==='vgoal'){if(V3D&&V3D.isOpen())V3D.onMsg(m);else{if(m.text)toast(m.text);send({t:'mg',g:'ville',a:'sync'})}return}if(m&&['vp','vall','vleave','vsay','valarm','vtuto','vparty','vev','vrace','vlvl','vdecree','vspont'].includes(m.t)){if(V3D&&V3D.isOpen())V3D.onMsg(m);return}
+{const _om=onMsg;onMsg=function(m){if(m&&(m.t==='vfeed'||m.t==='vfr')){if(VILLE){const F=VILLE.feed=VILLE.feed||[];if(m.t==='vfeed'){if(!F.some(x=>x.id===m.p.id)){F.unshift(m.p);F.length=Math.min(F.length,15)}}else{const P=F.find(x=>x.id===m.id);if(P)P.r=m.r}}if(V3D&&V3D.isOpen())V3D.onMsg(m);else if(cur==='ville'&&VILLE&&!document.activeElement?.closest?.('#panel select'))villePanel();return}if(m&&m.t==='vnd'){if(VILLE&&VILLE.me)VILLE.me.nd=m.nd;if(V3D&&V3D.isOpen())V3D.onMsg(m);return}if(m&&m.t==='vgoal'){if(V3D&&V3D.isOpen())V3D.onMsg(m);else{if(m.text)toast(m.text);send({t:'mg',g:'ville',a:'sync'})}return}if(m&&['vp','vall','vleave','vsay','valarm','vtuto','vparty','vev','vrace','vlvl','vdecree','vspont','vkoud'].includes(m.t)){if(V3D&&V3D.isOpen())V3D.onMsg(m);return}
   if(m&&m.t==='ville'){VILLE=m.s;if(V3D&&V3D.isOpen()){V3D.onMsg(m);return}if(m.dlg)villeDlg(m.dlg);if(cur==='ville')villePanel();return}return _om(m)}}
 {const _sv=switchView;switchView=function(k){_sv(k);if(k==='ville')setTimeout(openVille3D,350)}}
 setInterval(()=>{if(cur==='ville'&&VILLE&&document.visibilityState==='visible'&&!document.activeElement?.closest?.('#panel select'))villePanel()},20000);

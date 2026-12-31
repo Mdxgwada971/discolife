@@ -26,7 +26,7 @@ const snowTime = id => { try { return Number((BigInt(id) >> 22n) + 1420070400000
 export function installNoel2(House) {
   // vague d'arrivées et comptes tout neufs : on regarde chaque arrivée avant le message de bienvenue
   const w0 = House.prototype.gwWelcome;
-  House.prototype.gwWelcome = function (mb) { try { this.joinWatch(mb); } catch (e) { console.log('joinWatch', e); } return w0.call(this, mb); };
+  House.prototype.gwWelcome = function (mb) { try { this.joinWatch(mb); } catch (e) { console.log('joinWatch', e); } const X = this.X(); if (X.raid && X.raid.on) return; /* pas de bienvenue en masse pendant un raid */ return w0.call(this, mb); };
 
   Object.assign(House.prototype, {
     // ================================================================ calendrier de l'Avent
@@ -127,11 +127,11 @@ export function installNoel2(House) {
       this._joins = (this._joins || []).filter(t => now - t < RAID_WIN); this._joins.push(now);
       const age = now - snowTime(u.id);
       if (w.staffCh && !(X.raid && X.raid.on) && this._joins.length < 4 && age > 0 && age < 864e5 && !this.limited('newacc', u.id, 864e5)) this.discord('POST', `/channels/${w.staffCh}/messages`, { content: `🆕 <@${u.id}> vient d'arriver avec un compte Discord créé il y a **${Math.max(1, Math.round(age / 3600e3))} h**. À surveiller (souvent un compte jetable).`, allowed_mentions: { parse: [] } }).catch(() => {});
-      if (this._joins.length >= RAID_N && !(X.raid && X.raid.on)) this.raidOn().catch(e => console.log('raid', e));
+      if (this._joins.length >= RAID_N && !(X.raid && X.raid.on)) { X.raid = { on: true, at: now, prev: null }; this.save(); } if (X.raid && X.raid.on && X.raid.prev == null && !this._raidGo) { this._raidGo = 1; this.raidOn().catch(e => { this._raidGo = 0; console.log('raid', e); }); }
     },
     async raidOn() {
       const X = this.X(), g = this.env.GUILD_ID; const gd = await this.discord('GET', `/guilds/${g}`); if (!gd) return;
-      X.raid = { on: true, at: Date.now(), prev: gd.verification_level || 0 }; this.save();
+      if (X.raid.prev == null) X.raid.prev = gd.verification_level || 0; this.save();
       const r = await this.discord('PATCH', `/guilds/${g}`, { verification_level: Math.max(3, X.raid.prev) });
       if (this.world.staffCh) await this.discord('POST', `/channels/${this.world.staffCh}/messages`, { content: `🚨 **Vague d'arrivées** : ${this._joins.length} personnes en moins d'une minute. ${r ? 'Niveau de vérification monté à **élevé** (compte inscrit depuis 10 min) pendant **30 min**, puis remis tout seul.' : 'Je n\'ai pas pu changer le niveau de vérification : vérifie les arrivées.'}`, allowed_mentions: { parse: [] } });
     },
@@ -139,7 +139,7 @@ export function installNoel2(House) {
       const X = this.X(); if (!X.raid || !X.raid.on || Date.now() - X.raid.at < RAID_HOLD) return;
       if ((this._joins || []).filter(t => Date.now() - t < RAID_WIN).length >= RAID_N) { X.raid.at = Date.now(); this.save(); return; } // ça continue : on garde la protection
       const r = await this.discord('PATCH', `/guilds/${this.env.GUILD_ID}`, { verification_level: Math.max(2, X.raid.prev) }); if (!r) return;
-      X.raid.on = false; this.save(); if (this.world.staffCh) await this.discord('POST', `/channels/${this.world.staffCh}/messages`, { content: '✅ Vague d\'arrivées terminée : niveau de vérification remis à la normale.', allowed_mentions: { parse: [] } });
+      X.raid.on = false; this._raidGo = 0; this.save(); if (this.world.staffCh) await this.discord('POST', `/channels/${this.world.staffCh}/messages`, { content: '✅ Vague d\'arrivées terminée : niveau de vérification remis à la normale.', allowed_mentions: { parse: [] } });
     },
 
     // ================================================================ annonce (ce soir 18 h, quelques heures après celle du pack de Noël)
