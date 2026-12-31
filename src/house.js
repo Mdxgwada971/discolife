@@ -272,7 +272,7 @@ export class House extends DurableObject {
       if (this.limited(p.id, 'share', 60e3)) return Response.json({ error: 'Un partage par minute' }, 429);
       const ok = await this.shareImage(p, await req.blob(), (qs.get('c') || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 100)); if (ok) this.log('info', p.name, 'partage un moment sur Discord 📸');
       return Response.json({ ok }); }
-    if (path === '/bugs') return Response.json(this.bugsView());
+    if (path === '/bugs') { const b = this.bugsView(); try { if (this.cityPublic) b.ville = this.cityPublic(); } catch (e) { b.ville = { error: String(e && e.message || e) }; } return Response.json(b); }
     if (path === '/ville') { try { return Response.json(this.cityPublic ? this.cityPublic() : { error: 'cityPublic absent' }); } catch (e) { return Response.json({ error: String(e && e.message || e) }); } }
     if (path === '/gw') { const S = this.srv(); return Response.json({ alive: !!this.gwAlive(), ready: !!S.ready }); }
     const u = JSON.parse(req.headers.get('x-user'));
