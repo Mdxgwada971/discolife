@@ -2,13 +2,13 @@
 // avec un écran « maintenance » pour tous), puis on publie les nouveautés avec on: false et une nouvelle version v :
 // à la reconnexion, chaque joueur voit la liste des nouveautés une fois.
 export const MAINT = {
-  on: false,
+  on: true,
   msg: '🔧 Discolife est en maintenance : la ville se met à jour. Reviens dans quelques minutes, il y a des nouveautés !',
-  v: 'meteo-1',
+  v: 'amis-1',
   news: [
-    '🌦️ Nouveau : la météo de l\'île ! Beau temps, averses tropicales, arc-en-ciel, houle ou vent fort : le ciel change toutes les 30 à 60 minutes, pour tout le monde en même temps.',
-    '🎣 Sous la pluie, les pêcheurs gagnent +20 %. Après la pluie, les coquillages rapportent un peu plus. Par vent fort, on se fatigue plus vite dehors.',
-    '👵 Mamie Colette a toujours un mot sur le temps qu\'il fait. L\'icône météo est dans l\'horloge : touche-la pour savoir quand reviendra le beau temps.',
-    '🔧 Corrections : le chantier koudmen et l\'envie « coup de main » sont plus fiables, et la ville se charge mieux au démarrage.',
+    '🤝 Nouveau : les relations entre joueurs ! Faites des choses ensemble (fêtes, danses côte à côte, koudmen, courses, événements) pour passer de Connaissance à Copain, Ami puis Meilleur ami.',
+    '💛 Tes amis apparaissent en couleur sur la carte, leur maison t\'est ouverte sans frapper, et travailler près d\'un ami donne +5 % de paie. Touche un joueur pour voir votre lien.',
+    '⛱️ Le bord de mer s\'anime : abris de pluie selon l\'âge de la ville, parasols qui se ferment sous la pluie et le vent, yoles et gommiers sur le sable, girouette et manche à air au port.',
+    '⚡ La ville est plus fluide, surtout sur téléphone.',
   ],
 };
