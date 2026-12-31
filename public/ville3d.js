@@ -10,7 +10,7 @@ import { ISLANDS, BRIDGES, onLand, inPoly, LOTS, CURVES, VOLCAN, CIRCUIT_OFF, lo
 // modèles fabriqués avec Blender (tools/blender/build_models.py) ; si l'un manque, le jeu garde ses formes simples
 async function loadModels() { const L = new GLTFLoader(), out = {}; const one = k => new Promise(res => { const t = setTimeout(() => res(null), 8000); L.load(`./models/${k}.glb`, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
   const PCQ = !(('ontouchstart' in window) || navigator.maxTouchPoints > 0); // PC d'abord : modèles détaillés ; téléphones : versions allégées
-  const keys = ['human', 'palm', 'car', 'trees', 'houses', 'village', 'port', 'landmarks', 'town'], files = { human: PCQ ? 'human_hd' : 'human', trees: PCQ ? 'trees_hd' : 'trees' }; const res = await Promise.all(keys.map(k => one(files[k] || k).then(g => g || (files[k] ? one(k) : null)))); keys.forEach((k, i) => out[k] = res[i]);
+  const keys = ['human', 'palm', 'car', 'trees', 'houses', 'village', 'port', 'landmarks', 'town', 'modern'], files = { human: PCQ ? 'human_hd' : 'human', trees: PCQ ? 'trees_hd' : 'trees' }; const res = await Promise.all(keys.map(k => one(files[k] || k).then(g => g || (files[k] ? one(k) : null)))); keys.forEach((k, i) => out[k] = res[i]);
   // les véhicules se chargent ensuite en arrière-plan (la ville s'ouvre plus vite, surtout sur téléphone)
   out.vehReady = Promise.all(VKINDS.map(k => one('veh_' + k).then(g => { out['veh_' + k] = g; }))); return out; }
 const VKINDS = ['trott', 'scoot', 'moto', 'citadine', 'berline', 'van', 'suv', 'pickup', 'sportive', 'supercar'];
@@ -153,10 +153,13 @@ export async function createVille(api) {
   const matCache = {}; const mat = c => matCache[c] || (matCache[c] = new THREE.MeshLambertMaterial({ color: c }));
   const hmatCache = {}; const hmat = c => hmatCache[c] || (hmatCache[c] = new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .05 })); // cheveux avec un léger reflet
   // ================================================================ décor fusionné (un seul gros maillage = rapide, même sur téléphone)
+  const RESERVE = [[-69, 91, -51, 105]]; /* emplacements réservés (hôtel de l'âge d'or) : pas d'arbre dessus */
   const PARTS = { op: [], glow: [] }; const COLL = []; const MAPR = []; const LABELS = [];
   // 🏗️ niveaux de ville : chaque morceau du décor retient le niveau à partir duquel il apparaît (LV) ; négatif = visible seulement AVANT ce niveau
   let LV = 1, CL = 1; const LVG = {}, LVM = []; CLG = () => CL;
   const TM = name => !!(MODELS.town && MODELS.town.scene.getObjectByName(name)); /* bâtiments de l'âge colonial modélisés (tools/blender/town.py) */
+  const SIGN_COL = { banque: [0, -4.79, 4.15], commissariat: [0, -5.09, 7.1], epicerie: [0, -3.79, 3.8], tikafe: [0, -3.79, 3.55], mode: [0, -3.79, 4.1], agence: [0, -3.79, 2.4], garage: [0, -5.11, 6.7], concession: [0, -4.79, 4.45] };
+  const SIGN_MOD = { banque: [0, -5.92, 8.2], commissariat: [0, -7.07, 3.12], hopital: [0, -6.64, 15], epicerie: [0, -3.98, 4.4], tikafe: [0, -3.94, 3.6], mode: [0, -4.44, 6.85], agence: [0, -4.74, 3.72], garage: [-1.92, -5.19, 5.55], concession: [0, -7.02, 5.4] }; /* centre des panneaux des modèles (repère Blender) */
   const lvOk = (t, n) => !t || t === 1 || (t >= 10 ? n >= Math.floor(t / 10) && n < t % 10 : t > 0 ? n >= t : n < -t); /* 35 = du niveau 3 au niveau 4 */
   for (const A of [COLL, MAPR, LABELS]) A.push = function (...e) { for (const x of e) if (x && typeof x === 'object') x.lv = LV; return Array.prototype.push.apply(this, e); };
   const _sceneAdd = scene.add; /* pendant la construction du décor, ce qui n'est pas du niveau 1 va dans un groupe par niveau */
@@ -226,7 +229,13 @@ export async function createVille(api) {
     }
   }
   function building(o) { // {x,z,w,d,h,col,floors,roof:'flat'|'gable'|'hip',roofCol,label,mapCol}
-    const { x, z, w, d, h, col } = o; if (o.model && gModel(o.model[0], o.model[1], x, z, o.rot || 0, o.tint || {})) { solid(x, z, w, d); mapR(x, z, w, d, o.mapCol || '#cfd6e6'); if (o.label) LABELS.push([x, z, o.label]); return; } box(x, 0, z, w, h, d, col); solid(x, z, w, d); mapR(x, z, w, d, o.mapCol || '#cfd6e6');
+    const { x, z, w, d, h, col } = o;
+    if (o.model) { /* modèles Blender : version coloniale jusqu'au niveau 4, version moderne à partir du niveau 5 (tools/blender/town.py, modern.py) */
+      const [file, nm] = o.model, MOD = file === 'town' && !!(MODELS.modern && MODELS.modern.scene.getObjectByName(nm + '_m')), L0 = LV;
+      const place = (f, n, sp) => { if (!gModel(f, n, x, z, o.rot || 0, o.tint || {})) return false; solid(x, z, w, d); mapR(x, z, w, d, o.mapCol || '#cfd6e6'); if (o.label) LABELS.push([x, z, o.label]); if (o.sign && sp) sign(o.sign[0], x + sp[0], sp[2], z - sp[1] + .04, 3, .55, 0, o.sign[1], o.sign[2]); return true; };
+      if (MOD && L0 < 5) { LV = L0 * 10 + 5; const okC = place(file, nm, SIGN_COL[nm]); LV = 5; place('modern', nm + '_m', SIGN_MOD[nm]); LV = L0; if (okC) return; LV = 5; }
+      else if (MOD) { if (place('modern', nm + '_m', SIGN_MOD[nm])) return; } else if (place(file, nm, SIGN_COL[nm])) return; }
+    box(x, 0, z, w, h, d, col); solid(x, z, w, d); mapR(x, z, w, d, o.mapCol || '#cfd6e6');
     const fl = o.floors || Math.max(1, Math.round(h / 3.2)), shut = SHUT[Math.abs(Math.round(x * 7 + z * 3)) % SHUT.length];
     box(x, 0, z, w + .12, .55, d + .12, shadeHex(col, .78)); // soubassement
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(x + sx * (w / 2 - .12), 0, z + sz * (d / 2 - .12), .42, h, .42, shadeHex(col, 1.06)); // chaînages d'angle
@@ -252,7 +261,7 @@ export async function createVille(api) {
   function tent(x, z, w, d, label) { if (gModel('village', 'tente', x, z)) { solid(x, z, w * .9, d * .9); mapR(x, z, w, d, '#ffffff'); if (label) LABELS.push([x, z, label]); return; } roof4(x, 0, z, w, d, 3.4, '#f2f2ee'); box(x, 0, z, w * .5, .08, d * .5, '#d9d4c8'); const fz = z + d / 2 + .5;
     cyl(x + w / 2 - .3, 0, fz, .05, 2.7, '#8a8f99', 1); box(x + w / 2 - .3, 1.9, fz, 1, .8, .04, '#ffffff'); box(x + w / 2 - .3, 1.9, fz + .03, .5, .14, .02, '#e53945'); box(x + w / 2 - .3, 1.9, fz + .03, .14, .5, .02, '#e53945');
     box(x - .8, 0, z, .9, .5, 2, '#c7ccd6'); solid(x, z, w * .9, d * .9); mapR(x, z, w, d, '#ffffff'); if (label) LABELS.push([x, z, label]); }
-  function palm(x, z, h = 6.5 + R() * 3) { if (typeof CURVES !== 'undefined' && CURVES.some(C => C.pts.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < (C.w / 2 + 2.2) ** 2))) return; PALMS.push([x, z, h]); { const l0 = LV; LV = 1; solid(x, z, .7, .7); LV = l0; } }
+  function palm(x, z, h = 6.5 + R() * 3) { if (RESERVE.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3])) return; if (typeof CURVES !== 'undefined' && CURVES.some(C => C.pts.some(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 < (C.w / 2 + 2.2) ** 2))) return; PALMS.push([x, z, h]); { const l0 = LV; LV = 1; solid(x, z, .7, .7); LV = l0; } }
   function palmGeo(h, lean) { // un palmier détaillé, centré en 0 (sera instancié partout)
     const dir = 0, segs = 9; let px = 0, pz = 0, py = 0;
     for (let i = 0; i < segs; i++) { const k = (i + 1) / segs, off = lean * h * k * k, nx = Math.cos(dir) * off, nz = Math.sin(dir) * off, sh = h / segs;
@@ -273,7 +282,7 @@ export async function createVille(api) {
     for (let i = 0; i < 5; i++) ball(px + Math.cos(i * 1.3) * .3, py - .35 - (i % 2) * .15, pz + Math.sin(i * 1.3) * .3, .2, i % 2 ? '#5a6b2a' : '#6b4a22');
   }
   const TREES = []; // arbres Blender instanciés (manguier, flamboyant, arbre à pain, buissons) ; formes simples si le modèle manque
-  function tree(x, z, s = 1, kind) { const r = R(); TREES.push([x, z, s, kind || (r < .5 ? 'mango' : r < .75 ? 'flamboyant' : 'breadfruit'), R() * 6.28]); { const l0 = LV; LV = 1; solid(x, z, .6, .6); LV = l0; } }
+  function tree(x, z, s = 1, kind) { if (RESERVE.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3])) return; const r = R(); TREES.push([x, z, s, kind || (r < .5 ? 'mango' : r < .75 ? 'flamboyant' : 'breadfruit'), R() * 6.28]); { const l0 = LV; LV = 1; solid(x, z, .6, .6); LV = l0; } }
   function treeOld(x, z, s = 1) { cyl(x, 0, z, .25 * s, 2.2 * s, '#6b4420'); ball(x, 3 * s, z, 1.6 * s, R() < .5 ? '#3f9e45' : '#4fb04f', .85); ball(x + .7 * s, 2.6 * s, z + .3 * s, 1 * s, '#3a8f40'); }
   function lamp(x, z) { cyl(x, 0, z, .09, 4.2, '#2b2f3a', 1); box(x, 4.1, z, .9, .12, .2, '#2b2f3a'); glowBox(x + .35, 3.9, z, .4, .2, .3, '#fff1c2'); LAMPS.push([x + .35, z]); solid(x, z, .3, .3); }
   const shadeHex = (h, f) => '#' + new THREE.Color(h).multiplyScalar(f).getHexString();
@@ -341,6 +350,7 @@ export async function createVille(api) {
   LV = 3; /* âge colonial : la vraie mairie en pierre et sa place pavée */
   // ---------------------------------------------------------------- centre : place de la mairie (1,1)
   texPlane(TEX.pave, -20, .175, -20, 27, 27, 3); mapR(-20, -20, 27, 27, '#efe3c8');
+  LV = MODELS.modern && MODELS.modern.scene.getObjectByName('mairie_m') ? 35 : 3; /* mairie coloniale jusqu'au niveau 4 */
   building({ x: -20, z: -24, w: 20, d: 12, h: 9, col: '#f5efe1', floors: 2, roofCol: '#e2d6bd', label: '🏛️ Mairie', mapCol: '#fff6e0', win: 'sew' });
   gable(-20, 9.6, -17.6, 12, 1.6, 2.6, '#efe6d2'); box(-20, 0, -16.6, 13, .5, 2.2, '#ddd3bd'); box(-20, .5, -16.2, 11, .4, 1.4, '#e6dcc6');
   for (let i = 0; i < 6; i++) cyl(-25.5 + i * 2.2, .9, -17.2, .38, 8.1, '#ffffff');
@@ -348,6 +358,8 @@ export async function createVille(api) {
   cyl(-20, 12, -24, .08, 5, '#666', 1); glowBox(-19.2, 15.6, -24, 1.6, 1, .05, '#3b7bff');
   // horloge
   cyl(-20, 6.6, -17.95, .9, .1, '#ffffff');
+  LV = 5; if (gModel('modern', 'mairie_m', -20, -24, 0, { wall: '#f5efe1' })) { solid(-20, -24, 20, 12); sign('MAIRIE', -20, 9.5, -17.57, 4, .7, 0, '#f5efe1', '#1b2b4b'); } /* mairie moderne (âge moderne) */
+  LV = 3;
   // fontaine de la place
   cyl(-20, 0, -8, 3.4, .7, '#d9d4c8'); cyl(-20, .7, -8, 3.0, .05, '#4fc3ff'); cyl(-20, 0, -8, .5, 2.6, '#e8e2d4'); cyl(-20, 2.6, -8, 1.3, .3, '#e8e2d4'); solid(-20, -8, 6.6, 6.6);
   for (const [x, z] of [[-31, -10], [-31, -30], [-9, -30]]) palm(x, z);
@@ -355,28 +367,28 @@ export async function createVille(api) {
 
   // ---------------------------------------------------------------- banque + commissariat (2,1)
   LV = 5; /* banque */
-  building({ x: 13, z: -25, w: 12, d: 10, h: 7.5, col: '#e3cf9f', floors: 2, model: ['town', 'banque'], tint: { wall: '#e3cf9f' }, label: '🏦 Banque', mapCol: '#f2d98a', win: 'sew' });
-    if (!TM('banque')) { for (let i = 0; i < 4; i++) cyl(8.5 + i * 3, 0, -19.6, .32, 7.4, '#fffaf0'); sign('BANQUE', 13, 6.4, -19.9, 6, 1, 0, '#e3cf9f', '#5a3e12'); glowBox(13, 8, -20.2, 12.2, .25, .2, '#ffd84a'); } else { sign('BANQUE', 13, 4.15, -20.16, 3, .55, 0, '#f4ecd8', '#5a3e12'); }
+  building({ x: 13, z: -25, w: 12, d: 10, h: 7.5, col: '#e3cf9f', floors: 2, model: ['town', 'banque'], sign: ['BANQUE', '#f4ecd8', '#5a3e12'], tint: { wall: '#e3cf9f' }, label: '🏦 Banque', mapCol: '#f2d98a', win: 'sew' });
+    if (!TM('banque')) { for (let i = 0; i < 4; i++) cyl(8.5 + i * 3, 0, -19.6, .32, 7.4, '#fffaf0'); sign('BANQUE', 13, 6.4, -19.9, 6, 1, 0, '#e3cf9f', '#5a3e12'); glowBox(13, 8, -20.2, 12.2, .25, .2, '#ffd84a'); }
   box(13, 0, -30.05, 1.6, 2.3, .12, '#3a3a3a'); // porte arrière
   LV = 3; /* commissariat */
-  building({ x: 28, z: -25, w: 10, d: 10, h: 6.5, col: '#f2f5fa', floors: 2, model: ['town', 'commissariat'], tint: { wall: '#f2f5fa' }, label: '👮 Commissariat', mapCol: '#bcd3ff', win: 'sew' });
-    if (!TM('commissariat')) { box(28, 4.6, -19.95, 10, .9, .1, '#2c4fa3'); sign('POLICE', 28, 5.05, -19.85, 5, .8, 0, '#2c4fa3', '#ffffff'); glowBox(26.6, 6.9, -21, .8, .3, .5, '#ff3b3b'); glowBox(29.4, 6.9, -21, .8, .3, .5, '#3b7bff'); } else { sign('POLICE', 28, 7.1, -19.86, 3, .55, 0, '#2c4fa3', '#ffffff'); }
+  building({ x: 28, z: -25, w: 10, d: 10, h: 6.5, col: '#f2f5fa', floors: 2, model: ['town', 'commissariat'], sign: ['POLICE', '#2c4fa3', '#ffffff'], tint: { wall: '#f2f5fa' }, label: '👮 Commissariat', mapCol: '#bcd3ff', win: 'sew' });
+    if (!TM('commissariat')) { box(28, 4.6, -19.95, 10, .9, .1, '#2c4fa3'); sign('POLICE', 28, 5.05, -19.85, 5, .8, 0, '#2c4fa3', '#ffffff'); glowBox(26.6, 6.9, -21, .8, .3, .5, '#ff3b3b'); glowBox(29.4, 6.9, -21, .8, .3, .5, '#3b7bff'); }
   LV = 4; car(24, -12.5, '#f4f7ff', 0); car(31.5, -12.5, '#f4f7ff', 0); box(24, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3'); box(31.5, 1.55, -12.5, .9, .18, 1.2, '#2c4fa3'); LV = 3;
   LV = 1;
   tree(8, -10); palm(17, -9);
 
   // ---------------------------------------------------------------- épicerie, marché et Ti Kafé (0,1)
   LV = 2; /* épicerie */
-  building({ x: -66, z: -25, w: 10, d: 8, h: 4.5, col: '#9fe0cb', floors: 1, model: ['town', 'epicerie'], tint: { wall: '#9fe0cb' }, label: '🛒 Épicerie', mapCol: '#9fe0cb', win: 'sew' });
+  building({ x: -66, z: -25, w: 10, d: 8, h: 4.5, col: '#9fe0cb', floors: 1, model: ['town', 'epicerie'], sign: ['ÉPICERIE', '#2f8f73', '#ffffff'], tint: { wall: '#9fe0cb' }, label: '🛒 Épicerie', mapCol: '#9fe0cb', win: 'sew' });
     if (!TM('epicerie')) { for (let i = 0; i < 8; i++) add('op', UNIT.box, -70.4 + i * 1.26, 3.6, -20.2, 1.26, .08, 2, i % 2 ? '#ffffff' : '#ff5c6c', 0, .35); }
-  if (TM('epicerie')) sign('ÉPICERIE', -66, 3.8, -21.16, 3, .5, 0, '#2f8f73', '#ffffff'); else sign('ÉPICERIE', -66, 4.15, -20.95, 6, .8, 0, '#2f8f73', '#ffffff'); box(-66, 0, -29.05, 1.5, 2.3, .12, '#3a3a3a');
+  if (!TM('epicerie')) sign('ÉPICERIE', -66, 4.15, -20.95, 6, .8, 0, '#2f8f73', '#ffffff'); box(-66, 0, -29.05, 1.5, 2.3, .12, '#3a3a3a');
     if (!TM('epicerie')) { for (let i = 0; i < 4; i++) { box(-70 + i * 2.6, 0, -18.6, 1.8, .8, 1, '#a8743f'); ball(-70 + i * 2.6, 1, -18.6, .55, ['#ff9a2e', '#ffd84a', '#7ac943', '#e53945'][i], .55); } solid(-66, -18.6, 10, 1.2); }
   LV = -3; /* ajoupa du Ti Kafé (âge des cases) */
   if (!gModel('village', 'ajoupa', -53, -25)) { for (const [dx, dz] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) cyl(-53 + dx, 0, -25 + dz, .14, 2.7, '#7a5534', 1); roof4(-53, 2.7, -25, 10.5, 8.5, 2.2, '#c9a35a'); box(-53, 0, -22.4, 7, 1.1, .8, '#8a5a33'); box(-53, 1.1, -22.4, 7.4, .1, 1, '#6b4420'); }
   cyl(-47.6, 0, -19.4, .06, 2.1, '#6b4a2c', 1); sign('TI KAFÉ', -47.6, 2.25, -19.36, 1.7, .5, 0, '#7a3e12', '#ffe9b0'); solid(-53, -25, 9, 7); /* panneau sur poteau devant l'ajoupa */ LABELS.push([-53, -25, '🍹 Ti Kafé']);
   LV = 3; /* Ti Kafé en dur */
-  building({ x: -53, z: -25, w: 10, d: 8, h: 4.2, col: '#ffcf8a', floors: 1, model: ['town', 'tikafe'], tint: { wall: '#ffcf8a' }, label: '🍹 Ti Kafé', mapCol: '#ffcf8a', win: 'sew', roof: 'gable', roofCol: '#a0522d', rh: 1.8 });
-    if (!TM('tikafe')) { sign('TI KAFÉ', -53, 3.6, -20.95, 5, .9, 0, '#7a3e12', '#ffe9b0'); } else { sign('TI KAFÉ', -53, 3.55, -21.16, 3, .5, 0, '#7a3e12', '#ffe9b0'); }
+  building({ x: -53, z: -25, w: 10, d: 8, h: 4.2, col: '#ffcf8a', floors: 1, model: ['town', 'tikafe'], sign: ['TI KAFÉ', '#7a3e12', '#ffe9b0'], tint: { wall: '#ffcf8a' }, label: '🍹 Ti Kafé', mapCol: '#ffcf8a', win: 'sew', roof: 'gable', roofCol: '#a0522d', rh: 1.8 });
+    if (!TM('tikafe')) { sign('TI KAFÉ', -53, 3.6, -20.95, 5, .9, 0, '#7a3e12', '#ffe9b0'); }
   for (const [x, z] of [[-56.5, -16.5], [-52, -16.5], [-47.5, -16.5]]) { cyl(x, 0, z, .7, .75, '#ffffff'); cyl(x, 0, z, .05, 2.6, '#888', 1); add('op', UNIT.cone4, x, 2.8, z, 2.8, .7, 2.8, '#ff5c8a'); solid(x, z, 1.4, 1.4); }
   LV = 1;
   // marché couvert + panneau des petites annonces
@@ -387,18 +399,18 @@ export async function createVille(api) {
 
   LV = 6; /* hôpital */
   // ---------------------------------------------------------------- hôpital (1,2)
-  building({ x: -20, z: 16, w: 22, d: 12, h: 10.5, col: '#f6f8fb', floors: 3, model: ['town', 'hopital'], tint: { wall: '#f6f8fb' }, label: '🏥 Hôpital', mapCol: '#ffd1d6', win: 'sewn' });
+  building({ x: -20, z: 16, w: 22, d: 12, h: 10.5, col: '#f6f8fb', floors: 3, model: ['town', 'hopital'], sign: ['HÔPITAL', '#ffffff', '#c0283a'], tint: { wall: '#f6f8fb' }, label: '🏥 Hôpital', mapCol: '#ffd1d6', win: 'sewn' });
     if (!TM('hopital')) { box(-20, 0, 23, 8, .2, 3, '#e3e7ee'); box(-20, 3, 23.6, 8, .25, 3.4, '#ffffff'); for (const dx of [-3.7, 3.7]) cyl(-20 + dx, 0, 25, .12, 3, '#cfd6e0'); }
     if (!TM('hopital')) { box(-20, 8.2, 22.04, 1, 3, .1, '#e53945'); box(-20, 9.2, 22.05, 3, 1, .1, '#e53945'); sign('HÔPITAL', -20, 6.7, 22.08, 6, .9, 0, '#ffffff', '#c0283a'); }
   car(-30, 27, '#ffffff', 0); box(-30, 1.6, 27, 1, .2, 1.4, '#e53945'); tree(-9, 28); tree(-31, 9); tree(-9, 9);
 
   LV = 4; /* garage + concession */
   // ---------------------------------------------------------------- garage + concession (2,0)
-  building({ x: 13, z: -64, w: 12, d: 10, h: 5.5, col: '#8b93a6', floors: 1, model: ['town', 'garage'], tint: { wall: '#b9bfcc' }, label: '🔧 Garage', mapCol: '#b5bccb', win: 'ew' });
-    if (!TM('garage')) { box(13, 0, -58.95, 9, 4.2, .1, '#2a2e38'); box(13, 4.4, -58.9, 12, .9, .12, '#ff8a3d'); sign('GARAGE · MÉCANO', 13, 4.85, -58.8, 7, .75, 0, '#ff8a3d', '#1b1b2e'); } else { sign('GARAGE · MÉCANO', 13, 6.7, -58.84, 3.2, .55, 0, '#ff8a3d', '#1b1b2e'); }
+  building({ x: 13, z: -64, w: 12, d: 10, h: 5.5, col: '#8b93a6', floors: 1, model: ['town', 'garage'], sign: ['GARAGE · MÉCANO', '#ff8a3d', '#1b1b2e'], tint: { wall: '#b9bfcc' }, label: '🔧 Garage', mapCol: '#b5bccb', win: 'ew' });
+    if (!TM('garage')) { box(13, 0, -58.95, 9, 4.2, .1, '#2a2e38'); box(13, 4.4, -58.9, 12, .9, .12, '#ff8a3d'); sign('GARAGE · MÉCANO', 13, 4.85, -58.8, 7, .75, 0, '#ff8a3d', '#1b1b2e'); }
   for (let i = 0; i < 4; i++) add('op', UNIT.cyl, 6 + i * .3, .3 + i * .55, -57.5, .9, .32, .9, '#151515', 0, 0, 0); solid(6.5, -57.5, 1.4, 1.4); car(15, -54.5, '#ffd84a', 0.2);
-  building({ x: 28, z: -64, w: 10, d: 10, h: 5, col: '#dfe9f2', floors: 1, model: ['town', 'concession'], tint: { wall: '#dfe9f2' }, label: '🚗 Concession', mapCol: '#cfe2f2', win: 'ew' });
-    if (!TM('concession')) { glowBox(28, .2, -58.97, 9.4, 4.2, .1, '#9ccbe8'); sign('AUTO CARAÏBES', 28, 5.4, -58.8, 7, .8, 0, '#1b1b2e', '#ffd84a'); } else { sign('AUTO CARAÏBES', 28, 4.45, -59.16, 3.2, .55, 0, '#1b1b2e', '#ffd84a'); }
+  building({ x: 28, z: -64, w: 10, d: 10, h: 5, col: '#dfe9f2', floors: 1, model: ['town', 'concession'], sign: ['AUTO CARAÏBES', '#1b1b2e', '#ffd84a'], tint: { wall: '#dfe9f2' }, label: '🚗 Concession', mapCol: '#cfe2f2', win: 'ew' });
+    if (!TM('concession')) { glowBox(28, .2, -58.97, 9.4, 4.2, .1, '#9ccbe8'); sign('AUTO CARAÏBES', 28, 5.4, -58.8, 7, .8, 0, '#1b1b2e', '#ffd84a'); }
   car(24.5, -54, '#e53945', 0.5, 0, 'sportive'); car(31.5, -54, '#3b7bff', -0.5, 0, 'suv'); car(28, -50, '#ffd84a', 1.57, 0, 'citadine'); palm(7, -48); palm(33, -72);
 
   LV = 2; /* port */
@@ -637,11 +649,11 @@ export async function createVille(api) {
   LABELS.push([-190, 30, '🏘️ Quartier des Flamboyants']); LABELS.push([-200, 76, '🏠 boulevard du Lagon']); LABELS.push([-196, -60, '🏠 rue des Flamboyants']); LABELS.push([-440, 100, '🏖️ Plage des Raisins-Clairs']); LABELS.push([0, -60, '🏙️ Centre-ville']); LABELS.push([-200, 132, '🐠 Lagon et récif']); LABELS.push([-205, -106, '🌿 Mangrove']); LABELS.push([-370, -98, '🛣️ Tour du Volcan']);
   // ---------------------------------------------------------------- quartier commerçant (1,0) : Mode Caraïbes, agence immobilière, station-service
   LV = 3; /* Mode Caraïbes */
-  building({ x: -28, z: -52, w: 10, d: 8, h: 5, col: '#ff8fb1', floors: 1, model: ['town', 'mode'], tint: { wall: '#ff8fb1' }, label: '👕 Mode Caraïbes', mapCol: '#ffb3c8', win: 'ew' });
-    if (!TM('mode')) { glowBox(-28, .2, -47.97, 8.4, 3.6, .1, '#bfe6ff'); sign('MODE CARAÏBES', -28, 4.4, -47.85, 7, .9, 0, '#2b1b3b', '#ffd84a'); } else { sign('MODE CARAÏBES', -28, 4.1, -48.16, 3.2, .55, 0, '#2b1b3b', '#ffd84a'); }
+  building({ x: -28, z: -52, w: 10, d: 8, h: 5, col: '#ff8fb1', floors: 1, model: ['town', 'mode'], sign: ['MODE CARAÏBES', '#2b1b3b', '#ffd84a'], tint: { wall: '#ff8fb1' }, label: '👕 Mode Caraïbes', mapCol: '#ffb3c8', win: 'ew' });
+    if (!TM('mode')) { glowBox(-28, .2, -47.97, 8.4, 3.6, .1, '#bfe6ff'); sign('MODE CARAÏBES', -28, 4.4, -47.85, 7, .9, 0, '#2b1b3b', '#ffd84a'); }
     if (!TM('mode')) { for (let i = 0; i < 3; i++) { const x = -31 + i * 3; cyl(x, .2, -48.6, .06, 1.6, '#888', 1); ball(x, 2, -48.6, .3, '#c58c5c'); box(x, .9, -48.6, .7, .9, .4, ['#e53945', '#ffd84a', '#3b7bff'][i]); } }
   LV = 3; /* agence immobilière */
-  building({ x: -13, z: -52, w: 8, d: 8, h: 5.5, col: '#cfe7f5', floors: 2, model: ['town', 'agence'], tint: { wall: '#cfe7f5' }, label: '🏠 Agence immobilière', mapCol: '#cfe7f5', win: 'sew' }); if (TM('agence')) sign('AGENCE IMMOBILIÈRE', -13, 2.4, -48.16, 3, .5, 0, '#ffffff', '#1b3b5a'); else sign('AGENCE IMMOBILIÈRE', -13, 4.9, -47.85, 6, .7, 0, '#1f4f7a', '#ffffff');
+  building({ x: -13, z: -52, w: 8, d: 8, h: 5.5, col: '#cfe7f5', floors: 2, model: ['town', 'agence'], sign: ['AGENCE IMMOBILIÈRE', '#ffffff', '#1b3b5a'], tint: { wall: '#cfe7f5' }, label: '🏠 Agence immobilière', mapCol: '#cfe7f5', win: 'sew' }); if (!TM('agence')) sign('AGENCE IMMOBILIÈRE', -13, 4.9, -47.85, 6, .7, 0, '#1f4f7a', '#ffffff');
   // station-service, à l'arrière du pâté (côté rue nord)
   LV = 4; /* station-service */
   box(-20, .15, -70, 12, .05, 7, '#8a8f99'); for (const [dx, dz] of [[-5, -2.5], [5, -2.5], [-5, 2.5], [5, 2.5]]) cyl(-20 + dx, .2, -70 + dz, .2, 4.4, '#e8e8e8', 1);
@@ -683,6 +695,7 @@ export async function createVille(api) {
   for (let t = -100; t <= 100; t += 9) { palm(t + R() * 3, 96 + R() * 5); { const px = -98 - R() * 4, pz = t + R() * 3; if (Math.abs(pz) > 8) palm(px, pz); } if (t < -45 || t > 5) palm(t + R() * 3, -98 - R() * 4); if (t > 10 || t < -45) palm(98 + R() * 4, t + R() * 3); }
   for (let i = 0; i < GRASSP.ile.length; i += 9) { const [x, z] = GRASSP.ile[i]; if (!HOUSES.some(h => Math.abs(x - h.cx) < 8 && Math.abs(z - h.cz) < 8) && !nearRoad(x, z, 3)) palm(x, z, 6 + R() * 2.5); }
   LV = 7; /* plage aménagée */
+  if (gModel('modern', 'hotel_or', -60, 98, Math.PI)) { solid(-60, 98, 16, 12); mapR(-60, 98, 16, 12, '#ffffff'); LABELS.push([-60, 98, '🏨 Hôtel des Alizés']); sign('HÔTEL DES ALIZÉS', -60, 3.55, 98 - 8.22 - .04, 4, .6, Math.PI, '#ffffff', '#1b3b5a'); } /* âge d'or */
   for (let i = 0; i < 10; i++) { const x = -70 + i * 15, z = 100; box(x, 0, z, 1, .35, 2.2, '#ffffff', .3); cyl(x + 1.4, 0, z - .4, .05, 2.4, '#888', 1); add('op', UNIT.cone4, x + 1.4, 2.5, z - .4, 3, .6, 3, ['#ff5c8a', '#ffd84a', '#4fc3ff', '#3bd16f'][i % 4]); }
   box(-30, 0, 101, 2.4, 3, 2.4, '#ffffff'); box(-30, 3, 101, 3, .3, 3, '#e53945'); solid(-30, 101, 2.4, 2.4);
   LV = 1;
@@ -1055,7 +1068,10 @@ export async function createVille(api) {
   function footRectOld(h, lv) { const F = (h.beach ? HFOOTB : HFOOT)[lv]; if (!F) return null; const [w, d, oz] = F; if (!h.beach) return [h.cx - w / 2, h.cz + oz - d / 2, h.cx + w / 2, h.cz + oz + d / 2];
     // repère local tourné de 90° : local (x, z) -> monde (z, -x)
     return [h.cx + oz - d / 2, h.cz - w / 2, h.cx + oz + d / 2, h.cz + w / 2]; }
-  function buildLevel(lv, P, wall, roof) { if (P.beach) return buildBeach(lv, P, wall); // construit autour de (0, 0) puis posé et tourné face à sa rue
+  function buildLevel(lv, P, wall, roof) { if (P.beach) return buildBeach(lv, P, wall);
+    if ((lv === 1 || lv === 2) && CL < 3 && MODELS.village) { /* âge des cases : les premières maisons sont des cases en paille et en bois, pas des mobil-homes */ const sO = PARTS.op, sG = PARTS.glow, L0 = LV; PARTS.op = []; PARTS.glow = []; LV = 1;
+      const ok = gModel('village', lv === 1 ? 'case' : 'case2', 0, 0); const g = new THREE.Group(); if (ok) { const m = new THREE.Mesh(merge(PARTS.op), city.material); m.castShadow = m.receiveShadow = true; g.add(m); if (PARTS.glow.length) g.add(new THREE.Mesh(merge(PARTS.glow), glowMat)); }
+      PARTS.op = sO; PARTS.glow = sG; LV = L0; if (ok) { g.position.set(P.cx, 0, P.cz); g.rotation.y = P.rot || 0; return g; } } // construit autour de (0, 0) puis posé et tourné face à sa rue
     const g = buildLevel0(lv, { ...P, cx: 0, cz: 0 }, wall, roof); if (lv === 9) { const c = glbVeh('sportive', '#ffcf3a') || carMesh('#ffcf3a'); c.position.set(1.92, .16, 3.6); g.add(c); }
     g.position.set(P.cx, 0, P.cz); g.rotation.y = P.rot || 0; return g; }
   function buildLevel0(lv, P, wall, roof) { const sO = PARTS.op, sG = PARTS.glow; PARTS.op = []; PARTS.glow = []; NOSOLID = true; const x = P.cx, z = P.cz, W = wall || P.wc, RF = roof || P.rc;
@@ -1228,7 +1244,7 @@ export async function createVille(api) {
   let projSolids = []; const COLL0 = COLL.length;
   function refreshDyn() { if (!VS) return;
     const hs = []; PIERS.length = 0; HOUSES.forEach((h, i) => { const d = DYN.house[i], o = VS.houses && VS.houses[i]; const lv = o ? o[2] || 0 : -1; const fr = lv >= 0 ? footRect(h, lv) : null; if (fr) hs.push(fr); if (h.beach && lv === 9) PIERS.push(rectW(h, -1.25, -16.8, 1.25, -6)); if (lv >= 7) hs.push(h.beach ? rectW(h, -5, -6.5, 5, -2.8) : rectW(h, -5.7, 2.2, -.5, 5.2));
-      const key = o ? 'o' + o.join('|') : 's' + (VS.city ? VS.city.beachN + '/' + VS.city.beachMax + '/' + VS.city.premN + '/' + VS.city.premMax : ''); if (d.key === key) return; d.key = key;
+      const key = o ? 'o' + o.join('|') + (CL < 3 ? '|a1' : '') : 's' + (VS.city ? VS.city.beachN + '/' + VS.city.beachMax + '/' + VS.city.premN + '/' + VS.city.premMax : ''); if (d.key === key) return; d.key = key;
       if (o) d.pl.userData.draw([`${(h.beach ? VS.prices.hlb : VS.prices.hl)[lv][1]} Chez`, o[0]], 'rgba(255,255,255,.95)', '#3a2a1a'); else if ((h.beach && VS.city && VS.city.beachN >= VS.city.beachMax) || (h.prem && !h.beach && VS.city && VS.city.premN >= VS.city.premMax)) d.pl.userData.draw(['ZONE COMPLÈTE', 'plus au prochain niveau'], 'rgba(90,90,100,.95)', '#ffffff'); else d.pl.userData.draw(['TERRAIN À VENDRE', housePrice(h) + ' 🪙'], 'rgba(229,57,69,.95)', '#ffffff');
       scene.remove(d.lvG); d.lvG = buildLevel(lv, h, o && o[1] !== null && o[1] !== undefined ? HCOL[o[1]] : null); scene.add(d.lvG); });
     STANDS.forEach(([k], si) => { const d = DYN.stand[k]; d.pl.visible = CL >= (si >= 3 ? 4 : 2); }); /* panneaux des stands : marché au niveau 2, food trucks au niveau 4 */
@@ -1505,7 +1521,7 @@ export async function createVille(api) {
         b('[data-sal]', d => api.send({ t: 'mg', g: 'ville', a: 'mPower', cat: 'policy', tax: Mr.tax, sal: +d.sal })); } }
     if (panelKind === 'proj') { const C = VS.city, L = C.list, cur = L[C.n - 1], nx = L[C.n];
       el.innerHTML = `<h3>🏗️ La ville grandit</h3>${cityBar(true)}
-        <div class="vm" style="margin-top:8px">Tout le monde fait grandir l'île : <b>1 🪙 donnée = 1 point</b>. Les services, livraisons, tours de circuit, la montée au volcan et les fêtes rapportent aussi des points (jusqu'à ${C.cap} par jour et par joueur : ${C.today}/${C.cap} aujourd'hui). Ce que le maire dépense en influence compte aussi.</div>
+        <div class="vm" style="margin-top:8px">Tout le monde fait grandir l'île : <b>1 🪙 donnée = 1 point</b> jusqu'à 1000 🪙 par jour (puis 1 point pour 4 🪙, 3000 🪙 max par jour). La ville gagne au plus un niveau toutes les 20 h. Les services, livraisons, tours de circuit, la montée au volcan et les fêtes rapportent aussi des points (jusqu'à ${C.cap} par jour et par joueur : ${C.today}/${C.cap} aujourd'hui). Ce que le maire dépense en influence compte aussi.</div>
         ${nx ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${[10, 50, 100, 500, 1000].map(n => `<button class="vb pri" data-d="${n}">🎁 ${n} 🪙</button>`).join('')}</div>` : ''}
         <div class="vm" style="margin-top:8px">${C.top.length ? '❤️ Ceux qui ont le plus aidé : ' + C.top.map(t => esc(t[0]) + ' (' + t[1] + ')').join(', ') : 'Sois le premier à aider la ville !'}${C.mine ? ` · toi : ${C.mine}` : ''}</div>
         <h4 style="margin:12px 0 4px">Les niveaux</h4>${L.map(([need, e, n, d], i) => `<div style="margin:4px 0;padding:8px 10px;border-radius:10px;background:${i + 1 === C.n ? '#3bd16f22' : '#ffffff0d'};opacity:${i + 1 > C.n + 1 ? .6 : 1}"><b>${i + 1 <= C.n ? '✅' : '🔒'} ${e} Niveau ${i + 1} : ${esc(n)}</b>${i ? ` <span class="vm">(${need} points)</span>` : ''}<div class="vm">${esc(d)}</div></div>`).join('')}

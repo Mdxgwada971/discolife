@@ -89,7 +89,7 @@ export function installMinigames(House) {
       if (g === 'casino') return this.casinoMsg(a, p, m);
       if (g === 'lg') return this.lgMsg(p, m);
       if (g === 'pets') return this.petsMsg(a, p, m);
-      if (g === 'city') { if (m.a === 'give') { const n = Math.floor(+m.n || 0); if (n < 10 || n > 1000 || n > p.coins) return this.toast(a.id, 'Don entre 10 et 1000 🪙 (et dans la limite de tes pièces)'); p.coins -= n; this.addXP(p, Math.ceil(n / 25)); this.cityAdd(p, n, true); this.pushProf(p); this.save(); this.mgB('city'); if (this.villeBcast) this.villeBcast(); return this.toast(a.id, `🎁 Merci ! ${n} 🪙 pour faire grandir la ville`); } return; }
+      if (g === 'city') { if (m.a === 'give') { const n = Math.floor(+m.n || 0); if (n < 10 || n > 1000 || n > p.coins) return this.toast(a.id, 'Don entre 10 et 1000 🪙 (et dans la limite de tes pièces)'); const r = this.cityDonate(p, n); if (r.err) return this.toast(a.id, r.err); this.pushProf(p); this.save(); this.mgB('city'); if (this.villeBcast) this.villeBcast(); return this.toast(a.id, `🎁 Merci ! ${r.n} 🪙 = +${r.pts} points pour la ville`); } return; }
       if (g === 'bet') return this.raceBet(a, p, m);
     },
 
