@@ -81,7 +81,7 @@ const door = (l, d) => ({ ...l, x: +(l.cx + Math.sin(l.rot) * d).toFixed(2), z: 
 const pick = (L, m) => Array.from({ length: m }, (_, k) => L[Math.round(k * (L.length - 1) / (m - 1))]); // répartis sur toute la rue
 export const LOTS = [];
 pick(S_IN, 6).forEach((l, k) => LOTS.push({ ...door(l, 5), addr: `${2 + k * 2} rue des Flamboyants` }));
-pick(S_PR, 8).forEach((l, k) => LOTS.push({ ...door(l, 5), prem: true, addr: `${1 + k * 2} boulevard du Lagon` }));
+pick(S_PR, 8).forEach((l, k) => LOTS.push({ ...door(l, 5), prem: true, lagoon: [2, 3, 4, 5].includes(k), addr: `${1 + k * 2} boulevard du Lagon` })); // lagoon : les 4 terrains au bord de l'eau, villas « pieds dans le lagon » à 4500 (Warren, 31/12/2026)
 pick(S_BE, 6).forEach((l, k) => LOTS.push({ ...door(l, 5.5), beach: true, addr: `${1 + k * 2} plage des Raisins-Clairs` }));
 export const SLOT_COUNT = { inner: S_IN.length, outer: S_PR.length, beach: S_BE.length };
-export const lotPrice = h => h.beach ? 4500 : h.prem ? 3000 : 1500;
+export const lotPrice = h => h.beach || h.lagoon ? 4500 : h.prem ? 3000 : 1500;

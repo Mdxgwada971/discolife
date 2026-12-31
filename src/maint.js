@@ -2,14 +2,11 @@
 // avec un écran « maintenance » pour tous), puis on publie les nouveautés avec on: false et une nouvelle version v :
 // à la reconnexion, chaque joueur voit la liste des nouveautés une fois.
 export const MAINT = {
-  on: false,
+  on: true,
   msg: '🔧 Discolife est en maintenance : la ville se met à jour. Reviens dans quelques minutes, il y a des nouveautés !',
-  v: 'jeux-equite-1',
+  v: 'lagon-4500',
   news: [
-    '⚖️ Jeux plus justes pour tout le monde : fin des combines avec un deuxième compte.',
-    '🎟️ Grand Prix : si personne d\'autre ne court, les paris sont remboursés.',
-    '😈 Défis « bats mon temps » : le gagnant remporte la mise ; si personne ne gagne, elle est rendue.',
-    '🎙️ Coffres vocaux : 4 par jour au maximum. 🎣 Pêche : 15 lancers par jour. ⭐ Starboard : 3 messages récompensés par jour, et ta propre réaction ne compte pas.',
-    '🌴 Ville : la scène du concert bloque bien le passage là où elle est montée, et les noms des maisons suivent l\'âge partout.',
+    '🌊 Nouveau : 4 terrains « pieds dans le lagon » sur le boulevard du Lagon (n° 5, 7, 9 et 11) passent à 4500 🪙, avec des maisons de bord de mer comme à la plage. Les autres terrains du boulevard restent à 3000 🪙.',
+    '🏠 Si tu as déjà une maison sur un de ces terrains, rien ne change pour toi côté prix : tes travaux restent au prix normal, et ta maison prend le style bord de mer.',
   ],
 };
